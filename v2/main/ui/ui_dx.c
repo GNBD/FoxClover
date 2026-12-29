@@ -711,8 +711,8 @@ void ui_draw_all(const ui_state_t *s)
 /* 주파수/신호 영역만 부분 갱신한다 (전체 화면 재그림 금지 — SPI 소음). */
 void ui_draw_radio_freq(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
-        return;
+    if (ui_custom_active() || s_boot_splash) {
+        return;      /* 부팅 스플래시 중에는 라디오 조각이 스플래시 flush 에 섞이지 않게 */
     }
     s_radio_draw_seq++;
     ui_asset_freq(s);

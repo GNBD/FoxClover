@@ -367,6 +367,21 @@ bool addons_take_input(int *code)
     return got;
 }
 
+/* 애드온을 올리기 직전에 남아 있던 입력(메뉴에서 누른 클릭/릴리즈)을 비운다.
+   비우지 않으면 애드온이 시작하자마자 그 입력을 받아 바로 종료/동작한다. */
+static void input_reset(void)
+{
+    if (!s_input_lock) {
+        s_input_head = 0;
+        s_input_tail = 0;
+        return;
+    }
+    xSemaphoreTake(s_input_lock, portMAX_DELAY);
+    s_input_head = 0;
+    s_input_tail = 0;
+    xSemaphoreGive(s_input_lock);
+}
+
 bool addons_wait_input(int *code, uint32_t timeout_ms)
 {
     uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
@@ -580,14 +595,29 @@ static void addons_enter_exclusive(bool allow_wifi)
         wifi_off();
     }
     if (allow_wifi) {
-        /* -- @wifi: 저장된 AP 로 붙고, 없으면 AP 모드로 연다. */
-        if (wifi_saved_count() > 0) {
-            wifi_saved_auto_connect();
-        } else if (s_wifi_ssid[0]) {
-            wifi_sta_connect();
-        } else {
-            wifi_start_ap();
+        /* -- @wifi: 저장된 AP(또는 선택된 SSID)로 STA 를 올린다.
+           wifi_off() 직후에는 s_wifi_mode == 0 이라 스캔 결과도 없고
+           wifi_saved_auto_connect() 는 즉시 리턴한다 — 대신
+           wifi_saved_connect_first() 로 STA 모드를 직접 시작한다.
+           저장된 AP 가 없으면 AP 모드로 연다. */
+        esp_err_t we = ESP_ERR_NOT_FOUND;
+        if (wifi_saved_count() > 0 || s_wifi_ssid[0]) {
+            we = wifi_saved_connect_first();
         }
+        if (we != ESP_OK) {
+            we = wifi_start_ap();
+        }
+        if (we == ESP_OK && s_wifi_mode == 2) {
+            /* mr.http_get() 이 곧바로 동작하도록 IP 를 잠깐 기다린다(최대 6 s). */
+            uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
+            while (!s_wifi_got_ip && !s_app_exit &&
+                   (uint32_t)(esp_timer_get_time() / 1000) - t0 < 6000u) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
+        }
+        ESP_LOGI(TAG, "add-on wifi: mode=%u sta=%d ip=%s",
+                 (unsigned)s_wifi_mode, (int)s_sta_connected,
+                 s_sta_ip[0] ? s_sta_ip : "-");
     }
     /* Wi-Fi/BLE 를 내린 직후에는 드라이버 태스크/버퍼가 아직 정리 중이라
        내부 RAM 이 곧바로 돌아오지 않는다. 애드온 태스크 스택은 내부 RAM
@@ -602,7 +632,9 @@ void addons_restore_system(void)
     if (s_prev_ble) {
         ble_set_enabled(true);
     }
-    if (s_prev_wifi == 1 || s_prev_wifi == 3) {
+    if (s_prev_wifi == 3) {
+        wifi_start_apsta();     /* AP+STA 로 깨끗이 복원 (AP-only 로 남기지 않음) */
+    } else if (s_prev_wifi == 1) {
         wifi_start_ap();
     } else if (s_prev_wifi == 2) {
         wifi_sta_connect();
@@ -747,6 +779,7 @@ bool addons_run_path(const char *path)
     s_app_exit = false;
     s_app_done = false;
     s_app_error = false;
+    input_reset();      /* 실행 전에 눌린 클릭/릴리즈가 애드온 안에서 발동하지 않게 */
     addons_loading_screen("ADD-ON LOADING...");
     addons_enter_exclusive(wifi);
     ESP_LOGI(TAG, "enter add-on %s (wifi %d, heap %u, psram %u)", path,

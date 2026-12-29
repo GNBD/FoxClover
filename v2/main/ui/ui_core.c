@@ -597,6 +597,13 @@ static void topbar_slot_draw(void)
 /* 상단바 알림 슬롯만 다시 그린다 (캐시된 라벨은 마지막 ui_topbar_draw 값) */
 void ui_topbar_slot_redraw(void)
 {
+    /* FoxClover 2.2.0: 부팅 스플래시가 떠 있는 동안에는 상단바 슬롯을
+       그리지 않는다. 여기서 그린 픽셀이 다음 splash_progress 의 dirty
+       영역과 합쳐져 페이드아웃 전에 상단바가 먼저 새어 나오는 것을 막는다.
+       (ui_boot_reveal 의 page_radio 는 topbar_draw 를 직접 부르므로 영향 없음) */
+    if (s_boot_splash) {
+        return;
+    }
     if (!s_tb.valid) {
         return;
     }

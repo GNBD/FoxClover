@@ -1,32 +1,103 @@
-# FoxClover 2.1.1 — prebuilt images
+# FoxClover 2.2.0 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
-(`idf.py build`, target `esp32s3`). Nothing else is flashed: no eFuse,
-Secure Boot or Flash Encryption settings are involved.
+(`idf.py build` + `merge-bin`, target `esp32s3`). Nothing else is flashed: no
+eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,626,192 | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,560,656 | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,444,192 | `0f9c33c6c98b96903cbff52bde0ae201a61423224a685b1b73f3ac903d6cb763` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,378,656 | `16932e06ceed4b3624dd942c2c8bf8e5e2d43637ed2dfb9c7ab5b3fbb7183acd` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.1.1` (CMake project `foxclover`; app descriptor
+App version: `2.2.0` (CMake project `foxclover`; app descriptor
 `project_name = "foxclover"`). Build number embedded in this image:
-`261229155625` (shown on the splash and About pages). CPU default clock:
-160 MHz (80 / 160 / 240 selectable). app0 remaining space: 1,109,360 B
-(`0x10ED70`). `sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`);
-bootloader and partition table binaries unchanged — `foxclover-merged.bin` is
-assembled at `0x0` from the unchanged `bootloader.bin`, `partition-table.bin`,
-`ota_data_initial.bin` and `foxclover.bin` at `0x10000`. `web.c` /
-`web_ui.h` untouched.
+`261229211351` (shown on the splash and About pages). CPU default clock:
+160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,291,360 B
+(`0x13B460`) — 182,000 B (~178 KiB) more free than 2.1.1's 1,109,360 B**
+(the embedded legacy UI editor HTML/JS was removed). `sdkconfig` unchanged
+(`sha256 bdfe37a0…53eb71f976`); bootloader and partition table binaries
+unchanged — `foxclover-merged.bin` is assembled at `0x0` from the unchanged
+`bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
+`foxclover.bin` at `0x10000`.
 
-> **Filenames changed in 2.1.1**: the older `miniradio-v2.bin` /
-> `miniradio-v2-merged.bin` images are now `foxclover.bin` /
-> `foxclover-merged.bin`. The BLE advertising name is now `FoxClover`, and the
-> Wi-Fi AP SSID is now `FoxClover` (was `MINI-radio`).
+## FoxClover 2.2.0 changes
 
-## FoxClover 2.1.1 changes
+* **Add-on Wi-Fi / `http_get` fixed**: `wifi_saved_connect_first()` starts
+  STA with the first saved AP when `-- @wifi` runs after `wifi_off()`
+  (`addons.c`) or from `mr.wifi_on()` at mode 0 (`lua_mr.c`); add-on entry
+  waits up to 6 s for the IP and logs `add-on wifi: mode=… sta=… ip=…`.
+  `mr.wifi_status()` now returns `"apsta"` for mode 3. `mr.http_get()` now
+  refuses non-local hosts in AP-only mode (`AP only (no STA)`), sends
+  `User-Agent: FoxClover/2.2`, follows up to 3 redirects (301/302/303/307/308)
+  and returns `("", status, "exit")` promptly when the add-on is stopped.
+* **Add-on exit / launch hardening**: `addons_restore_system()` restores
+  AP+STA when the saved mode was 3 (was AP-only); the input ring buffer is
+  reset on launch so stale clicks never fire inside a fresh add-on.
+* **`mr.text()` optional 6th `bg` argument** (`color_arg(L, 6, UI_BG)`) —
+  crisp text on `COLOR_CARD`/custom fills, 5-arg calls unchanged.
+* **Taegeukgi fixed**: top-left ☰ geon, top-right ☵ gam, bottom-left ☲ ri,
+  bottom-right ☷ gon (the bottom two trigrams were swapped); 24x16 repolished.
+* **About memory unified**: SRAM / PSRAM / `/flash` all read
+  `used / total KB  FREE n` (the extra block row is labelled `BLK … FREE/MAX`).
+* **About `RESET` row removed** on page 2/4 (clean bottom breathing room; no
+  handler was tied to it).
+* **`Where?` transmitter table rebuilt from live EiBi** (eibi.txt B26
+  2026-12-20 + README.TXT site codes): 140 entries, every one verified against
+  live records — `KOR k` Gimje (KBS World Radio), `J y` Yamata, `J c` Chiba
+  Nagara, major CHN/J/TWN/USA/RUS/D/G/F/IND/AUS/PHL/THA/VTN/KRE sites and
+  relay codes (`/PHL-t`, `/OMA-a`, `/GUM-a`, …). `s_clock_set` gating in
+  `ui_where.c` unchanged.
+* **NVS namespace `"foxclover"`** (9 chars) + Setup import prompt: when the
+  legacy `"miniradio"` namespace holds a valid save and `"foxclover"` is still
+  empty, pressing START/SKIP in Setup shows
+  `OLD SAVE FOUND / Import to FoxClover?  [NO] [YES]`. YES copies every key
+  (u8..i64/str/blob) and reloads settings, clock, presets, names, ATS,
+  weather location, theme and brightness, then finishes Setup. NO proceeds
+  with first-time Setup. The legacy `"miniradio"` namespace is **never erased**
+  (dual-boot with `miniradio-last` in DBFM slot 1 stays safe). No silent
+  auto-migration.
+* **Splash top-bar flash fixed**: `ui_topbar_slot_redraw()`, `ui_draw_loading()`,
+  `ui_draw_status()` and `ui_draw_radio_freq()` return while `s_boot_splash`
+  is set, so no top bar / radio pixels mix into the splash flush before
+  `boot_fade(lvl, 0, 120, false)`. Fade timings stay 120 ms / 240 ms.
+* **Theme picker — `Custom Layout` bar**: the 2x2 cards were tightened
+  (H 53, gap 5) and a full-width slim bar `Custom Layout` sits at y 138..153
+  showing the number of `.layout` files (or the active name). Pressing it opens
+  a dynamic list of every `*.layout` in `/flash/ui/` (`ui_runtime_list()`,
+  Back on top, alphabetical, `active` tag). Selecting one activates
+  `UI_THEME_CUSTOM` and applies it at once (`LAYOUT APPLIED`); an empty folder
+  shows `No .layout in /ui`. Custom palettes keep the fixed two-tone
+  `FoxClover` splash wordmark.
+* **Legacy built-in UI editor removed** (`ui_editor_assets.c`, ~242 KB source
+  → 182 KB smaller app): `/ui/` now serves a tiny FoxClover-styled notice
+  pointing to the web editor `https://gnbdatsmini.netlify.app/` and
+  explaining `.layout` upload via Files. `/api/ui/*`, `ui_runtime.c`,
+  `ui_custom.c`, `ui_exlu.c` and `/flash/ui/*.layout` loading are untouched.
+* **Web UI overhaul** (`web_ui.h` + `web.c`): one FoxClover stylesheet and
+  brand header (Option C emblem + **Fox** `#BAACF0` / **Clover** `#66C973`
+  two-tone wordmark + version chip) across Hub, Web UI, Presets, Wi-Fi,
+  Settings, Info, Setup, Docs, Licenses and Files; `#0B121C` navy, `#142030`
+  cards, `#243347` borders. New `/radio` & `/app` single-page UI with
+  Radio / Status / Add-ons / Files pill tabs, RSSI/SNR fox→clover gradient
+  bars, FM/AM/LSB/USB mode pills, visual volume bar, 4 accent swatches
+  (Clover / Lavender / Blue / Amber), memory shown as **used / total**.
+  `/api/status` adds `sram/psram/flash_used/total`; `/api/addons` adds `size`
+  and `wifi`. Zero external assets/CDNs. `/radio` no longer serves the old
+  light page. Branding: `AP: FoxClover`, `Basic realm="FoxClover"`,
+  `foxclover.png`; `MIT License. Copyright (c) miniradio Contributors`
+  preserved.
+* **Add-ons menu auto-list**: the Add-ons category lists **Back**, **Add-on
+  Settings**, then every `*.lua` in `/flash/addons` alphabetically
+  (`.trust`/hidden/non-lua/dirs filtered) with a size badge; pressing one runs
+  `addons/<name>` directly (same trust/`@wifi` checks as Files). Empty folder
+  shows `No add-ons in /addons`. Rescanned when entering/returning.
+* **Lua `LUA_32BITS` fix**: `luaconf.h` wraps `#define LUA_32BITS 0` in
+  `#ifndef`, so the Lua component's `-DLUA_32BITS=1` really takes effect —
+  `%d` / `%.7g` number formats (no `%lld` / `%.14g`).
+
+## FoxClover 2.1.1 changes (previous)
 
 * **Unified naming**: CMake project `foxclover` 2.1.1 (`PROJECT_VER` 2.1.1,
   `project_name = "foxclover"`); `version.c` fallback `FoxClover`; setup

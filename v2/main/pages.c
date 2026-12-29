@@ -170,6 +170,9 @@ void page_restore(void)
     case HMI_THEME:
         theme_pick_draw();
         break;
+    case HMI_THEME_CUSTOM:
+        theme_custom_draw();
+        break;
     case HMI_BANDS:
         bands_redraw();
         break;
@@ -353,6 +356,9 @@ void ui_refresh_top(void)
         break;
     case HMI_THEME:
         theme_pick_draw();
+        break;
+    case HMI_THEME_CUSTOM:
+        theme_custom_draw();
         break;
     case HMI_BANDS:
         bands_redraw();

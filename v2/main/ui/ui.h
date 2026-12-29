@@ -209,6 +209,12 @@ void theme_pick_draw(void);
 void theme_pick_move(int d);
 void theme_pick_press(void);
 void theme_pick_back(void);
+/* Theme > Custom Layout: /flash/ui 의 .layout 자동 목록 선택기 (2.2.0) */
+void theme_custom_open(void);
+void theme_custom_draw(void);
+void theme_custom_move(int d);
+void theme_custom_press(void);
+void theme_custom_back(void);
 void ui_draw_all(const ui_state_t *s);
 void ui_draw_sleep_badge(void);        /* RADIO 페이지 전체 */
 void ui_draw_radio_freq(const ui_state_t *s); /* 모드별 주파수 갱신 */

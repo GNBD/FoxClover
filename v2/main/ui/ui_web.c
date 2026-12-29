@@ -14,7 +14,6 @@
 #include "ui_runtime.h"
 #include "ui_exlu.h"
 #include "ui_exlu_app.h"
-#include "ui_editor_assets.h"
 
 static const char *TAG = "ui_web";
 
@@ -373,41 +372,69 @@ static esp_err_t api_exlu_apply(httpd_req_t *req)
     return send_json(req, "{\"ok\":true}");
 }
 
+/* FoxClover 2.2.0: the legacy built-in browser UI editor (ui_editor_assets.c,
+   ~180 KB of embedded HTML/JS) is no longer compiled in. /ui/ now serves a
+   tiny FoxClover-styled notice: the editor moves to the web and .layout files
+   are uploaded/applied through Files. The /api/ui/ endpoints, ui_runtime.c,
+   ui_custom.c, ui_exlu.c and /flash/ui 의 .layout loading stay untouched. */
+static const char UI_MOVED_HTML[] =
+"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+"<meta name='theme-color' content='#0B121C'>"
+"<title>FoxClover - UI Editor</title><style>"
+":root{--bg:#0B121C;--card:#142030;--line:#243347;--fg:#E8EDF5;--mut:#8A97AB;--acc:#66C973;--alt:#BAACF0}"
+"*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;"
+"background:var(--bg);color:var(--fg)}"
+".wrap{max-width:560px;margin:0 auto;padding:28px 18px 40px}"
+"header{display:flex;align-items:center;gap:10px;margin-bottom:18px}"
+".emb{width:38px;height:38px;border-radius:11px;background:var(--card);border:1px solid var(--line);"
+"display:flex;align-items:center;justify-content:center}"
+".brand{font-size:24px;font-weight:800;letter-spacing:-.4px}"
+".brand .fx{color:var(--alt)}.brand .cl{color:var(--acc)}"
+".ver{font-size:11px;font-weight:700;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:2px 8px}"
+".card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}"
+"h1{font-size:17px;margin:0 0 8px}p{color:var(--mut);margin:0 0 10px;font-size:14px}"
+"a.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;padding:12px 14px;"
+"border-radius:12px;background:var(--acc);color:#07130A;font-weight:700;text-decoration:none;margin-top:8px}"
+"a.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg)}"
+"code{background:#0B121C;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}"
+"ul{margin:8px 0 0 18px;padding:0;color:var(--mut);font-size:14px}li{margin:4px 0}"
+".foot{text-align:center;color:var(--mut);font-size:11px;margin-top:16px}"
+"</style></head><body><div class='wrap'>"
+"<header><span class='emb'><svg width='24' height='24' viewBox='0 0 24 24' fill='none' "
+"stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>"
+"<path d='M5 11L8 4L12 8L16 4L19 11'/>"
+"<circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/>"
+"<circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/>"
+"<circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/>"
+"<circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/>"
+"<circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/>"
+"</svg></span>"
+"<span class='brand'><span class='fx'>Fox</span><span class='cl'>Clover</span></span>"
+"<span class='ver'>UI Editor</span></header>"
+"<div class='card'><h1>UI Editor moved to the web</h1>"
+"<p>The built-in browser editor was removed from the firmware to keep FoxClover small and fast. "
+"Edit 320x170 layouts in the web editor, then drop the <code>.layout</code> file on the radio.</p>"
+"<a class='btn' href='https://gnbdatsmini.netlify.app/' target='_blank' rel='noopener noreferrer'>"
+"Open FoxClover web</a>"
+"<a class='btn ghost' href='/files'>Open Files</a></div>"
+"<div class='card'><h1>Apply a .layout file</h1><ul>"
+"<li>Upload <code>name.layout</code> to <code>/flash/ui/</code> with Files.</li>"
+"<li>On the radio open <b>Settings &rarr; Display &rarr; Theme &rarr; Custom Layout</b>.</li>"
+"<li>Every <code>*.layout</code> in <code>/flash/ui/</code> is listed automatically &mdash; pick one to apply it.</li>"
+"<li>The existing <code>/api/ui/*</code> layout upload and activate endpoints stay available.</li></ul></div>"
+"<div class='foot'>AP: FoxClover &middot; MIT &middot; miniradio Contributors</div>"
+"</div></body></html>";
+
 static esp_err_t asset_handler(httpd_req_t *req)
 {
     if (!auth_ok(req)) return web_require_auth(req);
-    char path[128];
-    const char *q = strchr(req->uri, '?');
-    size_t n = q ? (size_t)(q - req->uri) : strlen(req->uri);
-    if (n >= sizeof(path)) n = sizeof(path) - 1;
-    memcpy(path, req->uri, n);
-    path[n] = '\0';
-
-    if (strcmp(path, "/ui") == 0) {
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/ui/");
-        return httpd_resp_send(req, "", 0);
-    }
-    const char *want = path;
-    if (strcmp(path, "/ui/") == 0) want = "/ui/index.html";
-    if (strcmp(path, "/ui/extended") == 0) {
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/ui/extended/");
-        return httpd_resp_send(req, "", 0);
-    }
-    if (strcmp(path, "/ui/extended/") == 0) want = "/ui/extended/index.html";
-    for (int i = 0; i < ui_editor_asset_count; ++i) {
-        const ui_asset_t *a = &ui_editor_assets[i];
-        if (strcmp(a->path, want) != 0) continue;
-        httpd_resp_set_type(req, a->mime);
-        httpd_resp_set_hdr(req, "Cache-Control",
-                           "no-store, no-cache, must-revalidate, max-age=0");
-        httpd_resp_set_hdr(req, "Pragma", "no-cache");
-        httpd_resp_set_hdr(req, "Expires", "0");
-        return httpd_resp_send(req, a->data, a->len);
-    }
-    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "not found");
-    return ESP_FAIL;
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control",
+                       "no-store, no-cache, must-revalidate, max-age=0");
+    httpd_resp_set_hdr(req, "Pragma", "no-cache");
+    httpd_resp_set_hdr(req, "Expires", "0");
+    return httpd_resp_send(req, UI_MOVED_HTML, strlen(UI_MOVED_HTML));
 }
 
 esp_err_t ui_web_register(httpd_handle_t server)
@@ -430,14 +457,6 @@ esp_err_t ui_web_register(httpd_handle_t server)
     httpd_register_uri_handler(server, &ext_root);
     httpd_register_uri_handler(server, &ext_index);
 #endif
-
-    static httpd_uri_t assets[64];
-    for (int i = 0; i < ui_editor_asset_count && i < 64; ++i) {
-        assets[i].uri = ui_editor_assets[i].path;
-        assets[i].method = HTTP_GET;
-        assets[i].handler = asset_handler;
-        httpd_register_uri_handler(server, &assets[i]);
-    }
 
     static httpd_uri_t list = {
         .uri = "/api/ui/list", .method = HTTP_GET, .handler = api_list,
@@ -495,6 +514,6 @@ esp_err_t ui_web_register(httpd_handle_t server)
     (void)exlu_list_u; (void)exlu_get_u; (void)exlu_save_u;
     (void)exlu_del_u; (void)exlu_apply_u;
 #endif
-    ESP_LOGI(TAG, "%d assets, api ready", ui_editor_asset_count);
+    ESP_LOGI(TAG, "ui notice + api ready");
     return ESP_OK;
 }

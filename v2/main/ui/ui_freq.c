@@ -18,11 +18,12 @@
 #include "ui_runtime.h"
 #include "eibi.h"
 #include "ui_int.h"
+#include "app.h"
 
 
 void ui_draw_status(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
+    if (ui_custom_active() || s_boot_splash) {
         return;
     }
     draw_header_msg(s);
@@ -30,8 +31,9 @@ void ui_draw_status(const ui_state_t *s)
 
 void ui_draw_loading(const char *msg)
 {
-    if (ui_addon_busy()) {
-        return;      /* 애드온이 화면을 소유한 동안은 라디오 UI 를 덮지 않는다 */
+    if (ui_addon_busy() || s_boot_splash) {
+        return;      /* 애드온이 화면을 소유했거나 부팅 스플래시가 떠 있는 동안은
+                        라디오/로딩 패널을 스플래시 위에 덮지 않는다 */
     }
     panel(60, 55, 200, 60, 12, UI_PANEL, UI_ACC);
     display_draw_text(UI_W / 2, 68, msg ? msg : "LOADING",

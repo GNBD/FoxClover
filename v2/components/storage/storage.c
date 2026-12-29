@@ -9,6 +9,7 @@
 #include "nvs.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_partition.h"
 #include "storage.h"
 
@@ -920,4 +921,182 @@ esp_err_t storage_factory_reset(void)
     }
     nvs_close(handle);
     return err;
+}
+
+/* ------------------------------------------------ 옛 "miniradio" → "foxclover" */
+
+static bool ns_has_setup_data(const char *ns)
+{
+    nvs_handle_t h;
+    esp_err_t e = s_part
+        ? nvs_open_from_partition(s_part, ns, NVS_READONLY, &h)
+        : nvs_open(ns, NVS_READONLY, &h);
+    if (e != ESP_OK) {
+        return false;
+    }
+    uint8_t v = 0;
+    bool has = (nvs_get_u8(h, KEY_SETUP, &v) == ESP_OK);
+    if (!has) {
+        size_t len = 0;
+        if (nvs_get_blob(h, KEY_SETTINGS, NULL, &len) == ESP_OK &&
+            len >= sizeof(uint32_t) && len <= 256) {
+            uint8_t raw[256];
+            size_t l2 = (len < sizeof(raw)) ? len : sizeof(raw);
+            if (nvs_get_blob(h, KEY_SETTINGS, raw, &l2) == ESP_OK) {
+                uint32_t magic = 0;
+                memcpy(&magic, raw, sizeof(magic));
+                has = (magic == STORAGE_MAGIC || magic == STORAGE_MAGIC_V2 ||
+                       magic == STORAGE_MAGIC_V1);
+            }
+        }
+    }
+    nvs_close(h);
+    return has;
+}
+
+bool storage_has_saved_data(void)
+{
+    return ns_has_setup_data(STORAGE_NS);
+}
+
+bool storage_legacy_has_data(void)
+{
+    return ns_has_setup_data(STORAGE_NS_LEGACY);
+}
+
+esp_err_t storage_import_legacy(void)
+{
+    const char *part = s_part ? s_part : "nvs";
+    nvs_iterator_t it = NULL;
+    if (nvs_entry_find(part, STORAGE_NS_LEGACY, NVS_TYPE_ANY, &it) != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    nvs_handle_t dst;
+    esp_err_t e = store_open(NVS_READWRITE, &dst);
+    if (e != ESP_OK) {
+        nvs_release_iterator(it);
+        return e;
+    }
+    int copied = 0;
+    while (it) {
+        nvs_entry_info_t info;
+        memset(&info, 0, sizeof(info));
+        nvs_entry_info(it, &info);
+        nvs_handle_t src;
+        esp_err_t se = s_part
+            ? nvs_open_from_partition(s_part, STORAGE_NS_LEGACY,
+                                      NVS_READONLY, &src)
+            : nvs_open(STORAGE_NS_LEGACY, NVS_READONLY, &src);
+        if (se == ESP_OK) {
+            esp_err_t ce = ESP_FAIL;
+            switch (info.type) {
+            case NVS_TYPE_U8: {
+                uint8_t v = 0;
+                if (nvs_get_u8(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_u8(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_I8: {
+                int8_t v = 0;
+                if (nvs_get_i8(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_i8(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_U16: {
+                uint16_t v = 0;
+                if (nvs_get_u16(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_u16(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_I16: {
+                int16_t v = 0;
+                if (nvs_get_i16(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_i16(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_U32: {
+                uint32_t v = 0;
+                if (nvs_get_u32(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_u32(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_I32: {
+                int32_t v = 0;
+                if (nvs_get_i32(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_i32(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_U64: {
+                uint64_t v = 0;
+                if (nvs_get_u64(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_u64(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_I64: {
+                int64_t v = 0;
+                if (nvs_get_i64(src, info.key, &v) == ESP_OK) {
+                    ce = nvs_set_i64(dst, info.key, v);
+                }
+                break;
+            }
+            case NVS_TYPE_STR: {
+                size_t len = 0;
+                if (nvs_get_str(src, info.key, NULL, &len) == ESP_OK &&
+                    len > 0 && len <= 1024) {
+                    char *buf = (char *)heap_caps_malloc(len, MALLOC_CAP_8BIT);
+                    if (buf && nvs_get_str(src, info.key, buf, &len) == ESP_OK) {
+                        ce = nvs_set_str(dst, info.key, buf);
+                    }
+                    if (buf) {
+                        heap_caps_free(buf);
+                    }
+                }
+                break;
+            }
+            case NVS_TYPE_BLOB: {
+                size_t len = 0;
+                if (nvs_get_blob(src, info.key, NULL, &len) == ESP_OK &&
+                    len > 0 && len <= 8192) {
+                    void *buf = heap_caps_malloc(len, MALLOC_CAP_SPIRAM |
+                                                      MALLOC_CAP_8BIT);
+                    if (!buf) {
+                        buf = heap_caps_malloc(len, MALLOC_CAP_8BIT);
+                    }
+                    if (buf && nvs_get_blob(src, info.key, buf, &len) == ESP_OK) {
+                        ce = nvs_set_blob(dst, info.key, buf, len);
+                    }
+                    if (buf) {
+                        heap_caps_free(buf);
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+            }
+            nvs_close(src);
+            if (ce == ESP_OK) {
+                ++copied;
+            }
+        }
+        if (nvs_entry_next(&it) != ESP_OK) {
+            break;
+        }
+    }
+    nvs_release_iterator(it);
+    esp_err_t ce = nvs_commit(dst);
+    nvs_close(dst);
+    ESP_LOGI(TAG, "foxclover import from miniradio: %d keys (commit %s)",
+             copied, esp_err_to_name(ce));
+    if (copied <= 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    return ce;
 }

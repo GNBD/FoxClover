@@ -22,7 +22,6 @@
 #include "ui_int.h"
 #include "app.h"
 
-extern char s_reset_reason[16];
 #include "hmi.h"
 #include "flashfs.h"
 #include "esp_heap_caps.h"
@@ -534,12 +533,8 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
         display_draw_text(296, 130, "PU2CLR / Silicon Labs", DISPLAY_FONT_TINY,
                           UI_FG, UI_PANEL, DISPLAY_DATUM_TR);
 
-        display_draw_text(24, 142, "RESET", DISPLAY_FONT_TINY, UI_MUTED,
-                          UI_PANEL, DISPLAY_DATUM_TL);
-        display_draw_text(296, 142, s_reset_reason, DISPLAY_FONT_TINY,
-                          strcmp(s_reset_reason, "POWERON") &&
-                          strcmp(s_reset_reason, "SOFTWARE") ? UI_RED : UI_FG,
-                          UI_PANEL, DISPLAY_DATUM_TR);
+        /* FoxClover 2.2.0: 하단 RESET/RESET SOFTWARE 행을 빼서 카드 아래쪽에
+           여유를 둔다 (이 행에 묶인 버튼 핸들러는 없다 — About 은 페이지 넘김뿐). */
 
         display_draw_text(UI_W / 2, UI_H - 10,
                           "turn: pages   press: back", DISPLAY_FONT_TINY,
@@ -558,24 +553,34 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           UI_MUTED, UI_PANEL, DISPLAY_DATUM_TR);
         display_fill_rect(24, 40, UI_W - 48, 1, UI_LINE);
 
-        snprintf(row, sizeof(row), "SRAM    %u / %u KB",
-                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
-                 (unsigned)(heap_caps_get_total_size(MALLOC_CAP_INTERNAL) / 1024));
+        /* FoxClover 2.2.0: SRAM / PSRAM / /flash 모두 'used / total' 로 통일
+           (/flash 와 같은 형식) + 남은 양(FREE)을 짧게 덧붙인다. */
+        size_t sram_tot = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
+        size_t sram_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+        size_t sram_used = (sram_tot > sram_free) ? (sram_tot - sram_free) : 0;
+        snprintf(row, sizeof(row), "SRAM    %u / %u KB  FREE %u",
+                 (unsigned)(sram_used / 1024), (unsigned)(sram_tot / 1024),
+                 (unsigned)(sram_free / 1024));
         display_draw_text(24, 44, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
-        /* 내부 RAM 여유 / 가장 큰 연속 블록 — 간헐적 RAM 압박을 한눈에 */
-        snprintf(row, sizeof(row), "INT     %u / %u KB  FREE/BLK",
-                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+        /* 내부 RAM 여유 / 가장 큰 연속 블록 — 간헐적 RAM 압박을 한눈에
+           (used/total 이 아니므로 BLK 라벨로 분리) */
+        snprintf(row, sizeof(row), "BLK     %u / %u KB  FREE/MAX",
+                 (unsigned)(sram_free / 1024),
                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
         display_draw_text(24, 55, row, DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TL);
-        snprintf(row, sizeof(row), "PSRAM   %u / %u KB",
-                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
-                 (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024));
+        size_t ps_tot = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+        size_t ps_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+        size_t ps_used = (ps_tot > ps_free) ? (ps_tot - ps_free) : 0;
+        snprintf(row, sizeof(row), "PSRAM   %u / %u KB  FREE %u",
+                 (unsigned)(ps_used / 1024), (unsigned)(ps_tot / 1024),
+                 (unsigned)(ps_free / 1024));
         display_draw_text(24, 66, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
-        snprintf(row, sizeof(row), "/flash  %u / %u KB",
-                 (unsigned)(used / 1024), (unsigned)(tot / 1024));
+        snprintf(row, sizeof(row), "/flash  %u / %u KB  FREE %u",
+                 (unsigned)(used / 1024), (unsigned)(tot / 1024),
+                 (unsigned)((tot > used) ? ((tot - used) / 1024) : 0));
         display_draw_text(24, 77, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(row, sizeof(row), "CPU     %d MHz", s_cpu_mhz);

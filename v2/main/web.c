@@ -96,428 +96,173 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
+#define WEB_UI_VERSION "2.2.0"
+
 #define WEB_THEME_HEAD \
-    "<meta name='color-scheme' content='light dark'>" \
-    "<script>try{var t=localStorage.getItem('mrTheme');" \
-    "if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}" \
+    "<meta name='color-scheme' content='dark'>" \
+    "<script>try{var a=localStorage.getItem('fcAccent');" \
+    "if(a==='lavender'||a==='blue'||a==='amber')document.documentElement.dataset.accent=a;}" \
     "catch(e){}</script>"
 
+/* FoxClover 2.2.0 공통 브랜드 헤더: Option C 엠블럼 + 투톤 워드마크 + 버전 칩.
+   % 지정자가 없으므로 기존 snprintf 인자 목록을 바꾸지 않는다. */
+#define WEB_BRAND_HTML \
+    "<div class='fbrand'><span class='fmark'>" \
+    "<svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' " \
+    "stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>" \
+    "<path d='M5 11L8 4L12 8L16 4L19 11'/>" \
+    "<circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/>" \
+    "<circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/>" \
+    "<circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/>" \
+    "<circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/>" \
+    "<circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/>" \
+    "</svg></span><span class='fword'><span class='ffox'>Fox</span>" \
+    "<span class='fclov'>Clover</span></span>" \
+    "<span class='fver'>" WEB_UI_VERSION "</span></div>"
+
+/* All pages share this one inline FoxClover stylesheet: #0B121C dark navy,
+   #142030 cards, #243347 borders, Fox #BAACF0 / Clover #66C973 accents.
+   Zero external fonts/CDNs. */
 static const char WEB_STYLE[] =
-    ":root{--bg:#eef1f7;--glow:#fff;--card:#fff;--text:#111827;--muted:#667085;"
-    "--line:#e4e7ec;--accent:#0072de;--accent-soft:#e8f1fd;--danger:#d92d20;"
-    "--danger-soft:#fee4e2;--chip:#f2f4f7;--round-text:#344054;"
-    "--navbg:rgba(255,255,255,.92);--nav-muted:#98a2b3;"
-    "--topbg:linear-gradient(180deg,rgba(238,241,247,.96),rgba(238,241,247,.72));"
-    "--backdrop:rgba(16,24,40,.42);--handle:#d0d5dd;"
-    "--iconbg:#f2f4f7;--icontext:#475467;"
-    "--shadow:0 4px 20px rgba(16,24,40,.06);color-scheme:light}"
-    "@media(prefers-color-scheme:dark){:root{--bg:#0b0f16;--glow:#151b26;"
-    "--card:#161c26;--text:#e8edf5;--muted:#97a3b6;--line:#26303e;"
-    "--accent:#4da3ff;--accent-soft:#12253d;--danger:#ff8a80;"
-    "--danger-soft:#3a1d1d;--chip:#222b38;--round-text:#d5deea;"
-    "--navbg:rgba(17,23,32,.94);--nav-muted:#7d8a9c;"
-    "--topbg:linear-gradient(180deg,rgba(11,15,22,.96),rgba(11,15,22,.72));"
-    "--backdrop:rgba(0,0,0,.58);--handle:#3a4553;--iconbg:#222b38;"
-    "--icontext:#c7d2e0;--shadow:0 4px 20px rgba(0,0,0,.38);color-scheme:dark}}"
-    ":root[data-theme=light]{--bg:#eef1f7;--glow:#fff;--card:#fff;"
-    "--text:#111827;--muted:#667085;--line:#e4e7ec;--accent:#0072de;"
-    "--accent-soft:#e8f1fd;--danger:#d92d20;--danger-soft:#fee4e2;"
-    "--chip:#f2f4f7;--round-text:#344054;--navbg:rgba(255,255,255,.92);"
-    "--nav-muted:#98a2b3;--topbg:linear-gradient(180deg,rgba(238,241,247,.96),"
-    "rgba(238,241,247,.72));--backdrop:rgba(16,24,40,.42);--handle:#d0d5dd;"
-    "--iconbg:#f2f4f7;--icontext:#475467;"
-    "--shadow:0 4px 20px rgba(16,24,40,.06);color-scheme:light}"
-    ":root[data-theme=dark]{--bg:#0b0f16;--glow:#151b26;--card:#161c26;"
-    "--text:#e8edf5;--muted:#97a3b6;--line:#26303e;--accent:#4da3ff;"
-    "--accent-soft:#12253d;--danger:#ff8a80;--danger-soft:#3a1d1d;"
-    "--chip:#222b38;--round-text:#d5deea;--navbg:rgba(17,23,32,.94);"
-    "--nav-muted:#7d8a9c;--topbg:linear-gradient(180deg,rgba(11,15,22,.96),"
-    "rgba(11,15,22,.72));--backdrop:rgba(0,0,0,.58);--handle:#3a4553;"
-    "--iconbg:#222b38;--icontext:#c7d2e0;--shadow:0 4px 20px rgba(0,0,0,.38);"
-    "color-scheme:dark}"
+    ":root{--bg:#0B121C;--glow:#13233A;--card:#142030;--card2:#101B29;--text:#E8EDF5;--muted:#8A97AB;"
+    "--line:#243347;--accent:#66C973;--accent-soft:rgba(102,201,115,.15);--danger:#FF7A7A;"
+    "--danger-soft:rgba(255,122,122,.14);--chip:#1B2A3D;--round-text:#D5DEEA;--fox:#BAACF0;"
+    "--clover:#66C973;--track:#1C2B3D;--navbg:rgba(11,18,28,.92);--nav-muted:#7D8A9C;"
+    "--topbg:rgba(11,18,28,.88);--backdrop:rgba(0,0,0,.62);--handle:#3A4553;--iconbg:#1B2A3D;"
+    "--icontext:#C7D2E0;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark}"
+    "html[data-accent=lavender]{--accent:#BAACF0;--accent-soft:rgba(186,172,240,.16)}"
+    "html[data-accent=blue]{--accent:#5FA8E8;--accent-soft:rgba(95,168,232,.17)}"
+    "html[data-accent=amber]{--accent:#E8B04C;--accent-soft:rgba(232,176,76,.17)}"
     "*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}"
     "body{margin:0;padding:0 0 104px;color:var(--text);line-height:1.45;"
-    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,"
-    "'Noto Sans KR','Malgun Gothic',sans-serif;"
-    "background:radial-gradient(120% 80% at 50% -10%,var(--glow) 0%,var(--bg) 62%) fixed}"
+    "font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans KR','Malgun Gothic',sans-serif;"
+    "background:radial-gradient(120% 70% at 50% -10%,var(--glow) 0%,var(--bg) 58%) fixed}"
     "a{color:var(--accent);text-decoration:none}"
-    ".top{position:sticky;top:0;z-index:9;display:flex;align-items:center;"
-    "justify-content:space-between;padding:18px 20px 12px;"
-    "background:var(--topbg);"
-    "backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}"
-    ".brand{font-size:26px;font-weight:800;letter-spacing:-.7px}"
+    ".top{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:10px;"
+    "padding:14px 18px 12px;background:var(--topbg);"
+    "backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}"
+    ".fbrand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}"
+    ".fmark{width:36px;height:36px;border-radius:10px;background:var(--card);border:1px solid var(--line);"
+    "display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}"
+    ".fword{font-size:23px;font-weight:800;letter-spacing:-.5px;line-height:1;white-space:nowrap}"
+    ".ffox{color:var(--fox)}.fclov{color:var(--clover)}"
+    ".fver{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);"
+    "border-radius:999px;padding:2px 8px;white-space:nowrap}"
+    ".brand{font-size:22px;font-weight:800;letter-spacing:-.5px}"
     ".pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;"
     "font-weight:700;background:var(--accent-soft);color:var(--accent);"
-    "border-radius:99px;padding:7px 12px;white-space:nowrap}"
+    "border-radius:99px;padding:6px 12px;white-space:nowrap}"
     ".pill.gray{background:var(--chip);color:var(--muted)}"
-    ".wrap{max-width:560px;margin:0 auto;padding:4px 16px 0}"
-    ".card{background:var(--card);border-radius:28px;padding:22px;"
-    "margin-bottom:14px;box-shadow:var(--shadow)}"
-    ".hero{text-align:center;padding:28px 20px 24px}"
-    ".freq{font-size:48px;font-weight:800;letter-spacing:-2px;line-height:1.1}"
-    ".chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}"
+    ".wrap{max-width:680px;margin:0 auto;padding:4px 16px 0}"
+    ".card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);"
+    "border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:12px;box-shadow:var(--shadow)}"
+    ".hero{text-align:center;padding:24px 18px 20px}"
+    ".freq{font-size:44px;font-weight:800;letter-spacing:-1.5px;line-height:1.1}"
+    ".chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}"
     ".chip{background:var(--accent-soft);color:var(--accent);font-size:12px;"
-    "font-weight:700;padding:6px 12px;border-radius:99px}"
+    "font-weight:700;padding:5px 12px;border-radius:99px}"
     ".chip.gray{background:var(--chip);color:var(--muted)}"
-    ".station{min-height:18px;margin-top:12px;font-size:13px;font-weight:600;"
-    "color:var(--muted)}"
+    ".station{min-height:18px;margin-top:10px;font-size:13px;font-weight:600;color:var(--muted)}"
     ".grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}"
-    ".metric{padding:6px 2px}.metric .v{font-size:19px;font-weight:800;"
-    "letter-spacing:-.3px}.metric .k{font-size:10px;font-weight:700;"
-    "color:var(--muted);letter-spacing:.6px;margin-top:4px}"
-    ".sec{font-size:12px;font-weight:800;color:var(--muted);"
-    "letter-spacing:.4px;margin:0 0 12px}"
-    ".tuner{display:flex;justify-content:center;gap:18px;margin:6px 0 16px}"
-    ".round{width:78px;height:78px;border:0;border-radius:50%;background:var(--chip);"
-    "color:var(--round-text);font-size:32px;font-weight:600;cursor:pointer;display:flex;"
-    "align-items:center;justify-content:center;touch-action:manipulation;"
-    "transition:transform .12s ease,background .12s ease}"
-    ".round:active{transform:scale(.95);background:var(--accent-soft);color:var(--accent)}"
+    ".metric{padding:6px 2px}.metric .v{font-size:19px;font-weight:800;letter-spacing:-.3px}"
+    ".metric .k{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.6px;margin-top:4px}"
+    ".sec{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.12em;margin:0 0 10px}"
     ".btns{display:flex;flex-wrap:wrap;gap:8px}"
     ".btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;"
-    "padding:12px 16px;border:0;border-radius:16px;background:var(--chip);"
-    "color:var(--text);font-size:14px;font-weight:700;cursor:pointer;"
-    "text-decoration:none;touch-action:manipulation}"
-    ".btn.primary{background:var(--accent);color:#fff;"
-    "box-shadow:0 6px 16px rgba(0,114,222,.22)}"
-    ".btn.soft{background:var(--accent-soft);color:var(--accent)}"
-    ".btn.danger{background:var(--danger-soft);color:var(--danger)}"
-    ".btn:active,.chipbtn:active{transform:scale(.98)}"
-    ".field{display:flex;gap:8px}"
-    "input,select{width:100%;padding:13px 14px;border:0;border-radius:16px;"
-    "background:var(--chip);color:var(--text);font-size:15px;outline:none;"
-    "font-family:inherit}"
-    "input:focus{box-shadow:0 0 0 3px rgba(0,114,222,.18)}"
-    "input[type=range]{padding:0;background:transparent;accent-color:var(--accent);"
-    "height:28px}input[type=radio]{width:20px;height:20px;flex:0 0 auto;"
-    "padding:0;margin:0;accent-color:var(--accent)}"
-    ".chipbtn{border:0;border-radius:14px;padding:10px 14px;background:var(--chip);"
-    "color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;"
+    "padding:11px 14px;border:1px solid var(--line);border-radius:13px;background:var(--card2);"
+    "color:var(--text);font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;"
     "font-family:inherit;touch-action:manipulation}"
-    ".chipbtn.on{background:var(--accent);color:#fff;"
-    "box-shadow:0 4px 12px rgba(0,114,222,.2)}"
-    ".rowline{display:flex;align-items:center;justify-content:space-between;"
-    "padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}"
-    ".rowline:last-child{border-bottom:0}.rowline .k{color:var(--muted);"
-    "font-weight:600}.rowline .v{font-weight:700;text-align:right}"
-    ".setrow{display:flex;align-items:center;justify-content:space-between;"
-    "gap:12px;padding:9px 0}.setrow .k{color:var(--muted);font-weight:600;"
-    "font-size:14px}.setrow .v{font-weight:700;font-size:14px}"
-    ".setrow select{width:auto;min-width:112px;padding:9px 12px;"
-    "border-radius:12px;font-size:14px;font-weight:700;text-align:right}"
+    ".btn:active{transform:scale(.98)}"
+    ".btn.primary{background:var(--accent);border-color:var(--accent);color:#07130A}"
+    ".btn.soft{background:var(--accent-soft);border-color:transparent;color:var(--accent)}"
+    ".btn.danger{background:var(--danger-soft);border-color:transparent;color:var(--danger)}"
+    ".field{display:flex;gap:8px}"
+    "input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:13px;"
+    "background:var(--card2);color:var(--text);font-size:14px;outline:none;font-family:inherit}"
+    "input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}"
+    "input[type=range]{padding:0;background:transparent;accent-color:var(--accent);height:28px}"
+    "input[type=radio]{width:20px;height:20px;flex:0 0 auto;padding:0;margin:0;accent-color:var(--accent)}"
+    ".chipbtn{border:1px solid var(--line);border-radius:12px;padding:9px 13px;background:var(--card2);"
+    "color:var(--muted);font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}"
+    ".chipbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}"
+    ".rowline{display:flex;align-items:center;justify-content:space-between;gap:10px;"
+    "padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}"
+    ".rowline:last-child{border-bottom:0}.rowline .k{color:var(--muted);font-weight:600}"
+    ".rowline .v{font-weight:700;text-align:right;word-break:break-all}"
+    ".setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0}"
+    ".setrow .k{color:var(--muted);font-weight:600;font-size:14px}.setrow .v{font-weight:700;font-size:14px}"
+    ".setrow select{width:auto;min-width:112px;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:700;text-align:right}"
     ".hint{color:var(--muted);font-size:12px;margin-top:8px}"
-    ".switch{position:relative;display:inline-block;width:46px;height:26px;"
-    "flex:0 0 auto}.switch input{opacity:0;width:0;height:0}"
-    ".slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;"
-    "background:#cbd5e1;border-radius:999px;transition:.2s}"
-    ".slider:before{content:'';position:absolute;height:20px;width:20px;"
-    "left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;"
-    "box-shadow:0 1px 3px rgba(0,0,0,.25)}"
-    ".switch input:checked+.slider{background:#2563eb}"
+    ".switch{position:relative;display:inline-block;width:46px;height:26px;flex:0 0 auto}"
+    ".switch input{opacity:0;width:0;height:0}"
+    ".slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--track);"
+    "border-radius:999px;transition:.2s}"
+    ".slider:before{content:'';position:absolute;height:20px;width:20px;left:3px;top:3px;background:#fff;"
+    "border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}"
+    ".switch input:checked+.slider{background:var(--accent)}"
     ".switch input:checked+.slider:before{transform:translateX(20px)}"
     ".fold{padding:0;overflow:hidden}"
-    ".fold>summary{list-style:none;display:flex;align-items:center;"
-    "justify-content:space-between;padding:20px 22px;cursor:pointer;"
-    "-webkit-tap-highlight-color:transparent}"
+    ".fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;"
+    "padding:16px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
     ".fold>summary::-webkit-details-marker{display:none}"
-    ".fold>summary .sec{margin:0}.foldbody{padding:0 22px 22px}"
-    ".chev{width:9px;height:9px;border-right:2px solid var(--nav-muted);"
-    "border-bottom:2px solid var(--nav-muted);transform:rotate(45deg);"
-    "margin:-4px 4px 0 0;transition:transform .2s ease}"
+    ".fold>summary .sec{margin:0}.foldbody{padding:0 18px 18px}"
+    ".chev{width:9px;height:9px;border-right:2px solid var(--nav-muted);border-bottom:2px solid var(--nav-muted);"
+    "transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .2s ease}"
     ".fold[open] .chev{transform:rotate(-135deg);margin-top:4px}"
-    ".item{display:flex;align-items:center;gap:12px;padding:14px 0;"
-    "border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}"
-    ".item .pick{display:flex;align-items:center;gap:12px;flex:1;"
-    "min-width:0;color:inherit}"
-    ".item .num{flex:0 0 44px;height:44px;border-radius:14px;"
-    "background:var(--accent-soft);color:var(--accent);font-size:12px;"
-    "font-weight:800;display:flex;align-items:center;justify-content:center}"
+    ".item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}"
+    ".item:last-child{border-bottom:0}"
+    ".item .pick{display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit}"
+    ".item .num{flex:0 0 42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);"
+    "font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}"
     ".item .txt{display:flex;flex-direction:column;min-width:0}"
-    ".item .txt b{font-size:16px;letter-spacing:-.2px;white-space:nowrap;"
-    "overflow:hidden;text-overflow:ellipsis}"
+    ".item .txt b{font-size:15px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
     ".item .txt small{color:var(--muted);font-size:12px;font-weight:600}"
-    ".item .del{font-size:12px;font-weight:700;color:var(--danger);"
-    "background:var(--danger-soft);border-radius:10px;padding:7px 10px}"
+    ".item .del{font-size:12px;font-weight:700;color:var(--danger);background:var(--danger-soft);"
+    "border-radius:10px;padding:7px 10px}"
     ".nmf{display:flex;align-items:center;gap:6px;margin:-8px 0 12px}"
-    ".nmf input{flex:1;min-width:0;border:1px solid var(--line);"
-    "border-radius:10px;padding:8px 10px;font-size:13px;background:var(--card);"
-    "color:inherit}"
+    ".nmf input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;"
+    "background:var(--card2);color:inherit}"
     ".addp{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}"
-    ".addp select,.addp input{flex:1 1 84px;min-width:0;border:1px solid "
-    "var(--line);border-radius:10px;padding:9px 10px;font-size:13px;"
-    "background:var(--card);color:inherit}"
+    ".addp select,.addp input{flex:1 1 84px;min-width:0;border:1px solid var(--line);border-radius:10px;"
+    "padding:9px 10px;font-size:13px;background:var(--card2);color:inherit}"
     ".addp .btn{flex:0 0 auto}"
-    ".err{padding:10px 12px;border-radius:10px;background:var(--danger-soft);"
-    "color:var(--danger);font-size:13px;font-weight:600;margin-bottom:10px}"
-    ".ap{display:flex;align-items:center;gap:10px;padding:13px 0;"
-    "border-bottom:1px solid var(--line);font-size:14px;font-weight:600}"
-    ".ap:last-child{border-bottom:0}.ap .rssi{margin-left:auto;"
-    "color:var(--muted);font-size:12px;font-weight:600}"
+    ".err{padding:10px 12px;border-radius:10px;background:var(--danger-soft);color:var(--danger);"
+    "font-size:13px;font-weight:600;margin-bottom:10px}"
+    ".ap{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);"
+    "font-size:14px;font-weight:600}"
+    ".ap:last-child{border-bottom:0}.ap .rssi{margin-left:auto;color:var(--muted);font-size:12px;font-weight:600}"
     ".sub{color:var(--muted);font-size:13px;margin-top:6px}"
-    ".empty{padding:26px 0;text-align:center;color:var(--muted);font-size:14px}"
-    ".bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;"
-    "justify-content:space-around;background:var(--navbg);"
-    "backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);"
-    "border-top:1px solid var(--line);"
-    "padding:8px 8px calc(8px + env(safe-area-inset-bottom))}"
-    ".nav{display:flex;flex-direction:column;align-items:center;gap:3px;"
-    "min-width:56px;padding:6px 8px;border-radius:16px;color:var(--nav-muted);"
-    "font-size:10px;font-weight:700;text-decoration:none}"
-    ".nav svg{width:24px;height:24px;fill:none;stroke:currentColor;"
-    "stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
+    ".empty{padding:24px 0;text-align:center;color:var(--muted);font-size:14px}"
+    ".bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;"
+    "background:var(--navbg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);"
+    "border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}"
+    ".nav{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;padding:6px 8px;"
+    "border-radius:14px;color:var(--nav-muted);font-size:10px;font-weight:700;text-decoration:none}"
+    ".nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
     ".nav.on{background:var(--accent-soft);color:var(--accent)}"
-    ".modal{position:fixed;inset:0;z-index:40;display:none}"
-    ".modal.open{display:block}"
-    ".modal .backdrop{position:absolute;inset:0;background:var(--backdrop);"
-    "opacity:0;transition:opacity .22s ease}"
+    ".modal{position:fixed;inset:0;z-index:40;display:none}.modal.open{display:block}"
+    ".modal .backdrop{position:absolute;inset:0;background:var(--backdrop);opacity:0;transition:opacity .22s ease}"
     ".modal.open .backdrop{opacity:1}"
-    ".sheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;"
-    "overflow:auto;background:var(--card);border-radius:28px 28px 0 0;"
-    "padding:10px 20px calc(26px + env(safe-area-inset-bottom));"
-    "transform:translateY(100%);transition:transform .26s ease;"
-    "-webkit-overflow-scrolling:touch}"
+    ".sheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);"
+    "border:1px solid var(--line);border-radius:24px 24px 0 0;"
+    "padding:10px 20px calc(26px + env(safe-area-inset-bottom));transform:translateY(100%);"
+    "transition:transform .26s ease;-webkit-overflow-scrolling:touch}"
     ".modal.open .sheet{transform:translateY(0)}"
-    ".handle{width:36px;height:4px;border-radius:99px;background:var(--handle);"
-    "margin:6px auto 14px}.sheet-head{display:flex;align-items:center;"
-    "justify-content:space-between;margin-bottom:8px}"
-    ".sheet-head h2{font-size:21px;margin:0;letter-spacing:-.5px}"
-    ".iconbtn{width:36px;height:36px;border:0;border-radius:50%;"
-    "background:var(--iconbg);color:var(--icontext);font-size:21px;line-height:1;"
-    "cursor:pointer;font-family:inherit}"
+    ".handle{width:36px;height:4px;border-radius:99px;background:var(--handle);margin:6px auto 14px}"
+    ".sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}"
+    ".sheet-head h2{font-size:20px;margin:0;letter-spacing:-.4px}"
+    ".iconbtn{width:36px;height:36px;border:0;border-radius:50%;background:var(--iconbg);color:var(--icontext);"
+    "font-size:21px;line-height:1;cursor:pointer;font-family:inherit}"
     ".netlist{margin-top:2px}"
-    "@media(min-width:600px){.sheet{left:50%;right:auto;width:520px;"
-    "transform:translate(-50%,100%)}.modal.open .sheet{transform:translate(-50%,0)}}"
-    "@media(max-width:420px){.freq{font-size:40px}.round{width:70px;height:70px}"
-    ".card{padding:18px;border-radius:24px}.brand{font-size:23px}}";
-
-static const char WEB_ROOT_MAIN[] =
-    "<div class='top'><div class='brand'>Radio</div>"
-    "<span class='pill' id='wifi'>Offline</span></div>"
-    "<main class='wrap'>"
-    "<section class='card hero'><div class='freq' id='freq'>--</div>"
-    "<div class='chips'><span class='chip' id='band'>--</span>"
-    "<span class='chip gray' id='mode'>--</span>"
-    "<span class='chip gray' id='stereo' style='display:none'>Stereo</span></div>"
-    "<div class='station' id='station'></div></section>"
-    "<section class='card'><div class='grid3'>"
-    "<div class='metric'><div class='v' id='sig'>--</div><div class='k'>RSSI</div></div>"
-    "<div class='metric'><div class='v' id='snr'>--</div><div class='k'>SNR</div></div>"
-    "<div class='metric'><div class='v' id='batt'>--</div><div class='k'>BATTERY</div></div>"
-    "</div></section>"
-    "<section class='card'><div class='sec'>TUNING</div>"
-    "<div class='tuner'>"
-    "<button class='round' onclick='cmd(\"tune=down\")' aria-label='Tune down'>&minus;</button>"
-    "<button class='round' onclick='cmd(\"tune=up\")' aria-label='Tune up'>+</button>"
-    "</div>"
-    "<form class='field' onsubmit='return goFreq(event)'>"
-    "<input id='freqin' placeholder='87.5 MHz or 1200 kHz' inputmode='decimal'>"
-    "<button class='btn primary'>Go</button></form></section>"
-    "<section class='card'><div class='sec'>BAND</div>"
-    "<div class='btns' id='bands'></div>"
-    "<div class='sec' style='margin-top:18px'>MODE</div>"
-    "<div class='btns' id='modes'></div></section>"
-    "<details class='card fold'><summary><span class='sec'>RADIO SETTINGS</span>"
-    "<span class='chev'></span></summary><div class='foldbody'>"
-    "<div class='setrow'><span class='k'>Step</span>"
-    "<select id='rstep' onchange='radioSet(\"step\",this.value)'></select></div>"
-    "<div class='setrow'><span class='k'>Bandwidth</span>"
-    "<select id='rbw' onchange='radioSet(\"bw\",this.value)'></select></div>"
-    "<div class='setrow' id='rstereoRow'><span class='k'>Stereo</span>"
-    "<select id='rstereo' onchange='radioSet(\"stereo\",this.value)'>"
-    "<option value='0'>AUTO</option><option value='1'>MONO</option>"
-    "</select></div>"
-    "<div class='setrow' id='rrdsRow'><span class='k'>RDS</span>"
-    "<select id='rrds' onchange='radioSet(\"rds\",this.value)'>"
-    "<option value='0'>ON</option><option value='1'>OFF</option>"
-    "</select></div>"
-    "<div class='setrow' id='rdeemphRow'><span class='k'>De-emphasis</span>"
-    "<select id='rdeemph' onchange='radioSet(\"deemph\",this.value)'>"
-    "<option value='0'>50us</option><option value='1'>75us</option>"
-    "</select></div>"
-    "<div class='setrow'><span class='k'>AGC</span>"
-    "<select id='ragc' onchange='radioSet(\"agc\",this.value)'></select></div>"
-    "<div class='setrow'><span class='k'>Squelch</span>"
-    "<span class='v' id='rsqv'>OFF</span></div>"
-    "<input class='rset' id='rsq' type='range' min='0' max='100' value='0'"
-    " oninput='$(\"rsqv\").textContent=this.value==0?\"OFF\":this.value'"
-    " onchange='radioSet(\"squelch\",this.value)'>"
-    "<div id='ravcWrap'><div class='setrow'><span class='k'>AVC gain</span>"
-    "<span class='v' id='ravcv'>0 dB</span></div>"
-    "<input class='rset' id='ravc' type='range' min='0' max='90' value='0'"
-    " oninput='$(\"ravcv\").textContent=this.value+\" dB\"'"
-    " onchange='radioSet(\"avc\",this.value)'></div>"
-    "<div id='rsmWrap'><div class='setrow'><span class='k'>Soft mute</span>"
-    "<span class='v' id='rsmv'>0 dB</span></div>"
-    "<input class='rset' id='rsm' type='range' min='0' max='63' value='0'"
-    " oninput='$(\"rsmv\").textContent=this.value+\" dB\"'"
-    " onchange='radioSet(\"softmute\",this.value)'></div>"
-    "<div id='rbfoWrap' style='display:none'><div class='setrow'>"
-    "<span class='k'>BFO</span><span class='v' id='rbfov'>0 Hz</span></div>"
-    "<input class='rset' id='rbfo' type='range' min='-1000' max='1000' value='0'"
-    " oninput='$(\"rbfov\").textContent=this.value+\" Hz\"'"
-    " onchange='radioSet(\"bfo\",this.value)'></div>"
-    "<div class='btns' style='margin-top:14px'>"
-    "<button class='btn soft' onclick='radioSet(\"ats\",0)'>Run ATS</button>"
-    "<a class='btn soft' href='/presets'>Favorites</a></div>"
-    "<a class='btn soft' style='width:100%;margin-top:8px'"
-    " href='/api/screenshot' download='miniradio.png'>Download screenshot</a>"
-    "</div></details>"
-    "<section class='card'><div class='rowline'><span class='k'>UI</span>"
-    "<a class='btn primary' href='/ui/'>UI Editor</a></div>"
-    "<div class='rowline' style='border:0;padding-top:6px'><span class='k'>Docs</span>"
-    "<a class='btn soft' href='/docs'>UI Editor Docs</a></div></section>"
-    "<section class='card'><div class='rowline' style='border:0;padding-top:0'>"
-    "<span class='k'>Volume</span><span class='v' id='vol'>--</span></div>"
-    "<input id='volrange' type='range' min='0' max='63' value='32'"
-    " oninput='$(\"vol\").textContent=this.value'"
-    " onchange='cmd(\"volume=\"+this.value)'></section>"
-    "<section class='card'><div class='rowline'><span class='k'>Preset</span>"
-    "<span class='v' id='preset'>--</span></div>"
-    "<a class='btn primary' style='width:100%;margin-top:4px'"
-    " href='/api/cmd?save=1&back=/'>Save current</a></section>"
-    "</main>";
-
-static const char WEB_ROOT_JS[] =
-    "const $=id=>document.getElementById(id);"
-    "let bandsBuilt=false,dragging=false,rdrag=false;"
-    "function cmd(q){fetch('/api/cmd?'+q,{cache:'no-store'}).then(tick);}"
-    "function goFreq(e){e.preventDefault();const v=$('freqin').value.trim();"
-    "if(v)cmd('freq='+encodeURIComponent(v));return false;}"
-    "function buildBands(s){if(bandsBuilt)return;bandsBuilt=true;"
-    "const b=$('bands');s.bands.forEach((n,i)=>{const x=document.createElement('button');"
-    "x.className='chipbtn';x.textContent=n;x.onclick=()=>cmd('band='+i);"
-    "b.appendChild(x);});}"
-    "function buildModes(s){const key=s.band+'|'+s.mode;const m=$('modes');"
-    "if(m.dataset.k===key)return;m.dataset.k=key;"
-    "const list=(s.band==='FM')?['FM']:['AM','LSB','USB'];m.innerHTML='';"
-    "list.forEach(n=>{const x=document.createElement('button');"
-    "x.className='chipbtn'+(s.mode===n?' on':'');x.textContent=n;"
-    "x.onclick=()=>cmd('mode='+n);m.appendChild(x);});}"
-    "function buildAgc(s){const el=$('ragc');const max=s.agc_max|0;const k=String(max);"
-    "if(el.dataset.k!==k){el.innerHTML='';"
-    "const a=document.createElement('option');a.value=0;a.textContent='AUTO';el.appendChild(a);"
-    "const b=document.createElement('option');b.value=1;b.textContent='OFF';el.appendChild(b);"
-    "for(let i=1;i<=max;i++){const o=document.createElement('option');o.value=i+1;o.textContent=i;el.appendChild(o);}"
-    "el.dataset.k=k;}"
-    "if(document.activeElement!==el)el.value=s.agc_sel;}"
-    "function fillSel(el,arr,v){const k=arr.join('|');"
-    "if(el.dataset.k!==k){el.innerHTML='';arr.forEach((n,i)=>{"
-    "const o=document.createElement('option');o.value=i;o.textContent=n;"
-    "el.appendChild(o);});el.dataset.k=k;}"
-    "if(document.activeElement!==el)el.value=v;}"
-    "function radioSet(k,v){cmd('radio='+k+'&v='+encodeURIComponent(v));}"
-    "async function tick(){try{"
-    "const r=await fetch('/api/status',{cache:'no-store'});"
-        "const s=await r.json();"
-    "$('freq').textContent=s.freq;$('band').textContent=s.band;"
-    "$('mode').textContent=s.mode;$('stereo').style.display=s.stereo?'':'none';"
-    "$('station').textContent=s.station||(s.preset>=0?('Preset P'+(s.preset+1)):'');"
-    "$('sig').textContent=s.rssi;$('snr').textContent=s.snr;"
-    "$('batt').textContent=s.battery?s.battery+'%':'--';"
-    "$('batt').title=s.mv?(s.mv/1000).toFixed(2)+' V':'';"
-    "$('preset').textContent=s.preset>=0?('P'+(s.preset+1)):'None';"
-    "$('wifi').textContent=s.wifi;$('wifi').className='pill';"
-    "$('vol').textContent=s.volume;"
-    "if(!dragging)$('volrange').value=s.volume;"
-    "buildBands(s);buildModes(s);buildAgc(s);"
-    "if(bandsBuilt){[...$('bands').children].forEach((x,i)=>"
-    "x.className='chipbtn'+(i===s.band_idx?' on':''));}"
-    "const fm=s.mode==='FM';"
-    "$('rstereoRow').style.display=fm?'':'none';"
-    "$('rrdsRow').style.display=fm?'':'none';"
-    "$('rdeemphRow').style.display=fm?'':'none';"
-    "$('ravcWrap').style.display=fm?'none':'';"
-    "$('rsmWrap').style.display=fm?'none':'';"
-    "fillSel($('rstep'),s.steps,s.step);fillSel($('rbw'),s.bws,s.bw);"
-    "$('rstereo').value=s.stereo_force?'1':'0';$('rrds').value=s.rds?'0':'1';"
-    "$('rdeemph').value=s.deemph75?'1':'0';"
-    "if(!rdrag){$('rsq').value=s.squelch_on?s.squelch:0;"
-    "$('ravc').value=s.avc;$('rsm').value=s.softmute;"
-    "$('rbfo').min=-s.bfo_max;$('rbfo').max=s.bfo_max;$('rbfo').value=s.bfo;}"
-    "$('rbfoWrap').style.display=s.ssb?'':'none';"
-    "$('rsqv').textContent=s.squelch_on?s.squelch:'OFF';"
-    "$('ravcv').textContent=s.avc+' dB';$('rsmv').textContent=s.softmute+' dB';"
-    "$('rbfov').textContent=(s.bfo>0?'+':'')+s.bfo+' Hz';"
-    "}catch(e){$('wifi').textContent='Offline';$('wifi').className='pill gray';}}"
-    "$('volrange').addEventListener('pointerdown',()=>dragging=true);"
-    "$('volrange').addEventListener('pointerup',()=>dragging=false);"
-    "$('volrange').addEventListener('touchstart',()=>dragging=true);"
-    "$('volrange').addEventListener('touchend',()=>dragging=false);"
-    "document.querySelectorAll('.rset').forEach(r=>{"
-    "r.addEventListener('pointerdown',()=>rdrag=true);"
-    "r.addEventListener('pointerup',()=>rdrag=false);"
-    "r.addEventListener('touchstart',()=>rdrag=true);"
-    "r.addEventListener('touchend',()=>rdrag=false);});"
-    "const wifiModal=$('wifiModal');"
-    "function openWifi(){wifiModal.classList.add('open');"
-    "wifiModal.setAttribute('aria-hidden','false');"
-    "document.body.style.overflow='hidden';"
-    "const n=document.querySelector('[data-wifi]');if(n)n.classList.add('on');"
-    "loadWifi();}"
-    "function closeWifi(){wifiModal.classList.remove('open');"
-    "wifiModal.setAttribute('aria-hidden','true');"
-    "document.body.style.overflow='';"
-    "const n=document.querySelector('[data-wifi]');if(n)n.classList.remove('on');}"
-    "function wifiCmd(q){fetch('/api/cmd?wifi='+q,{cache:'no-store'})"
-    ".then(()=>setTimeout(loadWifi,800)).catch(()=>{});}"
-    "async function loadWifi(){try{"
-    "const r=await fetch('/api/wifi',{cache:'no-store'});const w=await r.json();"
-    "$('wState').textContent=w.state;$('wIp').textContent=w.ip||'--';"
-    "$('wSsidName').textContent=w.ssid||'--';"
-    "$('wRssi').textContent=w.rssi?w.rssi+' dBm':'--';"
-    "const L=$('wList');L.innerHTML='';"
-    "if(w.scanning){L.textContent='Scanning...';setTimeout(loadWifi,1500);}"
-    "else if(!w.networks||!w.networks.length){"
-    "L.textContent='No networks. Tap Scan in STA mode.';}"
-    "else{w.networks.forEach(n=>{const l=document.createElement('label');"
-    "l.className='ap';const i=document.createElement('input');"
-    "i.type='radio';i.name='wnet';"
-    "i.onchange=()=>{$('wSsid').value=n.ssid;};"
-    "const s=document.createElement('span');s.textContent=n.ssid;"
-    "const q=document.createElement('span');q.className='rssi';"
-    "q.textContent=n.rssi+' dBm'+(n.secure?' (locked)':'');"
-    "l.appendChild(i);l.appendChild(s);l.appendChild(q);L.appendChild(l);});}"
-    "}catch(e){$('wState').textContent='Offline';}}"
-    "function wifiConnect(e){e.preventDefault();"
-    "const ssid=$('wSsid').value.trim();if(!ssid)return false;"
-    "const p=$('wPass').value;"
-    "fetch('/api/cmd?wifi=sta&ssid='+encodeURIComponent(ssid)+"
-    "'&pass='+encodeURIComponent(p),{cache:'no-store'})"
-    ".then(()=>{$('wPass').value='';setTimeout(loadWifi,1500);})"
-    ".catch(()=>{});return false;}"
-    "document.querySelectorAll('[data-wifi]').forEach(a=>"
-    "a.addEventListener('click',e=>{e.preventDefault();openWifi();}));"
-    "document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWifi();});"
-    "if(location.search.indexOf('wifi=1')>=0){setTimeout(openWifi,120);}"
-    "tick();setInterval(tick,1000);";
-
-static const char WEB_WIFI_MODAL[] =
-    "<div id='wifiModal' class='modal' aria-hidden='true'>"
-    "<div class='backdrop' onclick='closeWifi()'></div>"
-    "<section class='sheet' role='dialog' aria-modal='true'"
-    " aria-labelledby='wifiTitle'><div class='handle'></div>"
-    "<div class='sheet-head'><h2 id='wifiTitle'>Wi-Fi</h2>"
-    "<button class='iconbtn' type='button' onclick='closeWifi()'"
-    " aria-label='Close'>&times;</button></div>"
-    "<div class='rowline'><span class='k'>State</span>"
-    "<span class='v' id='wState'>--</span></div>"
-    "<div class='rowline'><span class='k'>IP address</span>"
-    "<span class='v' id='wIp'>--</span></div>"
-    "<div class='rowline'><span class='k'>SSID</span>"
-    "<span class='v' id='wSsidName'>--</span></div>"
-    "<div class='rowline'><span class='k'>Signal</span>"
-    "<span class='v' id='wRssi'>--</span></div>"
-    "<div class='sec' style='margin-top:18px'>NETWORKS</div>"
-    "<div id='wList' class='netlist sub'>Open to load networks.</div>"
-    "<div class='btns' style='margin-top:12px'>"
-    "<button class='btn soft' type='button' onclick='wifiCmd(\"scan\")'>Scan</button>"
-    "</div>"
-    "<div class='sec' style='margin-top:20px'>CONNECT</div>"
-    "<form onsubmit='return wifiConnect(event)'>"
-    "<input id='wSsid' placeholder='SSID'>"
-    "<input id='wPass' type='password' placeholder='Password'>"
-    "<button class='btn primary' style='width:100%;margin-top:8px'>"
-    "Connect</button></form></section></div>";
+    ".hubfoot{margin:16px auto 0;padding:14px 4px 26px;text-align:center;font-size:11px;line-height:1.7;color:var(--muted)}"
+    ".hubfoot a{color:var(--accent);text-decoration:none}"
+    ".hubtag{font-size:12px;color:var(--muted)}"
+    ".choose{display:block;text-decoration:none;color:inherit}"
+    ".choose b{display:block;font-size:17px;margin-bottom:4px}"
+    ".choose span{font-size:12px;color:var(--muted)}"
+    "@media(min-width:600px){.sheet{left:50%;right:auto;width:520px;transform:translate(-50%,100%)}"
+    ".modal.open .sheet{transform:translate(-50%,0)}}"
+    "@media(max-width:420px){.freq{font-size:38px}.card{padding:15px}.fword{font-size:21px}}";
 
 int web_nav(char *dst, size_t n, int active)
 {
@@ -594,8 +339,8 @@ esp_err_t http_root_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Mini Radio Hub</title><style>%s"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>FoxClover Hub</title><style>%s"
         ".choose{display:block;text-decoration:none;color:inherit}"
         ".choose b{display:block;font-size:18px;margin-bottom:4px}"
         ".choose span{font-size:12px;color:var(--muted)}"
@@ -604,22 +349,24 @@ esp_err_t http_root_handler(httpd_req_t *req)
         ".hubfoot a{color:var(--accent);text-decoration:none}"
         ".hubtag{font-size:12px;color:var(--muted);margin-top:2px}"
         "</style></head><body>"
-        "<div class='top'><div><div class='brand'>Mini Radio Hub</div>"
-        "<div class='hubtag'>by gnbd</div></div>"
-        "<span class='pill gray'>Hub</span></div>"
+        "<div class='top'>" WEB_BRAND_HTML
+        "<span class='pill'>Hub</span></div>"
         "<main class='wrap'>"
         "<section class='card'><a class='choose' href='/radio'>"
-        "<b>Web UI</b><span>Radio control, presets and settings</span></a>"
+        "<b>Web UI</b><span>Radio, Status, Add-ons and Files in one page</span></a>"
         "<a class='btn primary' style='width:100%%;margin-top:12px'"
         " href='/radio'>Open Web UI</a></section>"
         "<section class='card'><a class='choose' href='/files'>"
-        "<b>Files</b><span>Upload, download and delete in /flash</span></a>"
+        "<b>Files</b><span>Upload, download and delete in /flash &middot; .layout in /flash/ui</span></a>"
         "<a class='btn' style='width:100%%;margin-top:12px'"
         " href='/files'>Open Files</a></section>"
         "<section class='card'><a class='choose' href='/ui/'>"
-        "<b>UI Editor</b><span>Edit the 320x170 screen layout</span></a>"
+        "<b>UI Editor</b><span>Moved to the web editor &middot; .layout files via Files</span></a>"
         "<a class='btn' style='width:100%%;margin-top:12px'"
-        " href='/ui/'>Open UI Editor</a></section>"
+        " href='https://gnbdatsmini.netlify.app/' target='_blank'"
+        " rel='noopener noreferrer'>Open Web Editor</a>"
+        "<a class='btn soft' style='width:100%%;margin-top:8px'"
+        " href='/ui/'>Apply .layout guide</a></section>"
         "<section class='card'><a class='choose'"
         " href='https://gnbdatsmini.netlify.app/docs' target='_blank'"
         " rel='noopener noreferrer'>"
@@ -631,7 +378,7 @@ esp_err_t http_root_handler(httpd_req_t *req)
         "Designed &amp; developed by <b>@gnbd</b><br>"
         "<a href='https://gnbdatsmini.netlify.app/docs' target='_blank'"
         " rel='noopener noreferrer'>gnbdatsmini.netlify.app</a><br>"
-        "MINI-radio firmware &middot; MIT licensed components preserved"
+        "FoxClover firmware &middot; MIT licensed components preserved"
         "</div>"
         "</main></body></html>", WEB_STYLE);
     httpd_resp_set_type(req, "text/html");
@@ -659,30 +406,29 @@ esp_err_t http_docs_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Docs - Mini Radio Hub</title><style>%s"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Docs - FoxClover</title><style>%s"
         ".doc h3{margin:14px 0 6px;font-size:14px}"
-        ".doc p,.doc li{font-size:13px;line-height:1.7;color:#344054}"
+        ".doc p,.doc li{font-size:13px;line-height:1.7;color:var(--muted)}"
         ".doc ul{margin:6px 0 0 18px;padding:0}"
         ".doc code{background:var(--chip);border-radius:5px;padding:1px 5px;"
         "font-size:12px}"
         ".doc .k{display:inline-block;min-width:74px;color:var(--muted);"
         "font-size:12px;font-weight:700}"
-        ".banner{background:linear-gradient(135deg,#f79009,#ffa41b);color:#1b1205;border:0}"
+        ".banner{background:linear-gradient(135deg,rgba(186,172,240,.18),rgba(102,201,115,.16));border:1px solid var(--line)}"
         ".banner b{display:block;font-size:15px;margin-bottom:2px}"
         ".banner span{font-size:12px;opacity:.88}"
         "</style></head><body>"
-        "<div class='top'><div><div class='brand'>Docs</div>"
-        "<div class='hubtag'>GNBD MINI-radio UI Editor v0.1.0 beta</div></div>"
-        "<a class='pill gray' href='/'>Hub</a></div>"
+        "<div class='top'>" WEB_BRAND_HTML
+        "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>UI Editor v0.1.0 beta</b>"
-        "<span>Runtime UI editor for the 320x170 screen</span></div></section>"
+        "<section class='card banner'><div><b>FoxClover 2.2.0 &middot; UI layouts</b>"
+        "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
-        "<section class='card' style='border-color:#ffd8a8;background:#fff7ec'>"
-        "<div class='sec' style='color:#a15c00'>BETA NOTICE</div>"
-        "<p style='font-size:13px;line-height:1.7;color:#4a3a24'>This editor is "
+        "<section class='card'>"
+        "<div class='sec'>NOTICE</div>"
+        "<p style='font-size:13px;line-height:1.7;color:var(--muted)'>The browser editor moved to the web (gnbdatsmini.netlify.app). This radio keeps only the .layout runtime: upload files to /flash/ui with Files and pick them in Theme > Custom Layout. This guide covers the layout format. "
         "<b>beta software</b> and is not feature-complete. Features may be changed or "
         "removed without notice, and bugs or device crashes (reboots, freezes) can occur. "
         "Always keep a <b>download</b> backup of important layouts.</p></section>"
@@ -783,25 +529,17 @@ esp_err_t http_radio_handler(httpd_req_t *req)
     if (!web_authorized(req)) {
         return web_require_auth(req);
     }
-    char nav[2048];
-    web_nav(nav, sizeof(nav), 0);
-
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>MINI-radio</title><style>%s</style></head><body>"
-        "%s%s%s<script>%s</script></body></html>",
-        WEB_STYLE, WEB_ROOT_MAIN, nav, WEB_WIFI_MODAL, WEB_ROOT_JS);
-    if (n < 0) {
-        n = 0;
-    } else if (n >= (int)WEB_PAGE_MAX) {
-        n = (int)WEB_PAGE_MAX - 1;
+    /* FoxClover 2.2.0: /radio serves the same FoxClover single-page UI as /app
+       (Radio / Status / Add-ons / Files) — the old light "Radio" page is gone. */
+    if (flashfs_ready() && flashfs_size("web/index.html") >= 0) {
+        if (serve_flash_file(req, "web/index.html",
+                             "text/html; charset=utf-8") == ESP_OK) {
+            return ESP_OK;
+        }
     }
-
-    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
+    return httpd_resp_send(req, WEB_UI_HTML, sizeof(WEB_UI_HTML) - 1);
 }
 
 void do_save(void);
@@ -903,7 +641,7 @@ esp_err_t web_require_auth(httpd_req_t *req)
 {
     httpd_resp_set_status(req, "401 Unauthorized");
     httpd_resp_set_hdr(req, "WWW-Authenticate",
-                       "Basic realm=\"miniradio\", charset=\"UTF-8\"");
+                       "Basic realm=\"FoxClover\", charset=\"UTF-8\"");
     if (strncmp(req->uri, "/api/", 5) == 0) {
         httpd_resp_set_type(req, "application/json");
         return httpd_resp_sendstr(req, "{\"error\":\"auth\"}");
@@ -986,7 +724,7 @@ esp_err_t http_screenshot_handler(httpd_req_t *req)
     }
     httpd_resp_set_type(req, "image/png");
     httpd_resp_set_hdr(req, "Content-Disposition",
-                       "attachment; filename=\"miniradio.png\"");
+                       "attachment; filename=\"foxclover.png\"");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     esp_err_t err = httpd_resp_send(req, (const char *)png, len);
     display_capture_free(png);
@@ -1056,10 +794,10 @@ esp_err_t http_setup_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><title>Setup - MINI-radio</title>"
+        "viewport-fit=cover'><title>Setup - FoxClover</title>"
         "<style>%s</style></head><body data-utc='%d' data-unit='%d'"
-        " data-batt='%d'><div class='top'><div class='brand'>Setup</div>"
-        "<span class='pill gray'>GNBD</span></div><main class='wrap'>"
+        " data-batt='%d'><div class='top'>" WEB_BRAND_HTML
+        "<span class='pill'>Setup</span></div><main class='wrap'>"
         "<section class='card'><div class='sec'>1  TIME</div>"
         "<div class='setrow'><span class='k'>UTC offset</span>"
         "<select id='utc'>%s</select></div>"
@@ -1068,7 +806,7 @@ esp_err_t http_setup_handler(httpd_req_t *req)
         "<div class='hint'>With Wi-Fi, time syncs automatically via NTP."
         " Without Wi-Fi, use browser time.</div></section>"
         "<section class='card'><div class='sec'>2  WI-FI</div>"
-        "<div class='hint'>AP: MINI-radio / %s</div>"
+        "<div class='hint'>AP: FoxClover / %s</div>"
         "<div class='setrow'><span class='k'>Network</span>"
         "<select id='ssid'></select></div>"
         "<input id='pass' type='password' maxlength='63'"
@@ -1195,10 +933,10 @@ esp_err_t http_licenses_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><title>Licenses - MINI-radio</title>"
+        "viewport-fit=cover'><title>Licenses - FoxClover</title>"
         "<style>%s</style></head><body>"
-        "<div class='top'><div class='brand'>Licenses</div>"
-        "<span class='pill gray'>Notices</span></div>"
+        "<div class='top'>" WEB_BRAND_HTML
+        "<span class='pill'>Notices</span></div>"
         "<main class='wrap'>"
         "<section class='card'><div class='sec'>MINIRADIO</div>"
         "<div class='sub'>MIT License. Copyright (c) miniradio"
@@ -1348,6 +1086,16 @@ esp_err_t http_status_handler(httpd_req_t *req)
     local_datetime(&yy, &mo, &dd, &hh, &mm);
     int sq = mode_dsp_slot(s_ui.mode);
 
+    /* FoxClover 2.2.0: used / total memory for the web UI Status & Add-ons tabs */
+    size_t sram_tot = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
+    size_t sram_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t sram_used = (sram_tot > sram_free) ? (sram_tot - sram_free) : 0;
+    size_t ps_tot = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    size_t ps_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    size_t ps_used = (ps_tot > ps_free) ? (ps_tot - ps_free) : 0;
+    size_t fl_tot = 0, fl_used = 0;
+    flashfs_info(&fl_tot, &fl_used);
+
     size_t bo = 0;
     bands[0] = '\0';
     for (size_t i = 0; i < band_count && bo < sizeof(bands); ++i) {
@@ -1380,6 +1128,8 @@ esp_err_t http_status_handler(httpd_req_t *req)
         "\"utc_min\":%d,\"follow\":%s,"
         "\"date\":\"%04d-%02d-%02d\",\"clock\":\"%02d:%02d\","
         "\"seeking\":%s,\"radio\":%s,\"lineflt\":%s,\"nb\":%s,\"nbprobe\":%d,"
+        "\"sram_used\":%u,\"sram_total\":%u,\"psram_used\":%u,"
+        "\"psram_total\":%u,\"flash_used\":%u,\"flash_total\":%u,"
         "\"station\":\"%s\"}",
         freq, (unsigned long)s_ui.freq_hz, band_table[s_ui.band_idx].name,
         s_ui.band_idx, bands, mode_str(s_ui.mode),
@@ -1407,6 +1157,9 @@ esp_err_t http_status_handler(httpd_req_t *req)
         s_ui.seeking ? "true" : "false", s_ui.radio_ok ? "true" : "false",
         radio_am_line_filter() ? "true" : "false",
         radio_am_nb() ? "true" : "false", radio_nb_probe_result(),
+        (unsigned)sram_used, (unsigned)sram_tot,
+        (unsigned)ps_used, (unsigned)ps_tot,
+        (unsigned)fl_used, (unsigned)fl_tot,
         station);
     if (n < 0) {
         n = 0;
@@ -1988,10 +1741,10 @@ esp_err_t http_info_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Info - MINI-radio</title><style>%s</style></head><body>"
-        "<div class='top'><div class='brand'>Info</div>"
-        "<span class='pill gray'>GNBD firmware</span></div>"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Info - FoxClover</title><style>%s</style></head><body>"
+        "<div class='top'>" WEB_BRAND_HTML
+        "<span class='pill'>Info</span></div>"
         "<main class='wrap'><section class='card'>"
         "<div class='rowline'><span class='k'>Project</span>"
         "<span class='v'>%s</span></div>"
@@ -2184,9 +1937,9 @@ esp_err_t http_presets_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Presets - MINI-radio</title><style>%s</style></head><body>"
-        "<div class='top'><div class='brand'>Presets</div>"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Presets - FoxClover</title><style>%s</style></head><body>"
+        "<div class='top'>" WEB_BRAND_HTML
         "<span class='pill'>%d / %d</span></div>"
         "<main class='wrap'><section class='card'>"
         "<div class='sec'>ADD PRESET</div>%s"
@@ -2399,9 +2152,9 @@ esp_err_t http_wifi_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>%s" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Wi-Fi - MINI-radio</title><style>%s</style></head><body>"
-        "<div class='top'><div class='brand'>Wi-Fi</div>"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Wi-Fi - FoxClover</title><style>%s</style></head><body>"
+        "<div class='top'>" WEB_BRAND_HTML
         "<span class='pill'>%s</span></div><main class='wrap'>"
         "<section class='card'>"
         "<div class='rowline'><span class='k'>State</span>"
@@ -2459,10 +2212,10 @@ esp_err_t http_settings_handler(httpd_req_t *req)
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#eef1f7'>"
-        "<title>Settings - MINI-radio</title><style>%s</style></head><body>"
-        "<div class='top'><div class='brand'>Settings</div>"
-        "<span class='pill gray'>Clock</span></div>"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Settings - FoxClover</title><style>%s</style></head><body>"
+        "<div class='top'>" WEB_BRAND_HTML
+        "<span class='pill'>Settings</span></div>"
         "<main class='wrap'><section class='card'>"
         "<div class='rowline'><span class='k'>Device time</span>"
         "<span class='v' id='clock'>--</span></div>"
@@ -2483,15 +2236,15 @@ esp_err_t http_settings_handler(httpd_req_t *req)
         "<div class='hint'>When ON, the clock syncs with this browser"
         " while this page is open.</div></section>"
         "<section class='card'><div class='sec'>APPEARANCE</div>"
-        "<div class='setrow'><span class='k'>Theme</span>"
-        "<select id='theme' onchange='setTheme(this.value)'>"
-        "<option value='auto'>Auto</option><option value='light'>Light</option>"
-        "<option value='dark'>Dark</option></select></div>"
-        "<div class='hint'>Auto follows your device setting.</div>"
-        "</section><section class='card'><div class='sec'>UI EDITOR</div>"
-        "<a class='btn primary' style='width:100%%' href='/ui/'>Open UI Editor</a>"
-        "<div class='hint'>Saved layouts are applied immediately and appear as "
-        "THEME &gt; CUSTOM UI.</div></section>"
+        "<div class='setrow'><span class='k'>Accent</span>"
+        "<select id='accent' onchange='setAccent(this.value)'>"
+        "<option value='clover'>Clover</option><option value='lavender'>Lavender</option>"
+        "<option value='blue'>Blue</option><option value='amber'>Amber</option></select></div>"
+        "<div class='hint'>FoxClover web UI accent colour.</div>"
+        "</section><section class='card'><div class='sec'>UI LAYOUTS</div>"
+        "<a class='btn primary' style='width:100%%' href='/ui/'>Layout &amp; Editor</a>"
+        "<div class='hint'>Upload .layout to /flash/ui with Files, then pick it "
+        "on the radio in THEME &gt; CUSTOM LAYOUT (the editor moved to the web).</div></section>"
         "<section class='card'><div class='sec'>WEB LOGIN</div>"
         "<div class='setrow'><span class='k'>Require login</span>"
         "<label class='switch'><input type='checkbox' id='wa'"
@@ -2513,13 +2266,10 @@ esp_err_t http_settings_handler(httpd_req_t *req)
         "function setWebAuth(v){fetch('/api/webauth?on='+(v?1:0),"
         "{method:'POST'}).then(()=>location.reload());}"
         "let followOn=false,timeTouched=false;"
-        "function setTheme(v){try{if(v==='auto'){"
-        "delete document.documentElement.dataset.theme;"
-        "localStorage.removeItem('mrTheme');}else{"
-        "document.documentElement.dataset.theme=v;"
-        "localStorage.setItem('mrTheme',v);}}catch(e){}}"
-        "(function(){try{$('theme').value=localStorage.getItem('mrTheme')"
-        "||'auto';}catch(e){}})();"
+        "function setAccent(v){try{document.documentElement.dataset.accent="
+        "(v==='clover')?'':v;localStorage.setItem('fcAccent',v);}catch(e){}}"
+        "(function(){try{$('accent').value=localStorage.getItem('fcAccent')"
+        "||'clover';}catch(e){}})();"
         "(function(){const u=$('utc');for(let h=-12;h<=14;h++){"
         "const o=document.createElement('option');o.value=h*60;"
         "o.textContent='UTC'+(h>=0?'+':'-')+"
@@ -2861,9 +2611,12 @@ static esp_err_t http_addons_list_handler(httpd_req_t *req)
         char nm[96];
         json_escape(nm, sizeof(nm), list[i].name);
         o += (size_t)snprintf(page + o, WEB_PAGE_MAX - o,
-                              "%s{\"file\":\"%s\",\"name\":\"%s\",\"bg\":false,"
+                              "%s{\"file\":\"%s\",\"name\":\"%s\",\"size\":%u,"
+                              "\"wifi\":%s,\"bg\":false,"
                               "\"on\":false,\"trusted\":%s}",
                               first ? "" : ",", list[i].name, nm,
+                              (unsigned)list[i].size,
+                              addons_wants_wifi(path) ? "true" : "false",
                               addons_is_trusted(path) ? "true" : "false");
         first = false;
     }
@@ -3182,71 +2935,79 @@ static esp_err_t http_files_page_handler(httpd_req_t *req)
     if (!web_authorized(req)) {
         return web_require_auth(req);
     }
-    static const char body[] =
-        "<!doctype html><html><head><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>Files - Mini Radio</title><style>"
-        "body{font-family:system-ui,-apple-system,sans-serif;margin:0;"
-        "background:#eef1f7;color:#111}"
-        ".wrap{max-width:640px;margin:0 auto;padding:16px}"
-        "h1{font-size:20px;margin:8px 0 16px}"
-        ".card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;"
-        "box-shadow:0 1px 3px rgba(0,0,0,.08)}"
-        "table{width:100%;border-collapse:collapse;font-size:14px}"
-        "td{padding:7px 4px;border-bottom:1px solid #eee}"
-        "td.s{color:#888;text-align:right;white-space:nowrap}"
-        "a.btn,button{border:0;border-radius:9px;padding:7px 12px;font-size:13px;"
-        "background:#0a84ff;color:#fff;text-decoration:none;cursor:pointer}"
-        "button.del{background:#ff453a}"
-        "input[type=file]{font-size:13px}"
-        ".msg{font-size:13px;color:#555;margin-top:8px}"
-        ".nav{display:flex;gap:8px;margin-bottom:14px;font-size:13px}"
-        ".nav a{color:#0a84ff;text-decoration:none}"
-        "</style></head><body><div class='wrap'>"
-        "<div class='nav'><a href='/'>Hub</a><a href='/radio'>Radio</a>"
-        "<a href='/presets'>Presets</a><a href='/settings'>Settings</a>"
-        "<a href='/info'>Info</a></div>"
-        "<h1>Files <small style='font-size:12px;color:#888'>/flash</small></h1>"
-        "<div class='card'><div id='up'>Upload</div>"
-        "<input type='file' id='f'><button onclick='up()'>Upload</button>"
-        "<div class='msg' id='m'></div></div>"
-        "<div class='card'><div id='cur'>/flash</div><table id='t'></table></div>"
+    /* FoxClover 2.2.0: shared dark style + brand header (same palette as all pages) */
+    static const char files_js[] =
         "<script>const P=new URLSearchParams(location.search);"
-        "let cur=P.get('path')||'/flash';"
-        "async function load(){const r=await fetch('/api/files?path='+"
-        "encodeURIComponent(cur));const j=await r.json();"
-        "document.getElementById('cur').textContent=j.path;const t="
-        "document.getElementById('t');t.innerHTML='';"
-        "if(cur!=='/flash'){const tr=document.createElement('tr');"
-        "tr.innerHTML='<td><a href=\"?path='+encodeURIComponent(cur.replace("
-        "/\\/[^\\/]+$/,''))+'\">..</a></td><td></td><td></td>';t.append(tr);}"
+        "let cur=P.get('path')||'/flash';let clip=null;const $=i=>document.getElementById(i);"
+        "async function load(){const r=await fetch('/api/files?path='+encodeURIComponent(cur));"
+        "const j=await r.json();$('cur').textContent=j.path||cur;cur=j.path||cur;"
+        "const t=$('t');t.innerHTML='';if(!j.ok){$('m').textContent=j.error||'open failed';return;}"
+        "if(cur!=='/flash'&&cur!=='/'){const tr=document.createElement('tr');"
+        "const td=document.createElement('td');const a=document.createElement('a');"
+        "a.href='?path='+encodeURIComponent(cur.replace(/\\/[^\\/]+$/,''));a.textContent='..';"
+        "td.appendChild(a);tr.appendChild(td);tr.appendChild(document.createElement('td'));"
+        "tr.appendChild(document.createElement('td'));t.appendChild(tr);}"
         "(j.files||[]).forEach(f=>{const tr=document.createElement('tr');"
-        "const q=encodeURIComponent(j.path.replace(/\\/$/,'')+'/'+f.name);"
-        "if(f.dir){tr.innerHTML='<td><a href=\"?path='+q+'\">'+f.name+'/</a></td>'"
-        "+'<td class=s></td><td></td>';}else{"
-        "tr.innerHTML='<td>'+f.name+'</td><td class=s>'+(f.size)+' B</td>'"
-        "+'<td style=\"text-align:right\"><a class=btn href=\"/api/files/download"
-        "?path='+q+'\">Get</a> <button class=del onclick=\"del(\\''+q+'\\')\">"
-        "Del</button></td>';}t.append(tr);});}"
-        "async function up(){const f=document.getElementById('f').files[0];"
-        "if(!f)return;const m=document.getElementById('m');m.textContent="
-        "'uploading...';const dir=cur.endsWith('/')?cur:cur+'/';"
-        "const r=await fetch('/api/files/upload?path='+encodeURIComponent(dir+"
-        "f.name),{method:'POST',body:f});m.textContent=r.ok?'done':'failed';"
-        "load();}"
-        "async function del(q){if(!confirm('Delete?'))return;"
-        "await fetch('/api/files?path='+q,{method:'DELETE'});load();}"
-        "load();</script></div></body></html>";
-    char *out = (char *)malloc(sizeof(body) + 64);
-    if (!out) {
-        return httpd_resp_send_500(req);
+        "const td=document.createElement('td');const full=cur.replace(/\\/$/,'')+'/'+f.name;"
+        "if(f.dir){const a=document.createElement('a');a.href='?path='+encodeURIComponent(full);"
+        "a.textContent=f.name+'/';td.appendChild(a);}else{td.textContent=f.name;}"
+        "tr.appendChild(td);const s=document.createElement('td');s.className='s';"
+        "s.textContent=f.dir?'':(f.size+' B');tr.appendChild(s);"
+        "const ac=document.createElement('td');ac.style.textAlign='right';"
+        "if(!f.dir){const g=document.createElement('a');g.className='btn';g.textContent='Get';"
+        "g.href='/api/files/download?path='+encodeURIComponent(full);ac.appendChild(g);"
+        "const c=document.createElement('button');c.className='btn soft';c.textContent='Copy';"
+        "c.onclick=()=>{clip={p:full,mode:'copy'};$('clip').textContent='Clipboard: '+full;};ac.appendChild(c);"
+        "const mv=document.createElement('button');mv.className='btn soft';mv.textContent='Cut';"
+        "mv.onclick=()=>{clip={p:full,mode:'cut'};$('clip').textContent='Clipboard: '+full;};ac.appendChild(mv);"
+        "const d=document.createElement('button');d.className='btn danger';d.textContent='Del';"
+        "d.onclick=async()=>{if(confirm('Delete?')){await fetch('/api/files?path='+encodeURIComponent(full),{method:'DELETE'});load();}};ac.appendChild(d);}"
+        "tr.appendChild(ac);t.appendChild(tr);});}"
+        "async function up(){const f=$('f').files[0];if(!f)return;const m=$('m');m.textContent='uploading...';"
+        "const dir=cur.endsWith('/')?cur:cur+'/';"
+        "const r=await fetch('/api/files/upload?path='+encodeURIComponent(dir+f.name),{method:'POST',body:f});"
+        "m.textContent=r.ok?'done':'failed';load();}"
+        "async function mk(){const n=prompt('Folder name');if(!n)return;"
+        "await fetch('/api/files/mkdir?path='+encodeURIComponent((cur==='/'?'':cur)+'/'+n),{method:'POST'});load();}"
+        "async function pst(){if(!clip)return;const u=clip.mode==='cut'?'/api/files/move':'/api/files/copy';"
+        "const r=await fetch(u+'?src='+encodeURIComponent(clip.p)+'&dst='+encodeURIComponent(cur),{method:'POST'});"
+        "if(!r.ok)$('m').textContent='paste failed';clip=null;$('clip').textContent='';load();}"
+        "load();</script>";
+    int n = snprintf(page, WEB_PAGE_MAX,
+        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
+        "<meta name='viewport' content='width=device-width,initial-scale=1,"
+        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
+        "<title>Files - FoxClover</title><style>%s"
+        "table{width:100%%;border-collapse:collapse;font-size:14px}"
+        "td{padding:9px 4px;border-bottom:1px solid var(--line)}"
+        "tr:last-child td{border-bottom:0}"
+        "td.s{color:var(--muted);text-align:right;white-space:nowrap;font-size:12px}"
+        ".btn{padding:7px 10px;font-size:12px;border-radius:10px;margin-left:4px}"
+        ".bar{display:flex;gap:8px;align-items:center}input[type=file]{flex:1}"
+        "</style></head><body>"
+        "<div class='top'>" WEB_BRAND_HTML "<span class='pill'>Files</span></div>"
+        "<main class='wrap'>"
+        "<section class='card'><div class='sec'>UPLOAD &middot; <span id='cur'>/flash</span></div>"
+        "<div class='bar'><input type='file' id='f'>"
+        "<button class='btn primary' onclick='up()'>Upload</button></div>"
+        "<div class='field' style='margin-top:8px'>"
+        "<button class='btn' onclick='mk()'>New folder</button>"
+        "<button class='btn soft' onclick='pst()'>Paste</button></div>"
+        "<div class='hint' id='clip'></div><div class='hint' id='m'></div>"
+        "<div class='hint'>.layout files go to /flash/ui/ &mdash; Theme &rarr; Custom Layout picks them up automatically.</div>"
+        "</section>"
+        "<section class='card'><div class='sec'>FILES</div><table id='t'></table></section>"
+        "<div class='hubfoot'><a href='/'>Hub</a> &middot; <a href='/radio'>Web UI</a> &middot; "
+        "<a href='/settings'>Settings</a><br>AP: FoxClover &middot; MIT &middot; miniradio Contributors</div>"
+        "</main>%s</body></html>", WEB_STYLE, files_js);
+    if (n < 0) {
+        n = 0;
+    } else if (n >= (int)WEB_PAGE_MAX) {
+        n = (int)WEB_PAGE_MAX - 1;
     }
-    int n = snprintf(out, sizeof(body) + 64, "%s", body);
-    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    esp_err_t err = httpd_resp_send(req, out, n);
-    free(out);
-    return err;
+    return httpd_resp_send(req, page, n);
 }
 
 void http_start(void)

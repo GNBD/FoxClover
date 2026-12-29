@@ -55,6 +55,7 @@
 #include "hmi.h"
 #include "lang.h"
 #include "ui_lang.h"
+#include "ui_tokens.h"
 
 static bool s_setup_btn_raw;
 static bool s_setup_btn_stable;
@@ -298,6 +299,63 @@ static void setup_lang_step(int step, int total)
     }
 }
 
+/* ---- FoxClover 2.2.0: 옛 "miniradio" NVS 저장 가져오기 확인 ----
+   START / SKIP 를 누를 때 옛 미니라디오 네임스페이스에 유효한 저장 데이터가
+   있고 새 "foxclover" 에는 아직 저장된 것이 없으면 YES/NO 를 묻는다.
+   조용한 자동 이전은 하지 않고, 원본 "miniradio" 는 절대 지우지 않는다. */
+static void setup_import_draw(int cur)
+{
+    display_fill_screen(UI_BG);
+    display_fill_round_rect(14, 32, UI_W - 28, 108, 16, UI_PANEL);
+    display_draw_round_rect(14, 32, UI_W - 28, 108, 16, UI_LINE);
+    display_draw_text(UI_W / 2, 40, "OLD SAVE FOUND", DISPLAY_FONT_SMALL,
+                      UI_ACC_HI, UI_PANEL, DISPLAY_DATUM_TC);
+    display_draw_text(UI_W / 2, 58, "Import to FoxClover?",
+                      DISPLAY_FONT_SMALL, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
+    display_draw_text(UI_W / 2, 75, "miniradio save -> kept as is",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL, DISPLAY_DATUM_TC);
+    static const char *const opts[2] = {"NO", "YES"};
+    for (int i = 0; i < 2; ++i) {
+        int x = 52 + i * 116;
+        bool on = (cur == i);
+        display_fill_round_rect((int16_t)x, 96, 100, 24, 11,
+                                on ? UI_ACC : UI_CELL);
+        if (!on) {
+            display_draw_round_rect((int16_t)x, 96, 100, 24, 11, UI_LINE);
+        }
+        display_draw_text((int16_t)(x + 50), 100, opts[i],
+                          DISPLAY_FONT_SMALL, on ? UI_ON_ACC : UI_FG,
+                          on ? UI_ACC : UI_CELL, DISPLAY_DATUM_TC);
+    }
+    display_draw_text(UI_W / 2, UI_H - 10,
+                      "turn: select   press: ok   hold: back",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+}
+
+/* 1 = YES, 0 = NO, -1 = hold (되돌아가기) */
+static int setup_import_confirm(void)
+{
+    int cur = 1;                /* 기본 커서 YES */
+    int drawn = -1;
+    while (1) {
+        setup_service();
+        int d = encoder_get_delta();
+        if (d) {
+            cur = (cur + (d > 0 ? 1 : -1) + 2) % 2;
+        }
+        if (cur != drawn) {
+            setup_import_draw(cur);
+            display_flush();
+            drawn = cur;
+        }
+        bool lp = false;
+        if (setup_button_event(&lp)) {
+            return lp ? -1 : cur;
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
 static void setup_scan_wait(void)
 {
     ui_draw_wifi_scanning(0);
@@ -345,7 +403,36 @@ void setup_mode(void)
         }
         bool lp = false;
         if (setup_button_event(&lp)) {
-            if (welcome_sel == 1) {
+            bool skip = (welcome_sel == 1);
+            if (storage_legacy_has_data() && !storage_has_saved_data()) {
+                int yes = setup_import_confirm();
+                if (yes < 0) {
+                    continue;               /* hold: 묻기를 다시 */
+                }
+                if (yes == 1) {
+                    if (storage_import_legacy() == ESP_OK) {
+                        reload_state_after_import();
+                        if (s_wifi_started) {
+                            wifi_off();
+                        }
+                        /* 가져온 Wi-Fi 모드(0/1/2)를 그대로 남긴다 — main 의
+                           부팅 경로가 그 값으로 AP/STA 를 올린다. */
+                        uint8_t wm = (s_ext.wifi_mode <= 2) ? s_ext.wifi_mode : 0;
+                        s_wifi_mode = wm;
+                        s_ui.wifi_state = wm;
+                        s_setup_done = true;
+                        storage_save_setup_done(true);
+                        do_save();
+                        splash_show();
+                        return;             /* YES: 셋업을 곧바로 마침 */
+                    }
+                    toast("IMPORT FAILED");
+                    toast_redraw();
+                    display_flush();
+                }
+                /* NO: 아래의 일반 경로 (첫 셋업 START / 건너뛰기 SKIP) */
+            }
+            if (skip) {
                 /* 건너뛰기: Wi-Fi APSTA 정리 후 그대로 부팅 계속 (재부팅 없음) */
                 if (s_wifi_started) {
                     wifi_off();

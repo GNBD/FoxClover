@@ -692,10 +692,13 @@ static int l_text(lua_State *L)
     const char *s = luaL_checkstring(L, 3);
     uint16_t col = (uint16_t)color_arg(L, 4, UI_FG);
     int sz = lua_isnumber(L, 5) ? (int)lua_tointeger(L, 5) : 15;
+    /* 선택형 6번째 인자 bg: 카드/커스텀 배경 위에도 깔끔한 글자를 그린다.
+       5인자 호출은 그대로 UI_BG (= 100% 하위 호환). */
+    uint16_t bg = (uint16_t)color_arg(L, 6, UI_BG);
     display_font_t f = (sz <= 8) ? DISPLAY_FONT_TINY
                      : (sz >= 26) ? DISPLAY_FONT_LARGE
                      : DISPLAY_FONT_SMALL;
-    display_draw_text((int16_t)x, (int16_t)y, s, f, col, UI_BG,
+    display_draw_text((int16_t)x, (int16_t)y, s, f, col, bg,
                       DISPLAY_DATUM_TL);
     return 0;
 }
@@ -1312,12 +1315,27 @@ static int l_wifi_on(lua_State *L)
     if (strcasecmp(mode, "ap") == 0) {
         err = wifi_start_ap();
     } else if (wifi_saved_count() > 0) {
-        wifi_saved_auto_connect();
-        err = ESP_OK;
+        if (s_wifi_mode == 2 || s_wifi_mode == 3) {
+            /* 이미 STA 가 떠 있고 스캔 결과가 있으면 그 중 가장 센 저장 AP 로 */
+            wifi_saved_auto_connect();
+            err = ESP_OK;
+        } else {
+            /* 꺼져 있거나(mode 0) AP-only: 스캔 결과가 없으므로 STA 를
+               wifi_sta_connect() 로 직접 올린다 (저장 목록 첫 AP 사용). */
+            err = wifi_saved_connect_first();
+        }
     } else if (s_wifi_ssid[0]) {
         err = wifi_sta_connect();
     } else {
         err = wifi_start_ap();   /* 저장된 AP 가 없으면 AP 로 연다 */
+    }
+    if (err == ESP_OK && s_wifi_mode == 2) {
+        /* 바로 이어지는 mr.http_get() 이 동작하도록 IP 를 잠깐 기다린다(최대 6 s). */
+        uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
+        while (!s_wifi_got_ip && !addons_exit_requested() &&
+               (uint32_t)(esp_timer_get_time() / 1000) - t0 < 6000u) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
     }
     lua_pushboolean(L, err == ESP_OK);
     return 1;
@@ -1335,7 +1353,8 @@ static int l_wifi_status(lua_State *L)
 {
     lua_newtable(L);
     lua_pushstring(L, s_wifi_mode == 1 ? "ap"
-                      : s_wifi_mode == 2 ? "sta" : "off");
+                      : s_wifi_mode == 2 ? "sta"
+                      : s_wifi_mode == 3 ? "apsta" : "off");
     lua_setfield(L, -2, "mode");
     lua_pushstring(L, s_wifi_ssid);
     lua_setfield(L, -2, "ssid");
@@ -1344,6 +1363,16 @@ static int l_wifi_status(lua_State *L)
     lua_pushinteger(L, s_wifi_rssi);
     lua_setfield(L, -2, "rssi");
     return 1;
+}
+
+/* http(s)://host... 에서 host 가 로컬 주소인지 (AP-only 모드에서도 허용) */
+static bool url_is_local_host(const char *url)
+{
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    return strncasecmp(p, "192.168.4.", 10) == 0 ||
+           strncasecmp(p, "localhost", 9) == 0 ||
+           strncasecmp(p, "127.0.0.1", 9) == 0;
 }
 
 static int l_http_get(lua_State *L)
@@ -1357,6 +1386,11 @@ static int l_http_get(lua_State *L)
         lua_pushstring(L, "Wi-Fi is off");
         return 2;
     }
+    if (s_wifi_mode == 1 && !url_is_local_host(url)) {
+        lua_pushnil(L);          /* AP-only: 인터넷(STA) 없음 */
+        lua_pushstring(L, "AP only (no STA)");
+        return 2;
+    }
     char *buf = heap_caps_malloc((size_t)cap + 1, MALLOC_CAP_SPIRAM);
     if (!buf) {
         lua_pushnil(L);
@@ -1368,6 +1402,7 @@ static int l_http_get(lua_State *L)
         .timeout_ms = 8000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 1024,
+        .user_agent = "FoxClover/2.2",
     };
     esp_http_client_handle_t cl = esp_http_client_init(&cfg);
     if (!cl) {
@@ -1377,21 +1412,56 @@ static int l_http_get(lua_State *L)
         return 2;
     }
     int got = 0;
-    char why[24] = "";
-    esp_err_t err = esp_http_client_open(cl, 0);
-    if (err == ESP_OK) {
+    int status = 0;
+    char why[32] = "";
+    bool exited = false;
+    /* 최초 요청 + 최대 3회 리다이렉트 (301/302/303/307/308) */
+    for (int hop = 0; hop <= 3; ++hop) {
+        if (addons_exit_requested()) {
+            exited = true;
+            break;
+        }
+        got = 0;
+        why[0] = '\0';
+        esp_err_t err = esp_http_client_open(cl, 0);
+        if (err != ESP_OK) {
+            snprintf(why, sizeof(why), "open failed (%d)", (int)err);
+            status = 0;
+            break;
+        }
         esp_http_client_fetch_headers(cl);
         int r;
         while (got < cap && (r = esp_http_client_read(cl, buf + got,
                                                       cap - got)) > 0) {
             got += r;
+            if (addons_exit_requested()) {   /* 종료 요청: 8초 대기 없이 중단 */
+                exited = true;
+                break;
+            }
         }
         esp_http_client_close(cl);
-    } else {
-        snprintf(why, sizeof(why), "open failed (%d)", (int)err);
+        status = esp_http_client_get_status_code(cl);
+        if (exited) {
+            break;
+        }
+        bool redirect = (status == 301 || status == 302 || status == 303 ||
+                         status == 307 || status == 308);
+        if (!redirect || hop == 3) {
+            break;
+        }
+        if (esp_http_client_set_redirection(cl) != ESP_OK) {
+            snprintf(why, sizeof(why), "bad redirect");
+            break;
+        }
     }
-    int status = esp_http_client_get_status_code(cl);
     esp_http_client_cleanup(cl);
+    if (exited) {
+        heap_caps_free(buf);
+        lua_pushlstring(L, "", 0);
+        lua_pushinteger(L, status);
+        lua_pushstring(L, "exit");
+        return 3;
+    }
     buf[got] = '\0';
     lua_pushlstring(L, buf, (size_t)got);
     lua_pushinteger(L, status);

@@ -26,22 +26,26 @@ static const uint16_t UI_FLAG_PAL[128] = {
     ['y'] = 0xFE60,
 };
 
+/* Official South Korean flag layout (FoxClover 2.2.0):
+   top-left  ☰ geon (3 solid)      top-right    ☵ gam (broken-solid-broken)
+   bottom-left ☲ ri (solid-broken-solid)  bottom-right ☷ gon (3 broken)
+   (the two bottom trigrams were swapped before 2.2.0). */
 static const char *const UI_FLAG_KR[UI_FLAG_H] = {
-    "kkkkkwwwwwwwwwwwwwwkkwkk",
     "wwwwwwwwwwwwwwwwwwwwwwww",
-    "kkkkkwwwwwwwwwwwwwwkkkkk",
-    "wwwwwwwwwrrrrrwwwwwwwwww",
-    "kkkkkwwwrrrrrrrwwwwkkwkk",
-    "wwwwwwwrrrrrrbbrwwwwwwww",
-    "wwwwwwwrrrrrbbbbwwwwwwww",
-    "wwwwwwwrrrrrbbbbwwwwwwww",
-    "wwwwwwwrrrrbbbbbwwwwwwww",
-    "wwwwwwwbrrbbbbbbwwwwwwww",
-    "kkwkkwwwbbbbbbbwwwwkkkkk",
-    "wwwwwwwwwbbbbbwwwwwwwwww",
-    "kkwkkwwwwwwwwwwwwwwkkwkk",
+    "wkkkkkwwwwwwwwwwwwkkwkkw",
     "wwwwwwwwwwwwwwwwwwwwwwww",
-    "kkwkkwwwwwwwwwwwwwwkkkkk",
+    "wkkkkkwwwwrrrrwwwwkkkkkw",
+    "wwwwwwwwwrrrrrrwwwwwwwww",
+    "wkkkkkwwrrrrrrrrwwkkwkkw",
+    "wwwwwwwwrrrrrrbbwwwwwwww",
+    "wwwwwwwwrrrrbbbbwwwwwwww",
+    "wwwwwwwwrrbbbbbbwwwwwwww",
+    "wwwwwwwwbbbbbbbbwwwwwwww",
+    "wkkkkkwwwbbbbbbwwwkkwkkw",
+    "wwwwwwwwwwbbbbwwwwwwwwww",
+    "wkkwkkwwwwwwwwwwwwkkwkkw",
+    "wwwwwwwwwwwwwwwwwwwwwwww",
+    "wkkkkkwwwwwwwwwwwwkkwkkw",
     "wwwwwwwwwwwwwwwwwwwwwwww",
 };
 

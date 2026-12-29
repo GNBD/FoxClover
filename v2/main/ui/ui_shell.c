@@ -59,7 +59,11 @@ enum {
     SH_BACK,      /* 목록 맨 위: 한 단계 위로 */
     SH_RADIO,     /* 목록 맨 아래: 라디오 화면으로 */
     SH_THEME,     /* Theme: 2x2 시각 테마 선택기 (HMI_THEME) */
+    SH_ADDON,     /* /flash/addons 의 .lua 자동 목록 항목: arg = addons_menu 인덱스 (2.2.0) */
 };
+
+/* 3x2 그리드에서 Add-ons 타일의 위치 (s_cats[] 순서) */
+#define CAT_ADDONS 11
 
 enum { REQ_ANY = 0, REQ_FM, REQ_AM, REQ_SSB, REQ_AMSSB };
 
@@ -538,6 +542,9 @@ static int cat_visible_count(int cat)
             ++n;
         }
     }
+    if (cat == CAT_ADDONS) {
+        n += addons_menu_count();     /* Back · Add-on Settings · .lua 목록 */
+    }
     return n;
 }
 
@@ -568,6 +575,20 @@ static const sh_entry_t *cat_item(int cat, int idx)
         }
         if (k++ == want) {
             return &c->items[i];
+        }
+    }
+    if (cat == CAT_ADDONS) {
+        /* Back(0), Add-on Settings(1) 다음에 /flash/addons 의 .lua 가 알파벳순 */
+        int d = want - k;
+        if (d >= 0 && d < addons_menu_count()) {
+            static sh_entry_t row;
+            row.label = addons_menu_name(d);
+            row.sub = NULL;
+            row.kind = SH_ADDON;
+            row.arg = (uint8_t)d;
+            row.page = HMI_MENU;
+            row.req = REQ_ANY;
+            return &row;
         }
     }
     return NULL;
@@ -643,6 +664,16 @@ static const char *entry_value(const sh_entry_t *e, char *buf, size_t n)
             snprintf(buf, n, "%s", entry_toggle_on(e) ? "ON" : "OFF");
         }
         break;
+    case SH_ADDON: {
+        uint32_t sz = addons_menu_size(e->arg);
+        if (sz >= 1024) {
+            snprintf(buf, n, "%u.%uK", (unsigned)(sz / 1024),
+                     (unsigned)((sz % 1024) * 10 / 1024));
+        } else {
+            snprintf(buf, n, "%u B", (unsigned)sz);
+        }
+        break;
+    }
     case SH_PAGE:
         if (e->arg == PG_WIFI) {
             snprintf(buf, n, "%s",
@@ -887,6 +918,13 @@ static void cat_draw(bool clear_bg, int dx)
             display_draw_text((int16_t)right, (int16_t)(y + 7), v,
                               DISPLAY_FONT_SMALL, cur ? UI_FG : UI_MUTED,
                               fill, DISPLAY_DATUM_TR);
+        } else if (e->kind == SH_ADDON) {
+            /* 자동 목록의 .lua: 오른쪽에 파일 크기만 작게 (실행은 누를 때) */
+            char v[24];
+            entry_value(e, v, sizeof(v));
+            display_draw_text((int16_t)right, (int16_t)(y + 7), v,
+                              DISPLAY_FONT_SMALL, cur ? UI_FG : UI_MUTED,
+                              fill, DISPLAY_DATUM_TR);
         } else if (e->kind == SH_ACT) {
             /* 동작 실행: 화살표 없이 값만 */
         } else if (e->kind == SH_PAGE || e->kind == SH_STORE ||
@@ -909,6 +947,11 @@ static void cat_draw(bool clear_bg, int dx)
         }
     }
     page_dots(pages, page, UI_H - 8);
+    if (s_cat == CAT_ADDONS && addons_menu_count() == 0) {
+        /* 빈 /flash/addons 폴더 안내 (Back / Add-on Settings 아래 빈 공간) */
+        display_draw_text(UI_W / 2, 104, tr("No add-ons in /addons"),
+                          DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    }
 }
 
 /* ---------------------------------------------------------------- 본문 */
@@ -1128,6 +1171,19 @@ static void entry_activate(const sh_entry_t *e)
         anim_cancel();
         theme_pick_open();
         break;
+    case SH_ADDON:
+        /* /flash/addons/<name> 를 바로 실행 (Unknown sources/trust/-- @wifi
+           검사는 addons_run_path 가 그대로 한다 — Files 실행과 동일) */
+        anim_cancel();
+        if (addons_menu_run((int)e->arg)) {
+            s_hmi = HMI_LUA;
+            display_fill_screen(UI_BG);
+            display_flush();
+        } else {
+            toast(addons_last_error());
+            cat_draw(true, 0);
+        }
+        break;
     default:
         break;
     }
@@ -1155,6 +1211,9 @@ void shell_press(bool long_press)
         if (s_cats[s_cat].launch) {
             shell_page_open(s_cats[s_cat].launch);
             return;
+        }
+        if (s_cat == CAT_ADDONS) {
+            addons_menu_scan();       /* /flash/addons 의 .lua 다시 읽기 */
         }
         int n = cat_visible_count(s_cat);
         s_cur = 0;
@@ -1217,6 +1276,9 @@ void shell_open_cat(int cat)
     s_nav_ms = now_ms();
     s_hmi = HMI_MENU;
     s_toast[0] = '\0';
+    if (s_cat == CAT_ADDONS) {
+        addons_menu_scan();
+    }
     shell_draw_body(true, 0);
 }
 
@@ -1315,6 +1377,12 @@ void shell_return(void)
     s_hmi = HMI_MENU;
     s_nav_ms = now_ms();
     s_toast[0] = '\0';
+    if (s_level == 1 && s_cat == CAT_ADDONS) {
+        addons_menu_scan();       /* 설정 화면에서 돌아올 때 목록 갱신 */
+        if (s_cur >= cat_visible_count(s_cat)) {
+            s_cur = 0;
+        }
+    }
     if (s_anim_on) {
         anim_begin(ANIM_BACK);
     } else {

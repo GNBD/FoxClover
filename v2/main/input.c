@@ -319,6 +319,10 @@ void on_encoder(int d)
         s_nav_ms = now;
         theme_pick_move(d);
         break;
+    case HMI_THEME_CUSTOM:
+        s_nav_ms = now;
+        theme_custom_move(d);
+        break;
     case HMI_BANDS:
         s_nav_ms = now;
         bands_move(d);
@@ -493,6 +497,14 @@ void on_button(bool long_press)
             theme_pick_back();
         } else {
             theme_pick_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_THEME_CUSTOM) {
+        if (long_press) {
+            theme_custom_back();
+        } else {
+            theme_custom_press();
         }
         return;
     }
@@ -824,6 +836,7 @@ void on_button(bool long_press)
     case HMI_WHERE:
     case HMI_QUICKCFG:
     case HMI_THEME:
+    case HMI_THEME_CUSTOM:
     case HMI_BANDS:
     case HMI_BANDS_CONFIRM:
         break;

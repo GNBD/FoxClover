@@ -1034,6 +1034,55 @@ static void crash_report_screen(void)
     }
 }
 
+/* FoxClover 2.2.0: Setup 에서 옛 "miniradio" NVS 를 "foxclover" 로 복사한
+   직후(YES) 호출한다. 부팅 초기에 저장소에서 읽어 두던 상태를 다시 읽고
+   테마·밝기까지 적용한다. (원본 "miniradio" 는 보존된다) */
+void reload_state_after_import(void)
+{
+    storage_settings_t st;
+    if (storage_load_settings(&st) == ESP_OK) {
+        restore_settings(&st);
+    }
+    if (storage_load_weather_location(s_weather_location,
+                                      sizeof(s_weather_location)) != ESP_OK ||
+        s_weather_location[0] == '\0') {
+        snprintf(s_weather_location, sizeof(s_weather_location), "POHANG");
+    }
+    radio_hicut_load();
+    if (cpu_apply(s_cpu_mhz) != ESP_OK) {
+        ESP_LOGW(TAG, "cpu_apply(%d) failed", s_cpu_mhz);
+    }
+    {
+        int64_t epoch = 0;
+        if (storage_load_clock(&epoch) == ESP_OK &&
+            epoch > 1700000000LL && epoch < 4102444800LL) {
+            s_clock_base = epoch;
+            s_clock_ms0 = now_ms();
+            s_clock_set = true;
+            s_clock_saved_utc = epoch;
+        }
+    }
+    if (storage_load_presets(&s_presets) != ESP_OK) {
+        memset(&s_presets, 0, sizeof(s_presets));
+    }
+    if (storage_load_names(&s_pnames) != ESP_OK) {
+        memset(&s_pnames, 0, sizeof(s_pnames));
+        s_pnames.magic = STORAGE_MAGIC_NAMES;
+    }
+    if (storage_load_ats(&s_ats_list) != ESP_OK) {
+        memset(&s_ats_list, 0, sizeof(s_ats_list));
+    }
+    ui_runtime_init(s_theme == UI_THEME_CUSTOM);
+    if (s_theme == UI_THEME_CUSTOM && !ui_runtime_enabled()) {
+        s_theme = 0;
+    }
+    ui_theme_set(s_theme);
+    if (s_theme == UI_THEME_CUSTOM) {
+        ui_runtime_apply_theme();
+    }
+    brightness_apply();
+}
+
 void app_main(void)
 {
     ESP_ERROR_CHECK(board_power_init());
@@ -1186,6 +1235,14 @@ void app_main(void)
 
     if (!s_setup_done) {
         setup_mode();
+    }
+    /* setup(또는 옛 저장 가져오기 YES)이 끝난 뒤에는 저장소 값으로 지역 settings
+       변수를 다시 맞춘다 — 아래 라디오 초기화가 가져온 주파수/밴드/볼륨을 쓴다. */
+    {
+        storage_settings_t latest;
+        if (storage_load_settings(&latest) == ESP_OK) {
+            settings = latest;
+        }
     }
 
     /* 엔코더 + 버튼 */
@@ -1682,6 +1739,8 @@ void app_main(void)
                 quick_cfg_draw();
             } else if (s_hmi == HMI_THEME) {
                 theme_pick_draw();
+            } else if (s_hmi == HMI_THEME_CUSTOM) {
+                theme_custom_draw();
             } else if (s_hmi == HMI_BANDS) {
                 bands_redraw();
             } else if (s_hmi == HMI_BANDS_CONFIRM) {

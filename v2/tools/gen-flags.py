@@ -59,22 +59,22 @@ def disc(g, cx, cy, r, c):
 
 
 # --- KR: white field, taegeuk disc, four trigrams -------------------------
+# Official layout (FoxClover 2.2.0): top-left geon (3 solid), top-right gam
+# (broken-solid-broken), bottom-left ri (solid-broken-solid), bottom-right
+# gon (3 broken). The bottom two used to be swapped.
 def flag_kr():
     g = blank(WHITE)
-    cx, cy, r = 11.5, 7.5, 4.5
+    cx, cy, r = 11.5, 7.0, 4.5
     for y in range(H):
         for x in range(W):
             dx = x + 0.5 - cx
             dy = y + 0.5 - cy
             if dx * dx + dy * dy > r * r:
                 continue
-            # red top half with the lobe dipping down left of centre,
-            # blue bottom half with the lobe rising right of centre
-            left = (dx + r / 2) ** 2 + dy * dy <= (r / 2) ** 2
-            right = (dx - r / 2) ** 2 + dy * dy <= (r / 2) ** 2
-            if left:
+            # taegeuk: red upper-left lobe, blue lower-right lobe, S boundary
+            if dy <= -0.6 * dx - 0.8:
                 g[y][x] = RED
-            elif right:
+            elif dy >= -0.6 * dx + 0.8:
                 g[y][x] = BLUE
             else:
                 g[y][x] = RED if dy < 0 else BLUE
@@ -89,10 +89,10 @@ def flag_kr():
                 for k in (0, 1, 3, 4):
                     g[yy][x0 + k] = BLACK
 
-    trigram(0, 0, (True, True, True))       # ☰ geon, top left
-    trigram(0, 10, (False, False, False))   # ☷ gon, bottom left
-    trigram(19, 0, (False, True, False))    # ☵ gam, top right
-    trigram(19, 10, (True, False, True))    # ☲ ri, bottom right
+    trigram(1, 1, (True, True, True))       # ☰ geon, top left
+    trigram(18, 1, (False, True, False))    # ☵ gam, top right
+    trigram(1, 10, (True, False, True))     # ☲ ri, bottom left
+    trigram(18, 10, (False, False, False))  # ☷ gon, bottom right
     return g
 
 

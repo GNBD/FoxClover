@@ -115,6 +115,8 @@ typedef enum {
     HMI_QUICKCFG,
     /* Settings > Display > Theme: 2x2 시각 테마 카드 선택기 */
     HMI_THEME,
+    /* Theme > Custom Layout: /flash/ui 의 .layout 자동 목록 선택기 (2.2.0) */
+    HMI_THEME_CUSTOM,
     /* Extras > Bands (전파·밴드 상태판) + 안전 이동 확인 시트 */
     HMI_BANDS,
     HMI_BANDS_CONFIRM
@@ -571,6 +573,9 @@ void ui_refresh_top(void);
 void clock_update(void);
 void sleep_check(uint32_t now);
 void restore_settings(const storage_settings_t *cfg);
+/* Setup 의 옛 "miniradio" → "foxclover" 가져오기(YES) 직후: 저장소의 값을
+   다시 읽어 부팅 상태와 테마를 적용한다 (main.c). */
+void reload_state_after_import(void);
 void web_cmd_execute(const web_cmd_t *c);
 void web_poll(void);
 

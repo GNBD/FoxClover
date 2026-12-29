@@ -591,3 +591,20 @@ void wifi_saved_auto_connect(void)
         esp_wifi_connect();
     }
 }
+
+/* Wi-Fi 가 꺼져 있거나(mode 0) AP-only 여도 STA 를 직접 올려 저장된 첫 AP
+   (또는 이미 선택된 s_wifi_ssid)로 연결한다. wifi_off() 직후처럼 스캔 결과가
+   없을 때 wifi_saved_auto_connect() 는 아무 일도 하지 않기 때문에(그 함수는
+   mode 2/3 에서만 동작) 애드온의 -- @wifi / mr.wifi_on() 이 이 경로를 쓴다. */
+esp_err_t wifi_saved_connect_first(void)
+{
+    saved_load();
+    if (!s_wifi_ssid[0] && s_saved_n > 0) {
+        snprintf(s_wifi_ssid, sizeof(s_wifi_ssid), "%s", s_saved[0].ssid);
+        snprintf(s_wifi_pass, sizeof(s_wifi_pass), "%s", s_saved[0].pass);
+    }
+    if (!s_wifi_ssid[0]) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    return wifi_sta_connect();
+}

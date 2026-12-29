@@ -20,7 +20,11 @@ extern "C" {
 #define STORAGE_MAGIC_V1  0x4D523031  /* 'MR01' */
 #define STORAGE_MAGIC_V2  0x4D523032  /* 'MR02' */
 #define STORAGE_MAGIC     0x4D523033  /* 'MR03' */
-#define STORAGE_NS        "miniradio"
+/* FoxClover 2.2.0: own NVS namespace (9 chars <= 15). The old "miniradio"
+   namespace is left untouched and only copied when the user answers YES to
+   the Setup import prompt (so a miniradio-last dual-boot stays safe). */
+#define STORAGE_NS        "foxclover"
+#define STORAGE_NS_LEGACY "miniradio"
 
 #define STORAGE_PRESET_SLOTS 99
 #define STORAGE_ATS_SLOTS    99
@@ -271,6 +275,13 @@ esp_err_t storage_save_weather_location(const char *location);
 
 /** @brief NVS 전체 삭제 (공장 초기화) */
 esp_err_t storage_factory_reset(void);
+
+/** @brief 현재(foxclover) 네임스페이스에 유효한 저장 데이터(설정/셋업)가 있는가 */
+bool storage_has_saved_data(void);
+/** @brief 옛 "miniradio" 네임스페이스에 유효한 저장 데이터가 남아 있는가 */
+bool storage_legacy_has_data(void);
+/** @brief 옛 "miniradio" 키/블롭을 모두 "foxclover" 로 복사 (원본은 지우지 않음) */
+esp_err_t storage_import_legacy(void);
 
 #ifdef __cplusplus
 }

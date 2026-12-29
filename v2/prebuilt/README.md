@@ -22,7 +22,7 @@ partition table binaries unchanged — `foxclover-merged.bin` is assembled at
 `0x0` from the unchanged `bootloader.bin`, `partition-table.bin`,
 `ota_data_initial.bin` and `foxclover.bin` at `0x10000`.
 `lobject.c.obj` keeps `%d` / `%.7g` (no `%lld` / `%.14g`).
-**No GitHub Release is created for 2.2.1 yet** — verify on hardware first.
+**GitHub Release:** [FoxClover v2.2.1](https://github.com/GNBD/FoxClover/releases/tag/v2.2.1)
 
 ## FoxClover 2.2.1 changes
 
@@ -82,7 +82,7 @@ partition table binaries unchanged — `foxclover-merged.bin` is assembled at
   chooser and duplicate server-rendered pages removed; legacy routes
   `/presets` `/files` `/info` `/settings` `/wifi/*` 302 to `/?tab=…`;
   `/docs`, `/setup`, `/licenses` stay. Mobile 390 px Files rows use a 2-line
-  wrap (full file names, no `fox_…` truncation). MIT miniradio Contributors
+  wrap (full file names, no `fox_…` truncation). MIT miniradio Contributors & FoxClover
   credit kept.
 
 ## FoxClover 2.2.0 changes
@@ -149,7 +149,7 @@ partition table binaries unchanged — `foxclover-merged.bin` is assembled at
   `/api/status` adds `sram/psram/flash_used/total`; `/api/addons` adds `size`
   and `wifi`. Zero external assets/CDNs. `/radio` no longer serves the old
   light page. Branding: `AP: FoxClover`, `Basic realm="FoxClover"`,
-  `foxclover.png`; `MIT License. Copyright (c) miniradio Contributors`
+  `foxclover.png`; `MIT License. Copyright (c) miniradio Contributors & FoxClover`
   preserved.
 * **Add-ons menu auto-list**: the Add-ons category lists **Back**, **Add-on
   Settings**, then every `*.lua` in `/flash/addons` alphabetically
@@ -167,8 +167,8 @@ partition table binaries unchanged — `foxclover-merged.bin` is assembled at
   welcome `FoxClover`; About GitHub page `FoxClover`; Morse beacon
   `CQ DE FOXCLOVER`; add-on loading screen `FoxClover`; BLE `DEVICE_NAME`
   `FoxClover`; Wi-Fi AP SSID + Wi-Fi screens/toasts `FoxClover`. Legal
-  attribution (`MIT - miniradio Contributors`, `Copyright (c) miniradio
-  Contributors`) untouched.
+  attribution (`MIT - miniradio Contributors & FoxClover`, `Copyright (c) miniradio
+  Contributors & FoxClover`) untouched.
 * **About emblem (Option C "Badge + Wave Arcs")**: `about_mark()` in
   `ui_misc.c` now draws a 34x34 rounded badge (`UI_BG` fill / `UI_LINE`
   outline, r 7) with two radio wave arcs per side (r 12 / 15 cos/sin

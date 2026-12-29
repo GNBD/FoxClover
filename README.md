@@ -286,4 +286,6 @@ Honest and short:
 
 FoxClover is released under the **MIT License** — see [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE). Third-party notices are in [`licenses/`](https://github.com/GNBD/FoxClover/tree/main/licenses).
 
+**MIT License · Copyright (c) miniradio Contributors & FoxClover**
+
 Thanks to: the `miniradio` contributors, **EiBi** (shortwave schedule), **NOAA SWPC** (space weather), **Open-Meteo** (weather and air quality), **LovyanGFX**, and **Lua**.

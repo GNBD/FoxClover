@@ -286,4 +286,6 @@ python3 v2/test/host/test_v210_bands.py
 
 FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE)를 보세요. 서드파티 고지는 [`licenses/`](https://github.com/GNBD/FoxClover/tree/main/licenses)에 있습니다.
 
+**MIT License · Copyright (c) miniradio Contributors & FoxClover**
+
 감사합니다: `miniradio` 기여자들, **EiBi**(단파 방송 시간표), **NOAA SWPC**(우주 날씨), **Open-Meteo**(날씨 · 대기질), **LovyanGFX**, **Lua**.

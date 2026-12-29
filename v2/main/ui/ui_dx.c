@@ -42,6 +42,19 @@ static uint32_t s_eibi_freq;
 static int64_t  s_eibi_utc_min = -1;
 static char     s_eibi_name[160];
 
+/* 같은 주파수에 여러 EiBi 방송국이 있을 때 5초마다 한 줄씩 돌려 보여 준다. */
+#define DX_STN_MAX   8
+#define DX_STN_ROT_MS 5000u
+static uint16_t s_stn_freq_khz;
+static int64_t  s_stn_utc_min = -1;
+static eibi_entry_t s_stn_e[DX_STN_MAX];
+static int      s_stn_n;
+static int      s_stn_idx;
+static uint32_t s_stn_rot_ms;
+
+/* AFC 알약 마지막 표시 상태 (주기적 RSQ 갱신에서 변화 시에만 부분 재그림) */
+static int s_afc_shown = -1;
+
 /* ------------------------------------------------------------------ 주파수 숫자 */
 
 static void draw_freq_text(int x, int y, const char *num, display_font_t font,
@@ -134,7 +147,7 @@ static int status_pill(int x, const char *txt, uint16_t fg, uint16_t fill)
 
 void ui_draw_band_meta(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
+    if (ui_custom_active() || ui_addon_busy()) {
         return;
     }
     /* 상태 알약 줄만 갱신한다 (상단바 y16 아래, 히어로 위) */
@@ -176,6 +189,48 @@ static const char *eibi_current(const ui_state_t *s)
     return s_eibi_name;
 }
 
+/* --------------------------------------------------------------- 방송국 줄
+ * 비-FM: EiBi 일정에서 같은 주파수·UTC·요일에 맞는 방송국 목록을 읽어 둔다.
+ *   목록이 2개 이상이면 5초마다 다음 방송국으로 돌아가며 "이름 1/N" 로 쓴다.
+ *   (예전에는 "/" 로 이어 붙여 ".." 로 잘렸다)
+ * FM: RDS PS · RT 그대로. */
+static void stn_reload(const ui_state_t *s)
+{
+    int64_t utc = eibi_utc_now();
+    s_stn_freq_khz = (uint16_t)(s->freq_hz / 1000);
+    s_stn_utc_min = utc / 60;
+    s_stn_idx = 0;
+    s_stn_rot_ms = now_ms();
+    s_stn_n = 0;
+    if (utc > 0) {
+        s_stn_n = eibi_lookup_entries(s_stn_freq_khz, utc, s_stn_e, DX_STN_MAX);
+    }
+}
+
+/* 방송국 줄 한 항목을 (x, y) 에 그린다. N>1 이면 "  i/N" 꼬리를 붙인다. */
+static void stn_draw_entry(int x, int y, int maxw, const eibi_entry_t *e,
+                           int idx, int n, uint16_t col)
+{
+    char line[64];
+    int room = maxw;
+    if (n > 1) {
+        char tail[10];
+        snprintf(tail, sizeof(tail), "  %d/%d", idx + 1, n);
+        int tw = (int)display_text_width(tail, DISPLAY_FONT_SMALL);
+        room = maxw - tw;
+        if (room < 24) {
+            room = 24;
+        }
+        char nb[48];
+        fit_text(nb, sizeof(nb), e->station, DISPLAY_FONT_SMALL, room);
+        snprintf(line, sizeof(line), "%s%s", nb, tail);
+    } else {
+        fit_text(line, sizeof(line), e->station, DISPLAY_FONT_SMALL, maxw);
+    }
+    display_draw_text((int16_t)x, (int16_t)y, line, DISPLAY_FONT_SMALL, col,
+                      UI_BG, DISPLAY_DATUM_TL);
+}
+
 /* 방송국 줄 (RDS PS · RT 또는 EiBi 이름). 넘치면 '..' 로 자른다 (정지 화면). */
 static void station_line(const ui_state_t *s)
 {
@@ -198,6 +253,19 @@ static void station_line(const ui_state_t *s)
             rest = r->rt;
         }
     } else {
+        if (s->freq_hz / 1000 != s_stn_freq_khz ||
+            eibi_utc_now() / 60 != s_stn_utc_min) {
+            stn_reload(s);
+        }
+        if (s_stn_n > 0) {
+            if (s_stn_idx >= s_stn_n) {
+                s_stn_idx = 0;
+            }
+            stn_draw_entry(x, RDS_Y, maxw, &s_stn_e[s_stn_idx], s_stn_idx,
+                           s_stn_n, UI_MUTED);
+            return;
+        }
+        /* EiBi DB 없음/시각 미설정: 활동 정보(FT8 등)만 */
         const char *en = eibi_current(s);
         if (en && en[0]) {
             rest = en;
@@ -237,15 +305,35 @@ static void station_line(const ui_state_t *s)
     }
 }
 
+/* 메인 루프가 매 바퀴 부른다: 같은 주파수 후보가 2개 이상이고 5초가 지났으면
+ * 다음 방송국 줄로 넘어가고 방송국 줄 영역(320x16)만 다시 그린다. */
+void ui_dx_station_tick(uint32_t now)
+{
+    if (s_hmi != HMI_TUNE || s_ui.mode == RADIO_MODE_FM ||
+        ui_addon_busy() || ui_custom_active()) {
+        return;
+    }
+    if (s_stn_n <= 1 || (uint32_t)(now - s_stn_rot_ms) < DX_STN_ROT_MS) {
+        return;
+    }
+    s_stn_rot_ms = now;
+    s_stn_idx = (s_stn_idx + 1) % s_stn_n;
+    display_fill_rect(0, RDS_Y, UI_W, RDS_H, UI_BG);
+    station_line(&s_ui);
+}
+
 /* ------------------------------------------------------------------ AFC 알약 */
 
 static int hero_afc_state(const ui_state_t *s)
 {
-    /* 0 = 이 모드 미지원, 1 = 동조(락), 2 = 동조 중 */
+    /* 0 = 이 모드 미지원, 1 = 동조(락, 초록), 2 = 레일/동조 중(앰버)
+       rsq.afc_rail == true 는 AFC 가 레일에 걸려 더 못 당기는 상태
+       (ui_custom.c 의 "RA" 와 같다). 락(OK)은 rail 이 꺼진 상태다.
+       예전 코드는 rail ? 1 : 2 로 색이 반대였다. */
     if (s->mode != RADIO_MODE_FM || !s->have_rsq) {
         return 0;
     }
-    return s->rsq.afc_rail ? 1 : 2;
+    return s->rsq.afc_rail ? 2 : 1;
 }
 
 /* AFC 알약은 상태와 무관하게 항상 같은 폭(점 12 + "AFC" + 여백 18 = 64 px).
@@ -317,7 +405,7 @@ static uint16_t freq_worst_width(const ui_state_t *s, display_font_t font,
 
 void ui_asset_freq(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
+    if (ui_custom_active() || ui_addon_busy()) {
         return;
     }
     /* 히어로 + 방송국 줄 영역(42..118)만 지운다 — 전체 화면 재그림 금지 */
@@ -348,7 +436,26 @@ void ui_asset_freq(const ui_state_t *s)
                       UI_BG, DISPLAY_DATUM_TR);
 
     hero_afc_pill(s);
+    s_afc_shown = hero_afc_state(s);
     station_line(s);
+}
+
+/* 주기적 RSQ 갱신에서 AFC 상태가 바뀌면 알약(64x20, y 72)만 다시 그린다.
+   바뀌지 않으면 아무것도 그리지 않는다 (정지 화면 잡음 0). */
+void ui_dx_afc_poll(const ui_state_t *s)
+{
+    if (ui_custom_active() || ui_addon_busy()) {
+        return;
+    }
+    int st = hero_afc_state(s);
+    if (st == s_afc_shown) {
+        return;
+    }
+    s_afc_shown = st;
+    int w = hero_afc_pill_w(s);
+    int x = UI_W - 14 - w;
+    display_fill_rect((int16_t)(x - 1), 70, (uint16_t)(w + 2), 24, UI_BG);
+    hero_afc_pill(s);
 }
 
 void ui_asset_status(const ui_state_t *s)
@@ -483,7 +590,7 @@ static void bottom_band_map(const ui_state_t *s)
 
 void ui_asset_sig(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
+    if (ui_custom_active() || ui_addon_busy()) {
         return;
     }
     adv_hist_add(s);
@@ -502,8 +609,8 @@ void ui_asset_sig(const ui_state_t *s)
     int snr = s->have_rsq ? s->rsq.snr : 0;
     if (rssi > 63) { rssi = 63; }
     if (snr > 63) { snr = 63; }
-    slim_meter_row(121, "RSSI", rssi, s->have_rsq, UI_ACC, "dB\xC2\xB5V");
-    slim_meter_row(133, "SNR", snr, s->have_rsq,
+    slim_meter_row(120, "RSSI", rssi, s->have_rsq, UI_ACC, "dB\xC2\xB5V");
+    slim_meter_row(131, "SNR", snr, s->have_rsq,
                    snr < 10 ? UI_WARN : UI_OK, "dB");
     dial_ruler(s);
 
@@ -552,6 +659,9 @@ void ui_draw_sleep_badge(void)
 
 void ui_asset_header(const ui_state_t *s)
 {
+    if (ui_addon_busy()) {
+        return;
+    }
     draw_header_tabs(UI_TAB_RADIO, s);
     draw_header_msg(s);
 }
@@ -578,7 +688,7 @@ static void ui_draw_all_adv4(const ui_state_t *s)
 
 void ui_draw_all(const ui_state_t *s)
 {
-    if (s_hold_ring) {
+    if (s_hold_ring || ui_addon_busy()) {
         return;
     }
     if (ui_custom_active()) {

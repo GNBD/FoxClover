@@ -32,6 +32,7 @@ void shell_press(bool long_press);     /* 버튼: 짧게=선택, 길게=뒤로 *
 void shell_draw(void);                 /* 전체 그리기 (즉시) */
 void shell_redraw(void);               /* 전체 그리기 (즉시) */
 void shell_return(void);               /* 하위 화면에서 카테고리로 복귀 */
+void shell_close_to_radio(void);       /* 3x2 메뉴 → 메인: 아래로 슬라이드 (애니메이션 꺼짐이면 단일 전환) */
 int  shell_cat(void);                  /* 열려 있는 카테고리 */
 int  shell_level(void);                /* 0=그리드, 1=카테고리 */
 
@@ -45,7 +46,7 @@ void anim_tick(uint32_t now);
 bool anim_busy(void);
 void anim_cancel(void);
 
-enum { ANIM_NONE = 0, ANIM_FORWARD, ANIM_BACK };
+enum { ANIM_NONE = 0, ANIM_FORWARD, ANIM_BACK, ANIM_TO_RADIO };
 
 #ifdef __cplusplus
 }

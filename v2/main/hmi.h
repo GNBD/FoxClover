@@ -42,6 +42,8 @@ void brightness_apply(void);
 int64_t clock_utc_now(void);
 void clock_save_now(void);
 void app_open_radio(void);
+void page_radio(void);
+void radio_enter_state(void);
 void app_open_clock(void);
 void app_open_weather(void);
 void close_volume(void);

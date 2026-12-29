@@ -22,6 +22,7 @@
 #include "ui.h"
 #include "weather.h"
 #include "ui_shell.h"
+#include "solar.h"
 
 static const char *TAG = "weather";
 
@@ -629,6 +630,7 @@ void weather_open(void)
         snprintf(s_weather_location, sizeof(s_weather_location), "POHANG");
     }
     weather_start(false);
+    solar_kick();
     weather_redraw();
 }
 
@@ -646,6 +648,7 @@ void weather_page_move(int d)
 void weather_refresh(void)
 {
     weather_start(true);
+    solar_kick();
     weather_redraw();
 }
 

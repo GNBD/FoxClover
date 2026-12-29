@@ -50,8 +50,9 @@ static const char *TAG = "addons";
    플래시를 읽는 순간 캐시가 꺼진 채로 스택을 건드리게 되어 즉시 패닉한다.
    Lua VM·객체·바이트코드와 스크립트 버퍼는 그대로 PSRAM 을 쓴다.
    내부 RAM 이 빠듯할 때를 위해 12 KB → 10 KB 한 번만 폴백한다(6 KB 금지). */
-#define ADDON_STACK_BYTES    (12 * 1024)
-#define ADDON_STACK_FALLBACK (10 * 1024)
+#define ADDON_STACK_BYTES    (16 * 1024)
+#define ADDON_STACK_FALLBACK (12 * 1024)
+#define ADDON_STACK_MIN      (10 * 1024)
 
 static bool s_unknown;
 static bool s_root;
@@ -442,11 +443,9 @@ void addons_toast(const char *msg)
     if (!msg || !*msg) {
         return;
     }
-    if (!display_owner_is_current()) {
-        /* 애드온 태스크는 직접 그리지 않고 메인 루프에 요청만 남긴다 */
-        ui_req_push(UI_REQ_TOAST, 0, msg);
-        return;
-    }
+    /* 애드온 태스크에서는 display API 가 자동으로 지연 큐에 들어가고, 화면
+       소유 태스크(메인 루프)가 drain 하며 그린다. (메인 루프는 애드온 중
+       toast_redraw/라디오 그리기를 건너뛰므로 여기서 직접 그려야 보인다) */
     int tw = display_text_width(msg, DISPLAY_FONT_TINY);
     int w = tw + 24;
     if (w > UI_W - 12) {
@@ -461,6 +460,42 @@ void addons_toast(const char *msg)
     display_draw_text((int16_t)(x + w / 2), (int16_t)(y + 3), fit,
                       DISPLAY_FONT_TINY, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
     display_flush();
+}
+
+/* 애드온 오류 화면: 크래시/긴 무응답 대신 읽기 쉬운 메시지와 안내를 띄우고
+   1.8 초(또는 길게 누르기) 뒤 라디오로 돌아간다. */
+static void addons_error_screen(const char *msg)
+{
+    if (!msg || !*msg) {
+        return;
+    }
+    display_fill_screen(UI_BG);
+    display_fill_round_rect(12, 24, UI_W - 24, 112, 14, UI_PANEL);
+    display_draw_round_rect(12, 24, UI_W - 24, 112, 14, UI_WARN);
+    display_draw_text(UI_W / 2, 32, "ADD-ON ERROR", DISPLAY_FONT_SMALL,
+                      UI_WARN, UI_PANEL, DISPLAY_DATUM_TC);
+    display_fill_rect(28, 50, UI_W - 56, 1, UI_LINE);
+    /* 오류 문자열을 42 자씩 잘라 최대 4 줄로 */
+    char line[44];
+    int n = (int)strlen(msg);
+    for (int i = 0; i < 4 && i * 42 < n; ++i) {
+        int len = n - i * 42;
+        if (len > 42) {
+            len = 42;
+        }
+        memcpy(line, msg + i * 42, (size_t)len);
+        line[len] = '\0';
+        display_draw_text(UI_W / 2, (int16_t)(58 + i * 13), line,
+                          DISPLAY_FONT_TINY, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
+    }
+    display_draw_text(UI_W / 2, 118, "returning to radio...",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
+                      DISPLAY_DATUM_TC);
+    display_flush();
+    uint32_t t0 = now_ms();
+    while ((uint32_t)(now_ms() - t0) < 1800u && !s_app_exit) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
 }
 
 /* --------------------------------------------------------- 헤더 판독 */
@@ -607,18 +642,20 @@ static void app_task(void *arg)
     char *src = job->src;
     size_t len = job->len;
     job->src = NULL;
+    lua_State *L = NULL;
 
     if (!src) {
         snprintf(s_err, sizeof(s_err), "%s: read failed", job->file);
         s_app_error = true;
-        addons_toast(s_err);
+        addons_error_screen(s_err);
         goto done;
     }
 
-    lua_State *L = mr_lua_new(true, job->file, job->root);
+    L = mr_lua_new(true, job->file, job->root);
     if (!L) {
-        snprintf(s_err, sizeof(s_err), "E_MEM: Lua state");
+        snprintf(s_err, sizeof(s_err), "LOW MEM: Lua state");
         s_app_error = true;
+        addons_error_screen(s_err);
         goto done;
     }
     const char *err = mr_lua_exec(L, src, len, job->file);
@@ -626,8 +663,9 @@ static void app_task(void *arg)
         snprintf(s_err, sizeof(s_err), "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
         s_app_error = true;
-        addons_toast(s_err);
         mr_lua_close(L);
+        L = NULL;
+        addons_error_screen(s_err);
         goto done;
     }
     err = mr_lua_call_main(L);
@@ -635,11 +673,20 @@ static void app_task(void *arg)
         snprintf(s_err, sizeof(s_err), "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
         s_app_error = true;
-        addons_toast(s_err);
+        mr_lua_close(L);
+        L = NULL;
+        addons_error_screen(s_err);
+        goto done;
     }
     mr_lua_close(L);
+    L = NULL;
 
 done:
+    if (L) {
+        mr_lua_close(L);          /* 어떤 경로에서도 VM 은 반드시 해제 */
+    }
+    ESP_LOGI(TAG, "add-on stack high-water %u B",
+             (unsigned)(uxTaskGetStackHighWaterMark(NULL)));
     if (src) {
         heap_caps_free(src);
     }
@@ -714,9 +761,15 @@ bool addons_run_path(const char *path)
     BaseType_t rc = xTaskCreate(app_task, "addon_app", ADDON_STACK_BYTES,
                                 job, 1, &th);
     if (rc != pdPASS) {
-        ESP_LOGW(TAG, "12 KB stack failed, retry with 10 KB (heap %u)",
+        ESP_LOGW(TAG, "16 KB stack failed, retry with 12 KB (heap %u)",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
         rc = xTaskCreate(app_task, "addon_app", ADDON_STACK_FALLBACK,
+                         job, 1, &th);
+    }
+    if (rc != pdPASS) {
+        ESP_LOGW(TAG, "12 KB stack failed, retry with 10 KB (heap %u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        rc = xTaskCreate(app_task, "addon_app", ADDON_STACK_MIN,
                          job, 1, &th);
     }
     if (rc != pdPASS) {
@@ -724,8 +777,9 @@ bool addons_run_path(const char *path)
         heap_caps_free(job->src);
         heap_caps_free(job);
         addons_restore_system();
-        snprintf(s_err, sizeof(s_err), "E_MEM: task (heap %u B)",
+        snprintf(s_err, sizeof(s_err), "LOW MEM: task (heap %u B)",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        addons_toast(s_err);
         return false;
     }
     ESP_LOGI(TAG, "add-on start %s (heap %u, psram %u)", path,

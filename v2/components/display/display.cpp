@@ -405,9 +405,22 @@ int display_drain_deferred(void)
         }
         c = s_cmd[s_cmd_tail % DISPLAY_CMD_MAX];
         ++s_cmd_tail;
+        /* 텍스트는 잠금을 잡은 채 로컬 버퍼로 복사한다: 다른 태스크가 같은
+           s_text 에 붙이는 중이거나(큐가 비워지며 되감길 때) 포인터가
+           바뀌는 경합을 막는다. */
+        char tbuf[512];
+        tbuf[0] = '\0';
+        if (c.tlen && (size_t)c.toff + (size_t)c.tlen <= DISPLAY_TEXT_MAX) {
+            size_t n = c.tlen - 1;
+            if (n >= sizeof(tbuf)) {
+                n = sizeof(tbuf) - 1;
+            }
+            memcpy(tbuf, &s_text[c.toff], n);
+            tbuf[n] = '\0';
+        }
         xSemaphoreGive(s_cmd_mtx);
 
-        const char *text = c.tlen ? &s_text[c.toff] : NULL;
+        const char *text = c.tlen ? tbuf : NULL;
         s_in_drain = true;
         switch (c.op) {
         case DOP_FILL_SCREEN:      display_fill_screen(c.c1); break;

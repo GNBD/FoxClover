@@ -11,22 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
-
-typedef struct __attribute__((packed)) {
-    uint16_t freq;
-    uint8_t  sh, sm, eh, em;
-    uint8_t  days;    /* bit0=Mon ... bit6=Sun, 0x7F=daily */
-    uint8_t  week;    /* 0=every, 1..5=nth weekday, 0xFF=last */
-    uint8_t  month;   /* 0=none, 1..12 */
-    uint8_t  day;     /* 0=none, 1..31 */
-    char     name[32];
-} eibi_rec_t;
-
-typedef struct {
-    char station[26];
-    char lang[5];
-    char target[5];
-} eibi_entry_t;
+#include "eibi_format.h"
 
 esp_err_t eibi_fs_mount(void);
 bool eibi_available(void);
@@ -43,3 +28,11 @@ void open_eibi_app(void);
 void open_eibi_view(void);
 void open_eibi_confirm(void);
 void eibi_app_action(void);
+
+/* 마지막 다운로드 실패 사유 (EIBI_FAIL_*) — main.c 토스트용 */
+int  eibi_fail_code(void);
+int  eibi_fail_http(void);
+/* 짧은 문자열 ("NO NET", "HTTP 404", "TIMEOUT" ...) */
+void eibi_fail_msg(char *out, size_t n);
+/* 구버전(헤더 버전/레코드 크기 불일치) DB 가 /flash/eibi.bin 에 남아 있음 */
+bool eibi_db_old(void);

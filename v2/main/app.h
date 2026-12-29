@@ -22,6 +22,7 @@
 #include "battery.h"
 #include "version.h"
 #include "eibi.h"
+#include "state_mem.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -107,7 +108,11 @@ typedef enum {
     /* 메인에서 길게 누르기: 세로 퀵 리스트 */
     HMI_QUICK,
     /* Files 목록에서 항목을 눌렀을 때: 실행/적용 + 이름 변경 + 삭제 + 뒤로 */
-    HMI_FILES_ACTION
+    HMI_FILES_ACTION,
+    /* Extras > Where? (수신지·방송국·회색선 지도) */
+    HMI_WHERE,
+    /* Settings > Display > Quick items ON/OFF 편집기 */
+    HMI_QUICKCFG
 } hmi_t;
 
 /* 퀵 메뉴 동작 */
@@ -349,6 +354,15 @@ extern bool     s_spec_done;
 
 extern uint32_t s_band_freq[16];
 extern bool     s_band_mem_valid[16];
+
+/* Phase 3: 밴드별 마지막 모드 + 모드별 신호 설정 기억 (state_mem.h 규칙) */
+extern uint8_t  s_band_mode[16];
+extern uint16_t s_band_mode_valid;
+extern state_mode_mem_t s_mode_mem[4];
+void mode_mem_capture_current(void);
+void mode_mem_apply_slot(int mode);
+void radio_switch_mode(radio_mode_t m);
+extern uint8_t s_ble_prev_wifi;
 
 extern const char *const RM_LABELS[RM_COUNT];
 extern const char *const ST_LABELS[ST_COUNT];

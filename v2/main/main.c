@@ -79,6 +79,8 @@
 #include "ui_files.h"
 #include "ui_addons.h"
 #include "ui_lang.h"
+#include "solar.h"
+#include "eibi.h"
 
 const char *TAG = "main";
 bool     s_tune_save_pending;
@@ -1246,6 +1248,8 @@ void app_main(void)
     s_ui.preset_slot = preset_index_for_freq(freq, band_idx);
     sync_step();
     apply_step_snap();
+    /* 지금 살아 있는(복원된) 신호 설정을 현재 모드 슬롯의 기준값으로 기록 */
+    mode_mem_capture_current();
 
     if (s_radio_ok) {
         esp_err_t err = radio_apply();
@@ -1434,7 +1438,7 @@ void app_main(void)
             }
         }
         spectrum_scan_poll(now);
-        if (s_powered) {
+        if (s_powered && !addons_capture_input()) {
             rsq_poll(now);
             rds_poll(now);
         }
@@ -1455,6 +1459,18 @@ void app_main(void)
         battery_poll(now);
         weather_poll();
         about_tick(now);
+        if (!addons_capture_input()) {
+            ui_battery_text_tick(now);
+        }
+        ui_dx_station_tick(now);
+        solar_poll();
+        if (solar_take_dirty() && !addons_capture_input()) {
+            if (s_hmi == HMI_WEATHER) {
+                weather_redraw();
+            } else if (s_hmi == HMI_WHERE) {
+                where_redraw();
+            }
+        }
         if (s_vol_osd &&
             ((now - s_vol_ms) > 1800u ||
              (s_hmi != HMI_TUNE && s_hmi != HMI_VOL))) {
@@ -1504,7 +1520,9 @@ void app_main(void)
             if (s_hmi == HMI_EIBI_DL) {
                 open_eibi_app();
             }
-            toast("EIBI FAIL");
+            char why[24];
+            eibi_fail_msg(why, sizeof(why));
+            toast(why[0] ? why : "EIBI ERR");
         }
         if (s_hmi == HMI_EIBI_DL && s_eibi_state == 1 &&
             (now - s_eibi_dl_ms) > 250) {
@@ -1652,6 +1670,10 @@ void app_main(void)
                 ui_draw_eibi_dl(s_eibi_entries, s_eibi_bytes, (int)(now / 250));
             } else if (s_hmi == HMI_QUICK) {
                 quick_draw();
+            } else if (s_hmi == HMI_QUICKCFG) {
+                quick_cfg_draw();
+            } else if (s_hmi == HMI_WHERE) {
+                where_redraw();
             } else if (s_hmi == HMI_FILES_ACTION) {
                 files_action_draw();
             }
@@ -1662,8 +1684,9 @@ toast_done:;
         if (s_radio_draw_seq != s_overlay_seq && redraw_overlay_page()) {
             s_overlay_seq = s_radio_draw_seq;
         }
-        /* 애니메이션은 자기 프레임을 직접 flush 한다: 겹쳐 그리지 않는다 */
-        if (!anim_busy()) {
+        /* 애니메이션은 자기 프레임을 직접 flush 한다: 겹쳐 그리지 않는다.
+           애드온이 화면을 소유 중이면 라디오/토스트를 그리지 않는다. */
+        if (!anim_busy() && !addons_capture_input()) {
             toast_redraw();
             display_flush();
         }

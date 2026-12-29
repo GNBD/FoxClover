@@ -43,6 +43,8 @@ static esp_err_t store_open(nvs_open_mode_t mode, nvs_handle_t *h)
 #define KEY_DECOPT   "decopt"
 #define KEY_QUICK    "quickcfg"
 #define KEY_BSTEP    "bandstep"
+#define KEY_BANDMEM  "bandmem"
+#define KEY_MODEMEM  "modemem"
 #define KEY_NAMES    "pnames"
 
 void storage_settings_defaults(storage_settings_t *out)
@@ -439,7 +441,7 @@ esp_err_t storage_load_quick(storage_quick_t *out)
     ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
     memset(out, 0, sizeof(*out));
     out->magic = STORAGE_MAGIC_QUICK;
-    out->mask = 0x000F;
+    out->mask = 0x07FF;
 
     nvs_handle_t handle;
     esp_err_t err = store_open(NVS_READONLY, &handle);
@@ -453,12 +455,12 @@ esp_err_t storage_load_quick(storage_quick_t *out)
         out->magic != STORAGE_MAGIC_QUICK) {
         memset(out, 0, sizeof(*out));
         out->magic = STORAGE_MAGIC_QUICK;
-        out->mask = 0x000F;
+        out->mask = 0x07FF;
         return ESP_ERR_NOT_FOUND;
     }
     out->mask &= 0x7FFF;
     if (out->mask == 0) {
-        out->mask = 0x000F;
+        out->mask = 0x07FF;
     }
     return ESP_OK;
 }
@@ -514,6 +516,86 @@ esp_err_t storage_save_bandstep(const storage_bandstep_t *in)
     storage_bandstep_t tmp = *in;
     tmp.magic = STORAGE_MAGIC_BSTEP;
     esp_err_t err = nvs_set_blob(handle, KEY_BSTEP, &tmp, sizeof(tmp));
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return err;
+}
+
+esp_err_t storage_load_bandmem(storage_bandmem_t *out)
+{
+    ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
+    memset(out, 0, sizeof(*out));
+    out->magic = STORAGE_MAGIC_BMEM;
+    for (int i = 0; i < STORAGE_BAND_MEM; ++i) {
+        out->step_idx[i] = -1;
+    }
+    nvs_handle_t handle;
+    esp_err_t err = store_open(NVS_READONLY, &handle);
+    if (err != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    size_t len = sizeof(*out);
+    err = nvs_get_blob(handle, KEY_BANDMEM, out, &len);
+    nvs_close(handle);
+    if (err != ESP_OK || len != sizeof(*out) ||
+        out->magic != STORAGE_MAGIC_BMEM) {
+        memset(out, 0, sizeof(*out));
+        out->magic = STORAGE_MAGIC_BMEM;
+        for (int i = 0; i < STORAGE_BAND_MEM; ++i) {
+            out->step_idx[i] = -1;
+        }
+        return ESP_ERR_NOT_FOUND;
+    }
+    return ESP_OK;
+}
+
+esp_err_t storage_save_bandmem(const storage_bandmem_t *in)
+{
+    ESP_RETURN_ON_FALSE(in, ESP_ERR_INVALID_ARG, TAG, "null in");
+    nvs_handle_t handle;
+    ESP_RETURN_ON_ERROR(store_open(NVS_READWRITE, &handle), TAG, "nvs open");
+    storage_bandmem_t tmp = *in;
+    tmp.magic = STORAGE_MAGIC_BMEM;
+    esp_err_t err = nvs_set_blob(handle, KEY_BANDMEM, &tmp, sizeof(tmp));
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return err;
+}
+
+esp_err_t storage_load_modemem(storage_modemem_t *out)
+{
+    ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
+    memset(out, 0, sizeof(*out));
+    out->magic = STORAGE_MAGIC_MODEMEM;
+    nvs_handle_t handle;
+    esp_err_t err = store_open(NVS_READONLY, &handle);
+    if (err != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    size_t len = sizeof(*out);
+    err = nvs_get_blob(handle, KEY_MODEMEM, out, &len);
+    nvs_close(handle);
+    if (err != ESP_OK || len != sizeof(*out) ||
+        out->magic != STORAGE_MAGIC_MODEMEM) {
+        memset(out, 0, sizeof(*out));
+        out->magic = STORAGE_MAGIC_MODEMEM;
+        return ESP_ERR_NOT_FOUND;
+    }
+    return ESP_OK;
+}
+
+esp_err_t storage_save_modemem(const storage_modemem_t *in)
+{
+    ESP_RETURN_ON_FALSE(in, ESP_ERR_INVALID_ARG, TAG, "null in");
+    nvs_handle_t handle;
+    ESP_RETURN_ON_ERROR(store_open(NVS_READWRITE, &handle), TAG, "nvs open");
+    storage_modemem_t tmp = *in;
+    tmp.magic = STORAGE_MAGIC_MODEMEM;
+    esp_err_t err = nvs_set_blob(handle, KEY_MODEMEM, &tmp, sizeof(tmp));
     if (err == ESP_OK) {
         err = nvs_commit(handle);
     }

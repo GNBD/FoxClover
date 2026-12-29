@@ -34,64 +34,93 @@
 #include "splash.h"
 #include "ui_shell.h"
 
-/* 스플래시 한 장: 가운데 로딩 바와 아래 버전/빌드 번호만. */
+static uint32_t s_last_progress_ms;
+
+/* 미니멀 스플래시: 두 가지 색 FoxClover + 4px 진행 바 + 맨 아래 빌드 번호만.
+   "Loading...", "GNBD", 버전 문구는 넣지 않는다. */
+#define SP_BAR_X   60
+#define SP_BAR_Y   118
+#define SP_BAR_W   (UI_W - 120)
+#define SP_BAR_H   4
+
+static int s_sp_target;      /* 목표 퍼센트 */
+static int s_sp_shown;       /* 지금까지 그려진 진행 (부드러운 보간) */
+
+static void splash_bar_draw(int pct)
+{
+    if (pct < 0) { pct = 0; }
+    if (pct > 100) { pct = 100; }
+    /* 바 영역(60..260, 118..122)만 지우고 다시 그린다 — 이 영역만 dirty 가 된다. */
+    display_fill_rect(SP_BAR_X - 1, SP_BAR_Y - 1, SP_BAR_W + 2, SP_BAR_H + 2,
+                      UI_BG);
+    display_fill_round_rect((int16_t)SP_BAR_X, (int16_t)SP_BAR_Y,
+                            (uint16_t)SP_BAR_W, (uint16_t)SP_BAR_H, 2,
+                            UI_TRACK);
+    int fw = (SP_BAR_W - 2) * pct / 100;
+    if (fw > 0) {
+        display_fill_round_rect((int16_t)(SP_BAR_X + 1), (int16_t)(SP_BAR_Y + 1),
+                                (uint16_t)fw, (uint16_t)(SP_BAR_H - 2), 1,
+                                UI_ACC);
+    }
+}
+
 static void splash_draw(int reveal)
 {
     (void)reveal;
     display_fill_screen(UI_BG);
 
-    /* 브랜드 타이틀: 클로버 + 여우귀 도형에서 따온 이름 (순수 표시용) */
-    display_draw_text(UI_W / 2, 60, UI_BRAND_NAME, DISPLAY_FONT_LARGE, UI_FG,
-                      UI_BG, DISPLAY_DATUM_TC);
+    /* 두 가지 색 브랜드: Fox(lavender) + Clover(grass green) 가운데 정렬 */
+    ui_draw_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG);
 
-    const int x = 60;
-    const int y = 118;
-    const int w = UI_W - 120;
-    display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, 4, 2,
-                            UI_TRACK);
-    const char *msg = lang_str("boot.loading", "Loading...");
-    display_draw_text(UI_W / 2, (int16_t)(y + 8), msg, DISPLAY_FONT_TINY,
-                      UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    splash_bar_draw(s_sp_shown);
 
-    char gb[48];
-    snprintf(gb, sizeof(gb), "GNBD %s", app_version_short());
-    display_draw_text(UI_W / 2, 142, gb, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                      DISPLAY_DATUM_TC);
+    /* 맨 아래: 작고 차분한 빌드 번호만 */
     display_draw_text(UI_W / 2, 154, app_build_no(), DISPLAY_FONT_TINY,
                       UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
 
 void splash_show(void)
 {
-    splash_draw(3);
+    s_sp_target = 0;
+    s_sp_shown = 0;
+    splash_draw(0);
     display_flush();
 }
 
+/* 진행 막대: 목표값까지 ease-out 으로 부드럽게 채우고, 중간 프레임에서는
+   바 사각형만 flush 한다 (화면 전체 재전송 없음). */
 void splash_progress(const char *label, int pct)
 {
-    const int x = 60;
-    const int y = 118;
-    const int w = UI_W - 120;
-    const int h = 4;
+    (void)label;
     if (pct < 0) { pct = 0; }
     if (pct > 100) { pct = 100; }
-    display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
-                            2, UI_TRACK);
-    int fw = (w - 2) * pct / 100;
-    if (fw > 0) {
-        display_fill_round_rect((int16_t)(x + 1), (int16_t)(y + 1),
-                                (uint16_t)fw, (uint16_t)(h - 2), 1, UI_ACC);
+    if (pct > s_sp_target) {
+        s_sp_target = pct;
     }
-    {
-        /* 단계 문구 대신 한 줄만: 언어팩이 있으면 그 언어로 */
-        const char *msg = lang_str("boot.loading", "Loading...");
-        display_fill_rect(0, (int16_t)(y + 7), UI_W, 12, UI_BG);
-        display_draw_text(UI_W / 2, (int16_t)(y + 8), msg,
-                          DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                          DISPLAY_DATUM_TC);
+    const int steps = 6;
+    int from = s_sp_shown;
+    int to = s_sp_target;
+    if (to != from) {
+        for (int i = 1; i <= steps; ++i) {
+            int t = i * 1000 / steps;
+            int u = 1000 - t;
+            /* ease-out quad: 빠르게 시작해 부드럽게 멈춘다 */
+            int e = 1000 - (u * u) / 1000;
+            int v = from + (to - from) * e / 1000;
+            if (i == steps) {
+                v = to;
+            }
+            if ((uint32_t)(now_ms() - s_last_progress_ms) < 8u && i < steps) {
+                s_sp_shown = v;
+                continue;
+            }
+            s_last_progress_ms = now_ms();
+            s_sp_shown = v;
+            splash_bar_draw(v);
+            display_flush();          /* dirty = 바 영역만 */
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
     }
-    (void)label;
-    display_flush();
 }
 
 /* ------------------------------------------------------------ 복구 메뉴 */

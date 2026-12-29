@@ -22,7 +22,13 @@
 #include "ui_tokens.h"
 #include "ui_shell.h"
 #include "hmi.h"
+#include "addons.h"
 
+/* 실행형 애드온이 화면·입력을 소유 중인가 (라디오 UI 가 덮지 않게) */
+bool ui_addon_busy(void)
+{
+    return addons_capture_input();
+}
 
 
 int ui_mode_slot(radio_mode_t m)
@@ -188,6 +194,15 @@ void bar(int x, int y, int w, int h, int value, int max_value,
 
 /* ------------------------------------------------------------- 헤더 */
 
+/* 상단바 왼쪽 절전/표시 마크: 화면 가장자리(x=0)에서 2px 띄워 잘리지 않게 한다.
+   시계는 x=13 에서 시작하고 알림 슬롯은 x=44 그대로다. */
+#define TB_MARK_X   5
+#define TB_MARK_W   6
+
+/* 저전압 배터리 문자 2초 교대 상태 (topbar_status_draw 가 읽는다) */
+static bool s_batt_low_alt;
+static bool s_batt_low(const ui_state_t *s);
+
 void wifi_icon(int x, int y, uint16_t color, int bars)
 {
     /* 배터리 아이콘 호출 막대: 호출 시마다 개수 변경 */
@@ -209,7 +224,9 @@ static void topbar_status_draw(const ui_state_t *s)
         return;
     }
 
-    /* 배터리: 아이콘은 x 290..318 고정, 문자는 x 284 우측 정렬 */
+    /* 배터리: 아이콘은 x 290..318 고정, 문자는 x 284 우측 정렬.
+       아이콘 색 로직(battery_pill)은 실기에서 정상 확인되어 그대로 둔다.
+       저전압(<=3.70V)이면 문자 슬롯만 2초마다 LOW <-> 전압 으로 번갈아 쓴다. */
     if (s->have_battery) {
         battery_pill(TB_BATT_X, 4, &s->battery);
 
@@ -239,9 +256,15 @@ static void topbar_status_draw(const ui_state_t *s)
             snprintf(txt, sizeof(txt), "%u%%", s->battery.percent);
             break;
         }
-        if (s->battery.millivolt > 0 && s->battery.millivolt <= 3700) {
+        if (s_batt_low(s)) {
             /* 저전압 경고는 문자 슬롯을 차지한다 (아이콘 전용 보기에서도) */
-            snprintf(txt, sizeof(txt), "LOW");
+            if (s_batt_low_alt) {
+                snprintf(txt, sizeof(txt), "%u.%02uV",
+                         (unsigned)(s->battery.millivolt / 1000),
+                         (unsigned)((s->battery.millivolt % 1000) / 10));
+            } else {
+                snprintf(txt, sizeof(txt), "LOW");
+            }
             tc = UI_WARN;
             show_text = true;
         }
@@ -264,10 +287,11 @@ static void topbar_status_draw(const ui_state_t *s)
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
     }
 
-    /* BLE: 고정 슬롯 x 208..216. 끊김=빨강, 연결=초록 */
+    /* BLE: 고정 슬롯 x 208..216. 끊김=빨강, 연결=초록.
+       9x11 룬을 y 중심 10 에 맞춰 시계/배터리 문자(y 5..14)와 같은 높이다. */
     if (s_ble_on) {
         uint16_t bc = (s_ble_state == 2) ? UI_OK : UI_RED;
-        bt_rune(TB_BLE_X, 11, bc);
+        bt_rune(TB_BLE_X, 10, bc);
     }
 }
 
@@ -369,6 +393,9 @@ void draw_header_msg(const ui_state_t *s)
 /* ------------------------------------------------------------- RADIO */
 
 uint16_t ui_pal[UI_P_COUNT];
+uint16_t ui_alt_color = UI_SLATE_ACCENT_ALT;
+uint16_t ui_alt_bg_color = UI_SLATE_ACCENT_ALT_BG;
+uint16_t ui_on_acc_color = UI_SLATE_ON_ACC;
 
 /* 8비트 색을 패널의 5-6-5 팔레트로 */
 #define C8(r, g, b) UI_RGB(((r) >> 3), ((g) >> 2), ((b) >> 3))
@@ -398,18 +425,59 @@ static void theme_set_basic(uint16_t bg, uint16_t panel, uint16_t hl,
     ui_pal[UI_P_BLUE]   = blue;
 }
 
-/* 단일 다크 테마(Slate) — 모든 화면이 같은 팔레트를 쓴다.
-   인자는 예전 NVS 값 호환을 위해 남겨 두지만 팔레트는 하나뿐이다.
-   (커스텀 .layout 의 PAL 은 ui_runtime_apply_theme 가 덮어쓴다.) */
+/* 4가지 다크 테마 (모두 어두운 바탕, 밝은/흰 테마 없음).
+   0 Clover(기본) · 1 Lavender · 2 Blue · 3 Amber.
+   커스텀 .layout 의 PAL 은 ui_runtime_apply_theme 가 덮어쓴다. */
+typedef struct {
+    const char *name;
+    uint16_t bg, panel, hl, hsel, cell, line, track, fg, muted;
+    uint16_t acc, acc_hi, gold, ok, warn, red, blue;
+    uint16_t on_acc, alt, alt_bg;
+} ui_theme_def_t;
+
+static const ui_theme_def_t s_themes[UI_THEME_COUNT] = {
+    /* 0 Clover — grass green primary + lavender secondary */
+    { "Clover",
+      0x08A3u, 0x1106u, 0x1988u, 0x19C6u, 0x1947u, 0x29EAu, 0x2188u,
+      0xE77Eu, 0x8CD6u, 0x664Eu, 0x8F13u, 0xEE2Du, 0x664Eu, 0xED89u,
+      0xE34Du, 0x7D9Cu, 0x08A3u, 0xBD7Eu, 0x2107u },
+    /* 1 Lavender — soft lavender primary on deep plum slate */
+    { "Lavender",
+      0x1063u, 0x18A5u, 0x20E7u, 0x2929u, 0x2106u, 0x398Bu, 0x2928u,
+      0xEF5Eu, 0x9C96u, 0xBD7Eu, 0xDE7Fu, 0xEE2Du, 0xBD7Eu, 0xED89u,
+      0xE34Du, 0x7D9Cu, 0x1063u, 0x664Eu, 0x1985u },
+    /* 2 Blue — Clover layout with a crisp eye-friendly blue */
+    { "Blue",
+      0x08A4u, 0x1105u, 0x1948u, 0x1189u, 0x1947u, 0x2A0Bu, 0x1989u,
+      0xE77Eu, 0x8CD6u, 0x5D5Du, 0x9E5Eu, 0xEE2Du, 0x5D5Du, 0xED89u,
+      0xE34Du, 0x7D9Cu, 0x0883u, 0xBD7Eu, 0x2107u },
+    /* 3 Amber — warm amber DX theme */
+    { "Amber",
+      0x1881u, 0x20C1u, 0x2902u, 0x3942u, 0x2902u, 0x49C4u, 0x2922u,
+      0xF75Bu, 0xB510u, 0xED89u, 0xF66Fu, 0xEE2Du, 0xED89u, 0xF509u,
+      0xE34Du, 0x7D9Cu, 0x1881u, 0xBD7Eu, 0x2907u },
+};
+
+const char *ui_theme_def_name(int idx)
+{
+    if (idx < 0 || idx >= UI_THEME_COUNT) {
+        idx = 0;
+    }
+    return s_themes[idx].name;
+}
+
 void ui_theme_set(int theme)
 {
-    (void)theme;
-    theme_set_basic(UI_SLATE_BG, UI_SLATE_PANEL, UI_SLATE_HL,
-                    UI_SLATE_HSEL, UI_SLATE_CELL, UI_SLATE_LINE,
-                    UI_SLATE_TRACK, UI_SLATE_FG, UI_SLATE_MUTED,
-                    UI_SLATE_ACC, UI_SLATE_ACC_HI, UI_SLATE_GOLD,
-                    UI_SLATE_OK, UI_SLATE_WARN, UI_SLATE_RED,
-                    UI_SLATE_BLUE);
+    if (theme < 0 || theme >= UI_THEME_COUNT) {
+        theme = 0;
+    }
+    const ui_theme_def_t *t = &s_themes[theme];
+    theme_set_basic(t->bg, t->panel, t->hl, t->hsel, t->cell, t->line,
+                    t->track, t->fg, t->muted, t->acc, t->acc_hi, t->gold,
+                    t->ok, t->warn, t->red, t->blue);
+    ui_on_acc_color = t->on_acc;
+    ui_alt_color = t->alt;
+    ui_alt_bg_color = t->alt_bg;
 }
 
 void ui_init(void)
@@ -424,7 +492,7 @@ void ui_init(void)
  *  - 클립을 풀고 스프라이트 전체를 배경색으로 지운 뒤 곧바로 패널에 전송한다.
  *  이어서 현재 화면을 그리면 이전 화면 픽셀이 남지 않는다.
  *  (일상적인 메인 화면의 부분 갱신은 건드리지 않는다.) */
-void ui_invalidate(void)
+void ui_invalidate_noflush(void)
 {
     anim_cancel();
     toast_forget_bg();
@@ -434,7 +502,16 @@ void ui_invalidate(void)
     s_hold_ring = false;
     s_tb.valid = false;          /* 화면을 비웠다: 다음 상단바 그림까지 슬롯 재그림 금지 */
     display_clear_clip();
+    /* 스프라이트(PSRAM)만 배경색으로 지운다. 바로 이어 그릴 완성 화면과 함께
+       한 번에 flush 되므로 빈 화면이 잠깐 패널에 뜨는 깜빡임이 없다.
+       (display_fill_screen 은 전체 화면을 dirty 로 표시한다 → 다음 flush 는
+        전체 화면을 보낸다.) */
     display_fill_screen(UI_BG);
+}
+
+void ui_invalidate(void)
+{
+    ui_invalidate_noflush();
     display_flush();
 }
 
@@ -514,10 +591,10 @@ static void topbar_draw(const char *title, const char *slot, uint16_t slot_col)
     display_fill_rect(0, 0, UI_W, HDR_H, UI_BG);
 
     if (s_power_save) {
-        display_fill_round_rect(4, 4, 7, 9, 3, UI_OK);
-        display_draw_line(4, 12, 10, 5, UI_BG);
+        display_fill_round_rect(TB_MARK_X, 4, TB_MARK_W, 9, 3, UI_OK);
+        display_draw_line(TB_MARK_X, 12, TB_MARK_X + TB_MARK_W - 1, 5, UI_BG);
     } else {
-        display_fill_round_rect(5, 4, 2, 9, 1, UI_ACC);
+        display_fill_round_rect(TB_MARK_X + 2, 4, 2, 9, 1, UI_ACC);
     }
     if (s->clock[0]) {
         display_draw_text(TB_CLOCK_X, 5, s->clock, DISPLAY_FONT_TINY, UI_FG,
@@ -632,6 +709,82 @@ bool ui_notif_active(void)
 void ui_page_header(const char *title, const char *right)
 {
     ui_topbar_draw(title, right);
+}
+
+/* ------------------------------------------------------- 배터리 저전압 문자
+ * <=3.70V 이면 상단바 배터리 "문자" 슬롯만 2초마다 LOW <-> 전압 으로 번갈아
+ * 표시한다. 아이콘 색(battery_pill) 로직은 건드리지 않는다.
+ * 문자 슬롯(x 254..285, y 0..15)만 다시 그리고 나머지는 그리지 않는다. */
+#define BATT_ALT_MS  2000u
+#define BATT_SLOT_X0 254
+#define BATT_SLOT_W  32
+
+static uint32_t s_batt_alt_ms;
+static bool s_batt_alt_valid;
+
+static bool s_batt_low(const ui_state_t *s)
+{
+    return s && s->have_battery && s->battery.millivolt > 0 &&
+           s->battery.millivolt <= 3700;
+}
+
+/* 순수 계산(호스트 테스트용): 저전압 문자 슬롯 문자열. */
+void ui_batt_low_text(bool alt, uint16_t millivolt, char *out, size_t n)
+{
+    if (alt && millivolt > 0) {
+        snprintf(out, n, "%u.%02uV", (unsigned)(millivolt / 1000),
+                 (unsigned)((millivolt % 1000) / 10));
+    } else {
+        snprintf(out, n, "LOW");
+    }
+}
+
+void ui_battery_text_tick(uint32_t now)
+{
+    const ui_state_t *s = &s_ui;
+    if (!s_batt_low(s)) {
+        s_batt_alt_valid = false;
+        s_batt_low_alt = false;
+        return;
+    }
+    if (!s_batt_alt_valid) {
+        s_batt_alt_valid = true;
+        s_batt_alt_ms = now;
+        s_batt_low_alt = false;
+        return;
+    }
+    if ((uint32_t)(now - s_batt_alt_ms) < BATT_ALT_MS) {
+        return;
+    }
+    s_batt_alt_ms = now;
+    s_batt_low_alt = !s_batt_low_alt;
+    if (!s_tb.valid) {
+        return;                 /* 상단바가 아직 안 그려졌으면 다음 전체 그림이 처리 */
+    }
+    char txt[12];
+    ui_batt_low_text(s_batt_low_alt, s->battery.millivolt, txt, sizeof(txt));
+    display_fill_rect(BATT_SLOT_X0, 0, BATT_SLOT_W, HDR_H - 1, UI_BG);
+    display_draw_text(TB_BATT_TX_R, 5, txt, DISPLAY_FONT_TINY, UI_WARN, UI_BG,
+                      DISPLAY_DATUM_TR);
+}
+
+/* ------------------------------------------------------- 두 가지 색 브랜드
+ * Fox  -> lavender (#BAACF0)
+ * Clover -> grass green (#66C973)
+ * 합친 폭 기준으로 가운데 정렬한다. 스플래시·설정 시작·About 공용. */
+void ui_draw_brand(int cx, int y, int font, uint16_t bg)
+{
+    display_font_t f = (display_font_t)font;
+    char a[8], b[12];
+    snprintf(a, sizeof(a), "%s", UI_BRAND_FOX);
+    snprintf(b, sizeof(b), "%s", UI_BRAND_CLOVER);
+    int wa = (int)display_text_width(a, f);
+    int wb = (int)display_text_width(b, f);
+    int x = cx - (wa + wb) / 2;
+    display_draw_text((int16_t)x, (int16_t)y, a, f, UI_BRAND_FOX_COL, bg,
+                      DISPLAY_DATUM_TL);
+    display_draw_text((int16_t)(x + wa), (int16_t)y, b, f,
+                      UI_BRAND_CLOVER_COL, bg, DISPLAY_DATUM_TL);
 }
 
 void ui_draw_header(const ui_state_t *s)

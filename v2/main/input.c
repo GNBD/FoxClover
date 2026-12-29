@@ -307,6 +307,14 @@ void on_encoder(int d)
         s_nav_ms = now;
         lang_move(d);
         break;
+    case HMI_WHERE:
+        s_nav_ms = now;
+        where_move(d);
+        break;
+    case HMI_QUICKCFG:
+        s_nav_ms = now;
+        quick_cfg_move(d);
+        break;
     case HMI_LUA:
         break;
     case HMI_SET:
@@ -457,6 +465,22 @@ void on_button(bool long_press)
             quick_back();
         } else {
             quick_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_QUICKCFG) {
+        if (long_press) {
+            quick_cfg_back();
+        } else {
+            quick_cfg_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_WHERE) {
+        if (long_press) {
+            where_back();
+        } else {
+            where_press();
         }
         return;
     }
@@ -761,6 +785,8 @@ void on_button(bool long_press)
     case HMI_WIFI_SAVED:
     case HMI_FILES_VIEW:
     case HMI_QUICK:
+    case HMI_WHERE:
+    case HMI_QUICKCFG:
         break;
     }
 }
@@ -883,7 +909,7 @@ void button_poll(uint32_t now)
             long_fired = true;
             if (s_digit_mode) {
                 s_digit_swallow = false;
-            } else if (s_hmi != HMI_TUNE) {
+            } else if (s_hmi != HMI_TUNE && !addons_capture_input()) {
                 if (!s_ring_saved) {
                     hold_ring_save();
                 }
@@ -897,7 +923,7 @@ void button_poll(uint32_t now)
         } else if (el >= HOLD_SHOW_MS) {
             /* 메인 라디오 화면(HMI_TUNE)에서는 링을 띄우지 않는다
                (Back 이 아니라 메뉴 열기라서 화면을 가리지 않는다) */
-            if (s_hmi != HMI_TUNE) {
+            if (s_hmi != HMI_TUNE && !addons_capture_input()) {
                 if (!s_ring_saved) {
                     hold_ring_save();
                 }

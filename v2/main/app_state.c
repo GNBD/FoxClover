@@ -147,7 +147,7 @@ bool     s_eibi_yes;
 
 storage_splash_t s_splash;
 
-uint16_t s_quick_mask = 0x000F;
+uint16_t s_quick_mask = 0x07FF;
 uint8_t  s_dbg_sig = 1;   /* 0=LOW(250ms), 1=HIGH(30ms) */
 uint8_t  s_sig_view;  /* SIG 칸 표시 (0=그래프) */
 int      s_qcfg_cur;
@@ -210,6 +210,10 @@ bool     s_spec_done;
 
 uint32_t s_band_freq[16];
 bool     s_band_mem_valid[16];
+uint8_t  s_band_mode[16];
+uint16_t s_band_mode_valid;
+state_mode_mem_t s_mode_mem[4];
+uint8_t  s_ble_prev_wifi;
 
 ui_list_t s_rmenu;
 ui_list_t s_settings;

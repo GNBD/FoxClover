@@ -57,15 +57,14 @@
 #include "ble.h"
 #include "ui_shell.h"
 #include "ui_quick.h"
+#include "ui_tokens.h"
 static bool s_opt_force_radio;
 static bool s_opt_from_quick;   /* 퀵 리스트에서 옵션 시트를 연 경우 */
 
-/* ---- 테마: 단일 Slate(다크) 테마 ----
-   저장값은 예전 NVS 비트(flags[6:4])와 호환된다. 커스텀 레이아웃(6)만 예외로
-   그대로 유지한다. */
-static const uint8_t THEME_IDS[1] = {0};
-static const char *const THEME_NAMES[1] = {"SLATE"};
-#define THEME_COUNT 1
+/* ---- 테마: 4가지 다크 테마 (Clover · Lavender · Blue · Amber) ----
+   저장값은 flags[6:4] 0..3. 커스텀 레이아웃(6)만 예외로 그대로 유지한다. */
+static const uint8_t THEME_IDS[UI_THEME_COUNT] = {0, 1, 2, 3};
+#define THEME_COUNT UI_THEME_COUNT
 
 int theme_count(void)
 {
@@ -74,10 +73,7 @@ int theme_count(void)
 
 const char *theme_name(int idx)
 {
-    if (idx < 0 || idx >= THEME_COUNT) {
-        idx = 0;
-    }
-    return THEME_NAMES[idx];
+    return ui_theme_def_name(idx);
 }
 
 void theme_apply_index(int idx)
@@ -92,8 +88,7 @@ void theme_apply_index(int idx)
 
 static const char *theme_name_of(int theme)
 {
-    (void)theme;
-    return THEME_NAMES[0];
+    return ui_theme_def_name(theme);
 }
 
 #define QUICK_ITEMS 4
@@ -494,7 +489,7 @@ int opt_sel(int page, int item)
         case ST_POWERSAVE: return s_power_save ? 0 : 1;
         case ST_UNIT:   return s_unit_mode;
         case ST_THEME:
-            return 0;   /* single Slate theme */
+            return (s_theme < THEME_COUNT) ? s_theme : 0;
         case ST_SLEEP:  return s_sleep_min;
         }
     }
@@ -722,7 +717,7 @@ void options_open(int page, int item)
             break;
         case ST_THEME:
             for (int i = 0; i < THEME_COUNT; ++i) {
-                opt_label(n++, THEME_NAMES[i]);
+                opt_label(n++, ui_theme_def_name(i));
             }
             s_opt.title = "THEME";
             live = false;
@@ -858,7 +853,9 @@ void opt_apply(int page, int item, int idx)
                               RADIO_MODE_FM)
                              ? RADIO_MODE_FM
                              : (radio_mode_t)((int)RADIO_MODE_AM + idx);
-            s_ui.mode = m;
+            /* 모드별 기억: 나가는 모드의 BW/AGC/AVC/SQ/BFO 등을 저장하고
+               새 모드의 기억값을 불러온다 (없으면 지금 값을 그대로 유지). */
+            radio_switch_mode(m);
             sync_step();
             apply_step_snap();
             radio_apply();
@@ -1039,6 +1036,8 @@ void opt_apply(int page, int item, int idx)
                 ui_runtime_disable();
                 s_theme = THEME_IDS[idx];
                 ui_theme_set(s_theme);
+                /* 전체 재그리기: 빈 화면 없이 한 번에 (page_radio 가 ui_invalidate_noflush
+                   → 전체 화면 → 단일 flush). */
                 s_opt_force_radio = true;
             }
             mark_change();
@@ -1087,11 +1086,27 @@ void opt_apply(int page, int item, int idx)
         case ST_BLUETOOTH:
             s_ble_on = (idx == 0);
             if (s_ble_on) {
-                /* BLE 는 내부 RAM 을 크게 쓴다: WiFi/웹을 먼저 끄고 켠다. */
+                /* BLE 는 내부 RAM 을 크게 쓴다: WiFi/웹을 먼저 끄고 켠다.
+                   끄기 전에 Wi-Fi 모드를 기억해 두고, BLE 를 끄면 되살린다. */
+                if (s_wifi_mode != 0) {
+                    s_ble_prev_wifi = s_wifi_mode;
+                }
                 wifi_off();
-                toast("BLE ON (WI-FI OFF)");
+                toast(s_ble_prev_wifi ? "BLE ON (WI-FI OFF)" : "BLE ON");
             } else {
-                toast("BLE OFF");
+                /* BLE OFF → 전에 쓰던 AP/STA 모드를 자동으로 되살린다 */
+                ble_set_enabled(false);
+                uint8_t prev = s_ble_prev_wifi;
+                s_ble_prev_wifi = 0;
+                if (prev == 1) {
+                    toast(wifi_start_ap() == ESP_OK ? "BLE OFF - AP BACK"
+                                                    : "WIFI ERR");
+                } else if (prev == 2 && s_wifi_ssid[0]) {
+                    toast(wifi_sta_connect() == ESP_OK ? "BLE OFF - STA BACK"
+                                                       : "WIFI ERR");
+                } else {
+                    toast("BLE OFF");
+                }
             }
             ble_set_enabled(s_ble_on);
             mark_change();

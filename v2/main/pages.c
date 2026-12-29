@@ -61,13 +61,19 @@
 #include "ui_quick.h"
 #include "ui_lang.h"
 
-void page_radio(void)
+/* 메인 라디오 HMI 상태만 전환한다 (그리기는 호출부에서). */
+void radio_enter_state(void)
 {
     s_hmi = HMI_TUNE;
     s_ui.seek_mode = false;
     s_ui.list_mode = false;
     s_nav_ms = now_ms();
-    ui_invalidate();          /* 이전 화면/팝업/토스트 잔상 제거 */
+}
+
+void page_radio(void)
+{
+    radio_enter_state();
+    ui_invalidate_noflush();   /* 스프라이트만 지우고 완성 프레임과 한 번에 flush */
     ui_draw_all(&s_ui);
 }
 
@@ -99,7 +105,7 @@ void page_redraw(void)
    화면이 라디오로 바뀌어 버린다.) */
 void page_restore(void)
 {
-    ui_invalidate();
+    ui_invalidate_noflush();
     switch (s_hmi) {
     case HMI_TUNE:
     case HMI_SEEK:
@@ -158,6 +164,12 @@ void page_restore(void)
     case HMI_QUICK:
         quick_draw();
         break;
+    case HMI_QUICKCFG:
+        quick_cfg_draw();
+        break;
+    case HMI_WHERE:
+        where_redraw();
+        break;
     case HMI_LANG:
         lang_redraw();
         break;
@@ -212,7 +224,7 @@ void app_open_clock(void)
     s_hold_ring = false;
     s_hmi = HMI_CLOCK;
     s_nav_ms = now_ms();
-    ui_invalidate();
+    ui_invalidate_noflush();
     ui_draw_clock(&s_ui);
 }
 
@@ -323,6 +335,12 @@ void ui_refresh_top(void)
         break;
     case HMI_QUICK:
         quick_draw();
+        break;
+    case HMI_QUICKCFG:
+        quick_cfg_draw();
+        break;
+    case HMI_WHERE:
+        where_redraw();
         break;
     case HMI_SPLASH:
         open_splash_app();

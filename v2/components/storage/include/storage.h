@@ -125,12 +125,44 @@ typedef struct {
     uint16_t mask;    /* QA_* 비트마스크 */
 } storage_quick_t;
 
-/* 밴드별 스텝 인덱스 (별도 NVS 키, -1 = 대역 기본) */
+/* 밴드별 스텝 인덱스 (별도 NVS 키, -1 = 대역 기본) — 구버전 */
 #define STORAGE_MAGIC_BSTEP 0x4D425331  /* 'MBS1' */
 typedef struct {
     uint32_t magic;
     int8_t   step_idx[STORAGE_BAND_MEM];
 } storage_bandstep_t;
+
+/* 밴드별 상태 기억 (별도 NVS 키, v2): 주파수·모드·스텝.
+   주파수는 settings.band_freq 에도 있지만 여기서 한 번에 저장한다. */
+#define STORAGE_MAGIC_BMEM  0x4D424D32  /* 'MBM2' */
+typedef struct {
+    uint32_t magic;
+    int8_t   step_idx[STORAGE_BAND_MEM];  /* -1 = 대역 기본 */
+    uint8_t  mode[STORAGE_BAND_MEM];      /* radio_mode_t (valid 비트일 때) */
+    uint16_t mode_valid;                  /* 밴드별 모드 유효 비트마스크 */
+} storage_bandmem_t;
+
+/* 모드별 신호 설정 기억 (별도 NVS 키, v1): FM=0, AM=1, LSB=2, USB=3
+   BW · AGC · RF Gain · SoftMute · AVC · Squelch · BFO · Hi-Cut */
+#define STORAGE_MAGIC_MODEMEM 0x4D4D4D31  /* 'MMM1' */
+typedef struct {
+    uint8_t  valid;
+    uint8_t  bw;            /* 대역폭 코드 */
+    int8_t   agc;           /* -1 = AUTO, 0..N = 고정 인덱스 */
+    uint8_t  rfgain;        /* 0 = AUTO */
+    uint8_t  softmute;      /* FM 0..31 dB / AM·SSB 0..63 */
+    uint8_t  avc;           /* 0..90 */
+    uint8_t  squelch_on;
+    uint8_t  squelch_type;  /* 0=RSSI, 1=SNR */
+    uint8_t  squelch_thr;   /* 0..100 */
+    int16_t  bfo;           /* Hz */
+    uint8_t  hicut;         /* FM Hi-Cut 0..6 */
+    uint8_t  reserved[2];
+} storage_mode_mem_t;
+typedef struct {
+    uint32_t magic;
+    storage_mode_mem_t slot[4];
+} storage_modemem_t;
 
 /* v1 구조체 (마이그레이션 전용) */
 typedef struct {
@@ -197,6 +229,14 @@ esp_err_t storage_load_bandstep(storage_bandstep_t *out);
 
 /** @brief 밴드별 스텝 인덱스 저장 */
 esp_err_t storage_save_bandstep(const storage_bandstep_t *in);
+
+/** @brief 밴드별 상태(주파수 외 모드·스텝) 로드 — 없으면 magic 만 맞춘 빈 구조 */
+esp_err_t storage_load_bandmem(storage_bandmem_t *out);
+esp_err_t storage_save_bandmem(const storage_bandmem_t *in);
+
+/** @brief 모드별 신호 설정 로드/저장 */
+esp_err_t storage_load_modemem(storage_modemem_t *out);
+esp_err_t storage_save_modemem(const storage_modemem_t *in);
 esp_err_t storage_load_web_auth(char *user, size_t un, char *pass, size_t pn);
 esp_err_t storage_save_web_auth(const char *user, const char *pass);
 esp_err_t storage_load_web_auth_on(bool *on);

@@ -21,10 +21,14 @@
 #include <ctype.h>
 
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "display.h"
 #include "ui.h"
+#include "ui_asset.h"
 #include "ui_int.h"
 #include "ui_shell.h"
+#include "ui_quick.h"
 #include "app.h"
 #include "hmi.h"
 #include "menu_data.h"
@@ -66,7 +70,7 @@ enum {
     PG_WIFI = 0, PG_TIME, PG_FAV, PG_ATS, PG_EIBI, PG_SPLASH,
     PG_ABOUT, PG_CLOCK, PG_WEATHER, PG_BLERST,
     PG_FILES, PG_FILES_NEW, PG_FILES_REN, PG_FILES_DEL,
-    PG_ADDON_SET, PG_LANG,
+    PG_ADDON_SET, PG_LANG, PG_WHERE, PG_QUICKCFG,
 };
 
 typedef struct {
@@ -125,7 +129,8 @@ static const sh_entry_t R_AUDIO[] = {
 static const sh_entry_t R_DISPLAY[] = {
     ITEM("Brightness", "Backlight level", SH_BRT, 0),
     ITEMSR("Auto brightness", "Follow local time", SH_TGL, TG_AUTOBRT, REQ_ANY),
-    /* Single dark Slate theme: no palette picker. */
+    ITEMSR("Theme", "Clover / Lavender / Blue / Amber", SH_OPT, ST_THEME, REQ_ANY),
+    ITEMSR("Quick items", "Choose items shown in Quick", SH_PAGE, PG_QUICKCFG, REQ_ANY),
     ITEMR("Animations", "Menu motion", SH_ANIM, 0, REQ_ANY),
     ITEMSR("Screen off", "Idle display timeout", SH_OPT, ST_SCREEN, REQ_ANY),
     /* Bottom bar — 숨김(라디오 메인 화면 렌더는 그대로 둔다).
@@ -185,9 +190,11 @@ static const sh_entry_t R_SYSTEM[] = {
     ITEM("Power save", "Lower clock and light", SH_TGL, TG_PSAVE),
 };
 
-static const sh_entry_t R_CLOCK[] = {
+/* Extras: Clock / Weather / Where? — 시계와 분리된 추가 기능 묶음 */
+static const sh_entry_t R_EXTRAS[] = {
     ITEM("Clock",     "Large clock display", SH_PAGE, PG_CLOCK),
     ITEM("Weather",   "Forecast for your place", SH_PAGE, PG_WEATHER),
+    ITEM("Where?",    "Receiver, station and grey line", SH_PAGE, PG_WHERE),
 };
 
 #define CAT(l, ic, arr) { l, NULL, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
@@ -205,7 +212,7 @@ static const sh_cat_t s_cats[] = {
     CAT("Network", 4, R_NET),
     CAT("Presets", 6, R_PRESET),
     CAT("Tools",   7, R_TOOLS),
-    CAT("Clock",  10, R_CLOCK),
+    CAT("Extras", 10, R_EXTRAS),
     CATL("Files", NULL, 14, PG_FILES),
     CAT("Add-ons", 15, R_ADDONS),
 };
@@ -280,6 +287,13 @@ static int anim_ease(int t)
 
 static void shell_draw_body(bool clear_bg, int dx);
 
+/* 3x2 메뉴 → 메인: 메뉴가 아래로 미끄러져 내려가며 그 아래 메인 화면이 드러난다.
+   (열 때의 아래→위 슬라이드의 거울. Animations 꺼짐이면 단일 flush 전환) */
+static void shell_draw_radio_body(void)
+{
+    ui_asset_draw(&s_ui, UI_ASSET_ALL);
+}
+
 void anim_tick(uint32_t now)
 {
     if (s_anim_kind == ANIM_NONE) {
@@ -304,6 +318,32 @@ void anim_tick(uint32_t now)
         t = 1000;
     }
     int p = anim_ease(t);
+
+    if (s_anim_kind == ANIM_TO_RADIO) {
+        /* 메뉴 화면 전체를 아래로 dy 만큼 내리고, dy 위에는 메인 화면을 그린다.
+           dy = 0(시작) → UI_H(완전히 내려감). 프레임마다 완성 화면을 한 번에 보낸다. */
+        int dy = (UI_H * p) / 1000;
+        display_clear_clip();
+        if (dy >= UI_H) {
+            s_shift_y = 0;
+            display_fill_screen(UI_BG);
+            shell_draw_radio_body();
+            display_flush();
+            s_anim_kind = ANIM_NONE;
+            radio_enter_state();
+            return;
+        }
+        display_fill_screen(UI_BG);
+        shell_draw_radio_body();
+        display_set_clip(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy));
+        display_fill_rect(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy), UI_BG);
+        s_shift_y = dy;
+        shell_draw_body(false, 0);
+        s_shift_y = 0;
+        display_clear_clip();
+        display_flush();
+        return;
+    }
 
     /* 세로 슬라이드: 열 때 아래→위, 닫을 때 위→아래 */
     int dy = UI_H - (UI_H * p) / 1000;
@@ -871,6 +911,8 @@ static void shell_page_open(int page)
     case PG_FILES_DEL: files_open(2); break;
     case PG_ADDON_SET: addons_settings_open(); break;
     case PG_LANG:    lang_open(); break;
+    case PG_WHERE:   where_open(); break;
+    case PG_QUICKCFG: quick_cfg_open(); break;
     default: break;
     }
 }
@@ -882,7 +924,7 @@ static void entry_activate(const sh_entry_t *e)
         shell_press(true);
         break;
     case SH_RADIO:
-        page_radio();
+        shell_close_to_radio();
         break;
     case SH_OPT:
         anim_cancel();
@@ -956,7 +998,7 @@ void shell_press(bool long_press)
     if (long_press) {
         anim_cancel();
         if (s_level == 0) {
-            page_radio();
+            shell_close_to_radio();
             return;
         }
         s_level = 0;
@@ -997,6 +1039,17 @@ void shell_press(bool long_press)
 
 /* --------------------------------------------------------------- 열기 */
 
+void shell_close_to_radio(void)
+{
+    anim_cancel();
+    if (!s_anim_on) {
+        page_radio();              /* 단일 flush 로 즉시 전환 */
+        return;
+    }
+    s_hmi = HMI_MENU;
+    anim_begin(ANIM_TO_RADIO);
+}
+
 void shell_open(void)
 {
     s_level = 0;
@@ -1004,7 +1057,7 @@ void shell_open(void)
     s_nav_ms = now_ms();
     s_hmi = HMI_MENU;
     s_toast[0] = '\0';
-    ui_invalidate();
+    ui_invalidate_noflush();
     if (s_anim_on) {
         anim_begin(ANIM_FORWARD);
     } else {
@@ -1108,7 +1161,7 @@ void slider_bright_draw(void)
 /* 하위 화면에서 한 단계 돌아오기 (LONG) */
 void shell_return(void)
 {
-    ui_invalidate();          /* 하위 화면/팝업에서 복귀: 잔상 없이 전체 갱신 */
+    ui_invalidate_noflush();  /* 스프라이트만 지우고 완성 프레임과 한 번에 flush */
     if (s_cat < 0 || s_cat >= CAT_COUNT) {
         shell_open();
         return;
@@ -1129,20 +1182,39 @@ void shell_return(void)
     }
 }
 
-/* 부팅 마지막: 스플래시에서 메인 화면으로 부드럽게 넘어간다.
-   (Animations 가 꺼져 있으면 즉시) */
+/* 부팅 마지막: 스플래시에서 메인 화면으로.
+   백라이트 페이드아웃(약 120 ms) → 완성된 메인 화면을 한 프레임에 atomic 으로
+   그려 flush → 페이드인(약 180 ms). 중간 스트립 슬라이드가 없어 찢김/번쩍임이
+   없다. Animations 꺼짐이면 즉시 단일 flush 전환. */
+static void boot_fade_to(uint8_t from, uint8_t to, int ms)
+{
+    if (ms <= 0) {
+        display_set_backlight_level(to);
+        return;
+    }
+    for (int i = 1; i <= 12; ++i) {
+        int v = (int)from + ((int)to - (int)from) * i / 12;
+        if (v < 0) v = 0;
+        if (v > 100) v = 100;
+        display_set_backlight_level((uint8_t)v);
+        vTaskDelay(pdMS_TO_TICKS(ms / 12 > 0 ? ms / 12 : 1));
+    }
+}
+
 void ui_boot_reveal(void)
 {
     if (!s_anim_on) {
         page_radio();
         return;
     }
-    for (int i = 1; i <= 3; ++i) {
-        int dx = UI_W - (UI_W * i / 3);
-        display_set_clip((int16_t)dx, 0, (uint16_t)(UI_W - dx), UI_H);
-        ui_draw_all(&s_ui);
-        display_clear_clip();
-        display_flush();
-    }
-    page_radio();
+    uint8_t lvl = s_brightness;
+    if (lvl < 1) { lvl = 1; }
+    if (lvl > 100) { lvl = 100; }
+    boot_fade_to(lvl, 0, 120);
+    /* 한 프레임에 완성: 스프라이트 전체를 그리고 한 번만 전송 */
+    radio_enter_state();
+    ui_invalidate_noflush();
+    ui_asset_draw(&s_ui, UI_ASSET_ALL);
+    display_flush();
+    boot_fade_to(0, lvl, 180);
 }

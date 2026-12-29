@@ -6,13 +6,61 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,587,440 | `380b42017d0239d65614872c19f97dc0670fba3c6c035a36dbbb6d9a2f489477` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,521,904 | `82fb49edd4725b02a9ecc5b6271fb186f84b03337cdf821129b1607292585097` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,610,832 | `f61b8f97f5d1da6ab18dae99489daab1c70a97cafa0c1678bd5869db9d953950` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,545,296 | `3b6dc9e029171ac0198807d27e9692cb3a63f89698ba38cb57acfad001dfb3df` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-Build number embedded in this image: `261229122138` (shown on the splash and
+Build number embedded in this image: `261229142609` (shown on the splash and
 About pages). CPU default clock: 160 MHz (80 / 160 / 240 selectable).
+
+## Phase 3 (radio-side, Web UI deferred to Phase 4)
+
+* **Language switching fixed**: English / 한국어 / Русский are compiled in
+  (fast lookup, no `/flash/lang/*.lua` needed); other languages stay loadable
+  as `.lua` packs from `/flash/lang`. Opening Language rescans packs.
+* **4 dark themes** (Clover / Lavender / Blue / Amber) in Settings > Display >
+  Theme. Clover is the default (`#66C973` + lavender `#BAACF0`).
+* **Two-tone FoxClover** logo on Splash, Setup welcome and About. Minimal
+  splash: wordmark + thin ease-out bar + build number only.
+* **Setup wizard runs without reboot** — Wi-Fi / language / time zone /
+  theme / battery view apply live and boot continues straight to the radio.
+* **Add-on hardening**: 16 KB → 12 KB → 10 KB stack fallback, on-screen
+  ADD-ON ERROR card (~1.8 s, hold to return) instead of crash/hang, stack
+  high-water logged, VM closed on every path, deferred display text copied
+  safely, input/ring/redraws paused while an add-on owns the screen.
+* **Top bar**: power mark moved off the left edge (x 5), clock x 13, BLE rune
+  centred, fixed slots unchanged. Battery icon colour logic untouched; when
+  ≤ 3.70 V the battery **text** alternates LOW ↔ voltage every 2 s.
+* **Main**: AFC pill updates during periodic RSQ refresh and its colour is
+  corrected (green = locked/OK, amber = tuning/rail); SNR row moved up 2 px
+  for more gap to the scale labels; EiBi station line rotates same-channel
+  matches every 5 s with `1/N` (`NHK World 1/3 → CRI 2/3`), redrawing only
+  the station-line rect.
+* **Menu → Main**: no blank intermediate flush; Animations ON slides the menu
+  down revealing Main (OFF = instant single-flush swap). Splash → Main:
+  backlight fade-out → one atomic frame → fade-in.
+* **Weather**: 3-DAY FORECAST uses compact 24x16 icons clipped to each cell;
+  current-weather panel height 88 px (no overlap with the forecast row); PM10 /
+  PM2.5 lines added (Open-Meteo air quality, cached 45 min).
+* **Extras** category: Clock, Weather, **Where?** — offline world map outline,
+  day/night grey line, great-circle arc to the matched EiBi transmitter
+  (built-in ~110 site table keyed by ITU + site code), distance (km) and
+  bearing, and a NOAA SFI / Kp strip. Without a match/number it still draws
+  the map, grey line and cached SFI/Kp.
+* **EiBi**: direct Wi-Fi STA download preferred, works in AP+STA
+  (`s_wifi_mode == 3`), retries, 30 s timeout; errors are specific (`NO NET`,
+  `LOW MEM`, `TASK ERR`, `FS ERR`, `HTTP xxx`, `TIMEOUT`, `WRITE ERR`,
+  `PARSE 0`, `RENAME ERR`); database v3 stores ITU + site code. An old v2 DB
+  shows `OLD DB - DOWNLOAD AGAIN` instead of garbage.
+* **Per-band / per-mode memory**: each band remembers its last frequency,
+  mode and step; each mode (FM / AM / LSB / USB) remembers BW, AGC, RF gain,
+  SoftMute, AVC, Squelch, BFO and Hi-Cut. New NVS keys (`bandmem`, `modemem`)
+  with magics; existing settings/presets/Wi-Fi are migrated in place.
+* **Quick**: `Hi-Cut` item added; Settings > Display > Quick items edits the
+  ON/OFF list (saved in NVS; the last remaining item cannot be turned off).
+* **About > Status**: `INT free / largest block` line
+  (`heap_caps_get_free_size/largest_free_block(MALLOC_CAP_INTERNAL)`).
 
 ## Flashing
 
@@ -41,9 +89,9 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
 
 ## What is in this image
 
-* **Single Slate dark theme** (`#0C141F` base, `#152130` cards, `#E4ECF5`
-  text, `#66C973` primary accent, `#BAACF0` secondary accent used sparingly;
-  tokens in `../main/ui/ui_tokens.h`). No theme picker.
+* **4 dark themes** (Clover default: `#0C141F` base, `#152130` cards,
+  `#E4ECF5` text, `#66C973` primary accent, `#BAACF0` secondary accent;
+  Lavender / Blue / Amber variants; tokens in `../main/ui/ui_tokens.h`).
 * **Always-on top bar** on every screen and popup with fixed, non-overlapping
   slots: clock (x 12) | notification slot (x 44..102: transient chip such as
   `SAVE` from a small FIFO queue, else page/context label or main-screen
@@ -85,11 +133,11 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
   `-- @wifi`), exclusive mode (BLE, Wi-Fi and stream audio stopped; Wi-Fi only
   when declared). Lua heap in PSRAM only (512 KiB cap, no internal-RAM
   fallback), script buffer in PSRAM, 12 KiB task stack in internal RAM
-  (10 KiB fallback), 8M-instruction hook budget and `pcall` error return to
+  (16 KiB → 12 KiB → 10 KiB fallback), 8M-instruction hook budget and `pcall` error return to
   the radio with a visible reason. Idle memory = 0.
-* Language packs in `/flash/lang` (English default, Korean built in) with a
-  5x2 flag picker, English fallback for missing keys, UTF-8 safe `..`
-  truncation, and English fallback when a pack is missing/invalid.
+* Languages: English / 한국어 / Русский compiled in, plus `.lua` language
+  packs in `/flash/lang` with a 5x2 flag picker, English fallback for missing
+  keys, UTF-8 safe `..` truncation.
 * Wi-Fi screen (`OFF AP STA SAVED SCAN`), 15 s background rescan, saved-SSID
   auto connect in NVS, 6/16 RX buffers + BA window 6 + `TCP_OOSEQ_MAX_PBUFS=4`
   so web pages answer in AP and STA; 8 KB httpd stack.

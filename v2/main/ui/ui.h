@@ -15,6 +15,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "band.h"
 #include "si4732.h"
 #include "battery.h"
@@ -165,6 +166,15 @@ char ui_keypad_char(int idx, bool upper, bool sym);
 void ui_init(void);
 /* 모든 화면 전환/언어 변경: 그리기 캐시를 버리고 전체를 지워 잔상을 없앤다 */
 void ui_invalidate(void);
+/* 같은 초기화를 하되 패널 전송(flush)은 하지 않는다 — 바로 이어 그릴 완성 화면과
+   한 번에 flush 해서 빈 화면이 잠깐 뜨는 깜박임을 없앤다. */
+void ui_invalidate_noflush(void);
+/* 두 가지 색 브랜드(Fox + Clover) 가운데 정렬 */
+void ui_draw_brand(int cx, int y, int font, uint16_t bg);
+/* 배터리 저전압 문자 슬롯 2초 교대(문자 슬롯만 부분 갱신) */
+void ui_battery_text_tick(uint32_t now);
+void ui_batt_low_text(bool alt, uint16_t millivolt, char *out, size_t n);
+const char *ui_theme_def_name(int idx);
 
 /* 상단바 알림 슬롯 (FIFO, 고정 위치 x 44..102): SAVE 같은 짧은 이벤트 칩을
  * 하나씩 순서대로 보여주고, 큐가 비면 원래 라벨로 돌아간다.
@@ -247,6 +257,20 @@ void ui_draw_choice(const char *title, const char *sub,
                     const char *const *opts, int count, int cur);
 void ui_draw_about(const char *version, const char *idf, const char *build,
                    int page);
+
+/* Main: AFC 알약 상태 변화를 감지해 알약만 다시 그린다 (rsq_poll 에서 매번) */
+void ui_dx_afc_poll(const ui_state_t *s);
+/* Main: 같은 주파수에 여러 EiBi 방송국이면 5초마다 한 줄씩 돌려 보여 준다 */
+void ui_dx_station_tick(uint32_t now);
+/* Where? 화면 */
+void ui_draw_where(int cursor, int count, const char *name, int matched,
+                   const char *place, float tx_lat, float tx_lon,
+                   int have_tx, int dirty);
+void where_open(void);
+void where_redraw(void);
+void where_move(int d);
+void where_press(void);
+void where_back(void);
 
 #ifdef __cplusplus
 }

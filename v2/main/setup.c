@@ -98,10 +98,7 @@ static void setup_service(void)
         s_scan_running = false;
         build_scan_arrays();
     }
-    if (s_setup_reboot_ms &&
-        (int32_t)(now_ms() - s_setup_reboot_ms) >= 0) {
-        esp_restart();
-    }
+    /* 설정 마법사는 재부팅하지 않는다: 값은 즉시 적용되고 부팅이 그대로 계속된다. */
 }
 
 static void setup_adjust_top(int *top, int cursor, int count, int rows)
@@ -349,11 +346,16 @@ void setup_mode(void)
         bool lp = false;
         if (setup_button_event(&lp)) {
             if (welcome_sel == 1) {
+                /* 건너뛰기: Wi-Fi APSTA 정리 후 그대로 부팅 계속 (재부팅 없음) */
+                if (s_wifi_started) {
+                    wifi_off();
+                }
                 s_wifi_mode = 0;
                 s_setup_done = true;
                 storage_save_setup_done(true);
                 do_save();
-                esp_restart();
+                splash_show();
+                return;
             }
             break;
         }
@@ -483,9 +485,23 @@ void setup_mode(void)
     s_batt_view = (uint8_t)batt;
     s_ui.batt_view = s_batt_view;
 
+    /* 언어·테마 즉시 적용 */
+    theme_apply_index(0);
+    lang_set(lang_code());
+
     s_wifi_mode = wifi_used ? 2 : 0;
+    if (wifi_used) {
+        /* 이미 APSTA 로 붙어 있으면 AP 를 내리고 STA 전용으로 정리한다. */
+        if (s_wifi_mode == 2 && s_wifi_started && !s_sta_connected) {
+            wifi_sta_connect();
+        }
+    } else if (s_wifi_started) {
+        wifi_off();
+    }
     s_setup_done = true;
     storage_save_setup_done(true);
     do_save();
-    esp_restart();
+    /* 재부팅 없이 부팅 흐름을 이어 간다 (app_main 이 이어서 배터리/라디오를
+       초기화하고 ui_boot_reveal() 로 메인 화면을 띄운다). */
+    splash_show();
 }

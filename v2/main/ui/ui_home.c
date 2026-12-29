@@ -17,63 +17,59 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
+#include "solar.h"
 #include "ui_int.h"
+#include "lang.h"
 
 void ui_draw_setup_welcome(const char *name, const char *version,
                            int step, int total, int selected)
 {
+    (void)name;
+    (void)version;
     display_fill_screen(UI_BG);
 
-    char b[56];
-    char hdr[56];
-    char fit[56];
-    snprintf(hdr, sizeof(hdr), "%s  v%s", name ? name : "GNBD miniradio",
-             version ? version : "?");
-    fit_text(fit, sizeof(fit), hdr, DISPLAY_FONT_TINY, 220);
-    display_draw_text(12, 6, fit, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                      DISPLAY_DATUM_TL);
+    /* 두 가지 색 브랜드(Fox + Clover) 가운데 + 단계 표시 */
+    ui_draw_brand(UI_W / 2, 6, (int)DISPLAY_FONT_SMALL, UI_BG);
+    char b[16];
     snprintf(b, sizeof(b), "%d/%d", step, total);
-    display_draw_text(UI_W - 12, 6, b, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
+    display_draw_text(UI_W - 12, 10, b, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
                       DISPLAY_DATUM_TR);
-    display_fill_rect(12, 18, UI_W - 24, 1, UI_LINE);
+    display_fill_rect(12, 24, UI_W - 24, 1, UI_LINE);
 
-    display_fill_round_rect(8, 24, 3, 26, 1, UI_ACC);
-    display_draw_text(16, 22, "SETUP", DISPLAY_FONT_LARGE, UI_FG, UI_BG,
+    display_fill_round_rect(10, 34, 3, 26, 1, UI_ACC);
+    display_draw_text(20, 32, "SETUP", DISPLAY_FONT_LARGE, UI_FG, UI_BG,
                       DISPLAY_DATUM_TL);
 
     for (int i = 0; i < 2; ++i) {
         int x = 12;
         int w = UI_W - 24;
-        int y = 66 + i * 30;
+        int y = 76 + i * 30;
         bool cur = (i == selected);
         if (cur) {
             display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w,
                                     26, 7, UI_PANEL);
-            display_fill_rect((int16_t)(x + 2), (int16_t)(y + 6), 2, 14,
-                              UI_ACC);
+            display_draw_text((int16_t)(x + w - 10), (int16_t)(y + 8), ">",
+                              DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
+                              DISPLAY_DATUM_TR);
         } else {
             display_fill_rect((int16_t)x, (int16_t)(y + 26),
                               (uint16_t)w, 1, UI_LINE);
         }
         display_draw_text((int16_t)(x + 12), (int16_t)(y + 5),
-                          i == 0 ? "Start setup" : "Skip setup",
+                          tr(i == 0 ? "Start setup" : "Skip setup"),
                           DISPLAY_FONT_SMALL,
                           cur ? UI_FG : UI_MUTED,
                           cur ? UI_PANEL : UI_BG, DISPLAY_DATUM_TL);
-        display_draw_text((int16_t)(x + w - 10), (int16_t)(y + 8), ">",
-                          DISPLAY_FONT_TINY,
-                          cur ? UI_ACC_HI : UI_MUTED,
-                          cur ? UI_PANEL : UI_BG, DISPLAY_DATUM_TR);
     }
 
-    display_draw_text(12, 130, "WEB SETUP", DISPLAY_FONT_TINY, UI_MUTED,
+    display_draw_text(12, 140, "WEB SETUP", DISPLAY_FONT_TINY, UI_MUTED,
                       UI_BG, DISPLAY_DATUM_TL);
-    display_draw_text(UI_W - 12, 130, "192.168.4.1", DISPLAY_FONT_TINY,
+    display_draw_text(UI_W - 12, 140, "192.168.4.1", DISPLAY_FONT_TINY,
                       UI_ACC_HI, UI_BG, DISPLAY_DATUM_TR);
 
-    display_draw_text(UI_W / 2, 144, "turn: select   press: ok",
+    display_draw_text(UI_W / 2, 154, "turn: select   press: ok",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
-    bar(12, 160, UI_W - 24, 3, step, total, UI_ACC);
+    bar(12, 164, UI_W - 24, 2, step, total, UI_ACC);
 }
 
 void ui_draw_clock(const ui_state_t *s)
@@ -163,6 +159,47 @@ static void wx_cloud(int cx, int cy, int drift, uint16_t col)
                             26, 13, col);
     display_fill_round_rect((int16_t)(cx + 12 + drift), (int16_t)(cy + 2), 20,
                             14, 7, col);
+}
+
+/* 작은 칸(24x16 등)용 압축 날씨 아이콘: 큰 58x40 아이콘을 작은 칸에 그려
+   넘치던 것을 고쳤다. 칸 사각형으로 clip 해서 절대 밖으로 나가지 않는다. */
+static void wx_compact_icon(int x, int y, int w, int h, int code)
+{
+    int kind = wx_kind_of(code);
+    display_set_clip((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h);
+    int cx = x + w / 2;
+    int cy = y + h / 2;
+    if (kind == WX_SUN) {
+        display_fill_circle((int16_t)cx, (int16_t)cy, 4, UI_GOLD);
+    } else if (kind == WX_FOG) {
+        for (int i = 0; i < 3; ++i) {
+            display_fill_rect((int16_t)(cx - 8), (int16_t)(y + 2 + i * 4), 16,
+                              2, UI_MUTED);
+        }
+    } else {
+        /* 구름 */
+        display_fill_round_rect((int16_t)(cx - 9), (int16_t)(cy - 2), 18, 7, 3,
+                                UI_MUTED);
+        display_fill_circle((int16_t)(cx - 3), (int16_t)(cy - 3), 4, UI_MUTED);
+        display_fill_circle((int16_t)(cx + 3), (int16_t)(cy - 2), 3, UI_MUTED);
+        if (kind == WX_RAIN) {
+            for (int i = 0; i < 3; ++i) {
+                display_fill_rect((int16_t)(cx - 6 + i * 5), (int16_t)(y + h - 5),
+                                  1, 4, UI_ACC_HI);
+            }
+        } else if (kind == WX_SNOW) {
+            for (int i = 0; i < 3; ++i) {
+                display_fill_rect((int16_t)(cx - 6 + i * 5), (int16_t)(y + h - 4),
+                                  2, 2, UI_ACC_HI);
+            }
+        } else if (kind == WX_STORM) {
+            display_fill_rect((int16_t)(cx - 1), (int16_t)(y + h - 5), 4, 2,
+                              UI_GOLD);
+            display_fill_rect((int16_t)(cx - 4), (int16_t)(y + h - 3), 3, 2,
+                              UI_GOLD);
+        }
+    }
+    display_clear_clip();
 }
 
 static void ui_draw_weather_icon(int x, int y, int w, int h, int code,
@@ -276,15 +313,16 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
         return;
     }
 
-    /* 현재 날씨: 왼쪽 아이콘 / 가운데 세부값 / 오른쪽 큰 온도 */
-    panel(8, 36, 96, 92, 14, UI_PANEL, UI_LINE);
+    /* 현재 날씨: 왼쪽 아이콘 / 가운데 세부값 / 오른쪽 큰 온도
+       아이콘 패널은 y 36..124 (높이 88) — 아래 NEXT HOURS(y 126) 와 겹치지 않는다. */
+    panel(8, 36, 96, 88, 14, UI_PANEL, UI_LINE);
     int code = 0;
     if (hours && nh > 0) {
         code = hours[0].code;
     } else if (days && nd > 0) {
         code = days[0].code;
     }
-    ui_draw_weather_icon(8, 36, 96, 92, code, frame);
+    ui_draw_weather_icon(8, 36, 96, 88, code, frame);
 
     display_font_t tf = DISPLAY_FONT_HERO;
     if (display_text_width(temp, tf) > 128) {
@@ -309,6 +347,21 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
     fit_text(line, sizeof(line), line, DISPLAY_FONT_TINY, 68);
     display_draw_text(112, 72, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                       DISPLAY_DATUM_TL);
+
+    /* 공기질: Open-Meteo air-quality (PM10 / PM2.5) — 캐시 없으면 -- */
+    if (solar_have_pm()) {
+        snprintf(line, sizeof(line), "PM10 %.0f", (double)solar_pm10());
+        display_draw_text(112, 88, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+                          DISPLAY_DATUM_TL);
+        snprintf(line, sizeof(line), "PM2.5 %.0f", (double)solar_pm25());
+        display_draw_text(112, 100, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+                          DISPLAY_DATUM_TL);
+    } else {
+        display_draw_text(112, 88, "PM10 --", DISPLAY_FONT_TINY, UI_LINE,
+                          UI_BG, DISPLAY_DATUM_TL);
+        display_draw_text(112, 100, "PM2.5 --", DISPLAY_FONT_TINY, UI_LINE,
+                          UI_BG, DISPLAY_DATUM_TL);
+    }
 
     /* 아래: 시간별 예보(0면) / 3일 예보(1면) */
     if (page == 0) {
@@ -344,7 +397,8 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
             display_draw_text((int16_t)(x + cw - 34), 139, tb,
                               DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                               DISPLAY_DATUM_TR);
-            ui_draw_weather_icon(x + 70, 140, 24, 16, days[i].code, frame);
+            /* 24x16 칸에 맞는 압축 아이콘 (예전에는 58x40 큰 아이콘을 그려 넘쳤다) */
+            wx_compact_icon(x + cw - 30, 140, 24, 16, days[i].code);
         }
     }
 
@@ -370,13 +424,13 @@ void ui_weather_icon_redraw(int state, int page, int code,
         return;
     }
     if (page == 0) {
-        panel(8, 36, 96, 92, 14, UI_PANEL, UI_LINE);
-        ui_draw_weather_icon(8, 36, 96, 92, code, frame);
+        panel(8, 36, 96, 88, 14, UI_PANEL, UI_LINE);
+        ui_draw_weather_icon(8, 36, 96, 88, code, frame);
     } else if (days) {
         for (int i = 0; i < nd && i < 3; ++i) {
             int x = 6 + i * 104;
             display_fill_rect((int16_t)(x + 68), 139, 30, 18, UI_PANEL);
-            ui_draw_weather_icon(x + 70, 140, 24, 16, days[i].code, frame);
+            wx_compact_icon(x + 70, 140, 24, 16, days[i].code);
         }
     }
 }

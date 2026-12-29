@@ -165,12 +165,131 @@ static const kv_t KR[] = {
     {"Free", "여유"}, {"Used", "사용"},
     {"Loading...", "불러오는 중..."},
     {"boot.loading", "불러오는 중..."},
+
+    /* Phase 3: Extras / Where? / Theme / Quick items / 새 라벨 */
+    {"Extras", "추가 기능"}, {"Where?", "위치"}, {"DX map", "DX 지도"},
+    {"Receiver, station and grey line", "수신지·방송국·회색선"},
+    {"Theme", "테마"}, {"Clover", "클로버"}, {"Lavender", "라벤더"},
+    {"Blue", "블루"}, {"Amber", "앰버"},
+    {"Quick items", "퀵 항목"}, {"Quick item ON/OFF", "퀵 항목 켜기/끄기"},
+    {"Choose items shown in Quick", "퀵 목록에 보일 항목"},
+    {"Keep at least one item", "하나 이상은 켜 두세요"},
+    {"Press to toggle", "눌러서 켜기/끄기"},
+    {"Workbench", "작업대"}, {"World map", "세계 지도"},
+    {"No station match", "맞는 방송국 없음"},
+    {"no coordinates", "좌표 없음"},
+    {"SFI", "SFI"}, {"Kp", "Kp"}, {"PM10", "PM10"}, {"PM2.5", "PM2.5"},
+    {"turn: station   press: refresh   hold: back",
+     "돌리기: 방송국   누르기: 새로고침   길게: 뒤로"},
+    {"OLD DB - DOWNLOAD AGAIN", "구버전 DB - 다시 받기"},
+    {"NO SCHEDULE", "일정 없음"},
+    {"FM HI-CUT", "FM 하이컷"},
+    {"SECONDARY", "보조"},
 };
 
 #define KR_N ((int)(sizeof(KR) / sizeof(KR[0])))
 
+/* ---------------------------------------------------------------- русский */
+/* Ключ — английская исходная строка (tr("...")). */
+static const kv_t RU[] = {
+    {"Settings", "Настройки"}, {"Pro / RF", "Про / RF"}, {"Pro/RF", "Про/RF"},
+    {"Extras", "Ещё"}, {"Where?", "Где?"}, {"DX map", "Карта DX"},
+    {"Receiver, station and grey line", "Приёмник, станция, серая линия"},
+    {"Radio", "Радио"}, {"Tune", "Настройка"}, {"Audio", "Звук"},
+    {"Display", "Экран"}, {"Network", "Сеть"}, {"Bluetooth", "Bluetooth"},
+    {"BT", "BT"}, {"Presets", "Память"}, {"Tools", "Инструменты"},
+    {"System", "Система"}, {"Decode", "Деко"}, {"Clock", "Часы"},
+    {"Weather", "Погода"}, {"Files", "Файлы"}, {"Add-ons", "Аддоны"},
+    {"Language", "Язык"}, {"Theme", "Тема"}, {"Clover", "Клевер"},
+    {"Lavender", "Лаванда"}, {"Blue", "Синий"}, {"Amber", "Янтарь"},
+
+    {"Band", "Диапазон"}, {"Receive band", "Диапазон приёма"},
+    {"Mode", "Режим"}, {"AM / FM / LSB / USB", "AM / FM / LSB / USB"},
+    {"Step", "Шаг"}, {"Tuning step", "Шаг настройки"},
+    {"Bandwidth", "Полоса"}, {"IF filter", "IF фильтр"},
+    {"BFO", "BFO"}, {"SSB offset", "Смещение SSB"},
+    {"AGC", "AGC"}, {"Automatic gain", "Автоусиление"},
+    {"RDS", "RDS"}, {"Radio text data", "Текст RDS"},
+    {"De-emphasis", "Деэмфазис"}, {"FM 50us / 75us", "FM 50us / 75us"},
+
+    {"Seek", "Поиск"}, {"Search next station", "Найти станцию"},
+    {"Scan", "Скан"}, {"Spectrum scan of the band", "Скан спектра диапазона"},
+    {"ATS", "ATS"}, {"Auto store FM stations", "Автозапись FM"},
+    {"ATS list", "Список ATS"}, {"Found stations", "Найденные станции"},
+
+    {"Volume", "Громкость"}, {"Speaker level", "Уровень динамика"},
+    {"AVC", "AVC"}, {"AM/SSB max gain", "Макс. усиление AM/SSB"},
+    {"Soft mute", "Мягкий мьют"}, {"FM 0-31 dB / AM depth", "FM 0-31 dB / AM"},
+    {"Line filter", "Линейный фильтр"}, {"AM audio filter", "AM фильтр звука"},
+    {"Hi-Cut", "Hi-Cut"}, {"FM high cut", "FM срез ВЧ"},
+    {"Squelch", "Шумодав"}, {"RSSI / SNR mute", "RSSI / SNR мьют"},
+
+    {"Brightness", "Яркость"}, {"Backlight level", "Подсветка"},
+    {"Auto brightness", "Авто яркость"}, {"Follow local time", "По местному времени"},
+    {"Animations", "Анимации"}, {"Menu motion", "Переход меню"},
+    {"Screen off", "Экран выкл"}, {"Idle display timeout", "Таймаут экрана"},
+    {"Signal rate", "Скорость сигнала"}, {"RSQ refresh", "Обновление RSQ"},
+    {"Theme", "Тема"},
+
+    {"Wi-Fi", "Wi-Fi"}, {"Access point / station", "Точка доступа / станция"},
+    {"Companion link", "Связь с телефоном"},
+    {"Paired reset", "Сброс спарки"}, {"Forget paired devices", "Удалить устройства"},
+
+    {"Store station", "Сохранить станцию"}, {"Save current frequency", "Сохр. частоту"},
+    {"Favorites", "Избранное"}, {"Saved presets", "Сохранённые"},
+
+    {"EiBi", "EiBi"}, {"Shortwave schedule", "Расписание КВ"},
+    {"About", "О программе"}, {"Version and build", "Версия и сборка"},
+
+    {"Battery", "Батарея"}, {"Status battery view", "Вид батареи"},
+    {"CPU", "CPU"}, {"Core clock", "Частота"}, {"Time", "Время"},
+    {"Set clock", "Установка часов"}, {"UTC offset", "UTC"}, {"Local time zone", "Часовой пояс"},
+    {"Unit", "Единицы"}, {"MHz / kHz", "MHz / kHz"},
+    {"Power save", "Энергосбережение"}, {"Lower clock and light", "Ниже частоту и свет"},
+
+    {"Back", "Назад"}, {"Go to Radio", "К радио"},
+    {"Language pack", "Языковой пакет"},
+    {"Large clock display", "Большие часы"},
+    {"Clock", "Часы"}, {"Weather", "Погода"},
+
+    {"Browse /flash", "/flash"}, {"New folder", "Новая папка"},
+    {"Rename", "Переименовать"}, {"Delete", "Удалить"}, {"Run", "Запуск"},
+    {"Open", "Открыть"}, {"Name", "Имя"}, {"Cancel", "Отмена"},
+    {"Apply", "Применить"}, {"View", "Открыть текст"},
+    {"Unknown sources", "Неизвестные источники"}, {"Root", "Root"},
+    {"Add-on Settings", "Настройки аддонов"},
+    {"Add-on Settings", "Настройки аддонов"},
+    {"Unknown sources is off", "Неизвестные источники выкл"},
+    {"Root required", "Нужен Root"},
+    {"Language pack failed", "Языковой пакет не установлен"},
+    {"Select a language", "Выберите язык"},
+    {"English", "English"}, {"Korean", "한국어"},
+    {"Simplify", "Упростить"},
+    {"Quick items", "Пункты Quick"}, {"Quick item ON/OFF", "Quick вкл/выкл"},
+    {"Choose items shown in Quick", "Пункты быстрого списка"},
+    {"Keep at least one item", "Оставьте хотя бы один"},
+    {"Press to toggle", "Нажать: вкл/выкл"},
+    {"turn: select   press: ok   hold: back", "крутить: выбор   нажать: ок   удерж.: назад"},
+    {"turn: move   press: open   hold: back", "крутить: ход   нажать: откр.   удерж.: назад"},
+    {"turn: move   press: change   hold: back", "крутить: ход   нажать: изм.   удерж.: назад"},
+    {"turn: on/off   press: run   hold: back", "крутить: вкл/выкл   нажать: пуск   удерж.: назад"},
+    {"turn: select   press: ok", "крутить: выбор   нажать: ок"},
+    {"turn: pages   press: back", "крутить: стр.   нажать: назад"},
+    {"turn: station   press: refresh   hold: back",
+     "крутить: станция   нажать: обновить   удерж.: назад"},
+    {"OLD DB - DOWNLOAD AGAIN", "СТАРАЯ БД - СКАЧАТЬ СНОВА"},
+    {"NO SCHEDULE", "НЕТ РАСПИСАНИЯ"},
+    {"Free", "Свободно"}, {"Used", "Занято"},
+    {"boot.loading", "Загрузка..."},
+    {"No station match", "Нет совпадений станции"},
+    {"World map", "Карта мира"},
+};
+#define RU_N ((int)(sizeof(RU) / sizeof(RU[0])))
+
 /* --------------------------------------------------------------- 내부 */
 
+/* 내장 언어(ko/ru)는 컴파일된 표에서 바로 찾는다 — .lua 파일이 없어도
+   항상 동작한다 (영어는 원문 그대로). */
 static const char *builtin_lookup(const char *code, const char *key)
 {
     if (strcmp(code, "ko") == 0) {
@@ -179,8 +298,20 @@ static const char *builtin_lookup(const char *code, const char *key)
                 return KR[i].v;
             }
         }
+    } else if (strcmp(code, "ru") == 0) {
+        for (int i = 0; i < RU_N; ++i) {
+            if (strcmp(RU[i].k, key) == 0) {
+                return RU[i].v;
+            }
+        }
     }
     return NULL;
+}
+
+static bool builtin_has(const char *code)
+{
+    return strcmp(code, "en") == 0 || strcmp(code, "ko") == 0 ||
+           strcmp(code, "ru") == 0;
 }
 
 static void add_str(const char *key, const char *val)
@@ -244,7 +375,11 @@ static void scan_packs(void)
     snprintf(s_list[1].name, sizeof(s_list[1].name), "한국어");
     snprintf(s_list[1].flag, sizeof(s_list[1].flag), "KR");
     s_list[1].builtin = true;
-    s_list_n = 2;
+    snprintf(s_list[2].code, sizeof(s_list[2].code), "ru");
+    snprintf(s_list[2].name, sizeof(s_list[2].name), "Русский");
+    snprintf(s_list[2].flag, sizeof(s_list[2].flag), "RU");
+    s_list[2].builtin = true;
+    s_list_n = 3;
 
     static flashfs_entry_t list[FLASHFS_MAX_ENTRIES];
     int n = flashfs_list("lang", list, FLASHFS_MAX_ENTRIES);
@@ -420,19 +555,14 @@ bool lang_set(const char *code)
     snprintf(use, sizeof(use), "%s", code);
     s_str_n = 0;
     bool ok = true;
-    if (strcmp(use, "en") != 0) {
-        if (!load_lua_pack(use)) {
-            if (strcmp(use, "ko") == 0) {
-                for (int i = 0; i < KR_N; ++i) {
-                    add_str(KR[i].k, KR[i].v);
-                }
-            } else {
-                /* 팩이 없거나 망가졌다: 깨진 코드를 저장하지 않고 English 로
-                   폴백한다. */
-                ok = false;
-                ESP_LOGW(TAG, "language pack %s missing/invalid -> en", use);
-            }
-        }
+    if (builtin_has(use)) {
+        /* en / ko / ru 는 컴파일 내장 표 — 파일시스템·Lua 없이 항상 동작.
+           (builtin_lookup 이 s_code 로 직접 찾는다) */
+    } else if (!load_lua_pack(use) || s_str_n == 0) {
+        /* .lua 팩이 없거나 망가졌다: 깨진 코드를 저장하지 않고 English 로
+           폴백한다. */
+        ok = false;
+        ESP_LOGW(TAG, "language pack %s missing/invalid -> en", use);
     }
     if (!ok) {
         snprintf(use, sizeof(use), "en");
@@ -528,9 +658,9 @@ bool lang_install_file(const char *path, char *code_out, size_t n)
         }
         code[k] = '\0';
     }
-    if (!code[0] || strcmp(code, "en") == 0) {
+    if (!code[0] || builtin_has(code)) {
         heap_caps_free(buf);
-        return false;   /* 영어는 내장팩: 다른 이름 필요 */
+        return false;   /* en/ko/ru 는 내장팩: 다른 코드가 필요 */
     }
     /* "lang/xx.lua" 한 번 더 감싸지 않도록 헤더만 보고 바로 쓴다. */
     char out[32];
@@ -550,54 +680,12 @@ bool lang_install_file(const char *path, char *code_out, size_t n)
     return true;
 }
 
-/* 첫 부팅: 언어팩 폴더와 한국어 팩 파일을 만들어 둔다 (편집 가능한 예제) */
+/* 첫 부팅: /flash/lang 폴더만 준비한다.
+ * en / ko / ru 는 펌웨어 내장 표이므로 .lua 예제 파일을 만들지 않는다.
+ * 다른 언어는 /flash 어디에 둔 .lua 든 Files → Language pack 으로 설치하고
+ * Language 화면을 열 때 다시 검색(rescan)해 바로 목록에 나타난다. */
 void lang_install_examples(void)
 {
     flashfs_mkdir("lang");
-    if (flashfs_size("lang/ko.lua") >= 0) {
-        return;
-    }
-    static char buf[8192];
-    size_t o = 0;
-    o += (size_t)snprintf(buf + o, sizeof(buf) - o,
-                          "-- @lang ko\n-- @name 한국어\n-- @flag KR\n"
-                          "-- /flash/lang 안의 언어팩은 같은 형식으로 추가할 수 있습니다.\n"
-                          "return {\n");
-    for (int i = 0; i < KR_N && o < sizeof(buf) - 200; ++i) {
-        o += (size_t)snprintf(buf + o, sizeof(buf) - o, "  [\"%s\"]=\"%s\",\n",
-                              KR[i].k, KR[i].v);
-    }
-    o += (size_t)snprintf(buf + o, sizeof(buf) - o, "}\n");
-    if (flashfs_write_file("lang/ko.lua", buf, o, false)) {
-        ESP_LOGI(TAG, "wrote /flash/lang/ko.lua (%u bytes)", (unsigned)o);
-    }
-    /* Russian sample pack: the menu, Wi-Fi and decoder vocabulary a user
-       meets first. Anything missing falls back to English. */
-    if (flashfs_size("lang/ru.lua") < 0) {
-        static const char *const RU[][2] = {
-            {"menu.radio", "\xD0\xA0\xD0\xB0\xD0\xB4\xD0\xB8\xD0\xBE"},
-            {"menu.tune", "\xD0\x9D\xD0\xB0\xD1\x81\xD1\x82\xD1\x80\xD0\xBE\xD0\xB9\xD0\xBA\xD0\xB0"},
-            {"menu.audio", "\xD0\x97\xD0\xB2\xD1\x83\xD0\xBA"},
-            {"menu.display", "\xD0\xAD\xD0\xBA\xD1\x80\xD0\xB0\xD0\xBD"},
-            {"menu.network", "\xD0\xA1\xD0\xB5\xD1\x82\xD1\x8C"},
-            {"menu.system", "\xD0\xA1\xD0\xB8\xD1\x81\xD1\x82\xD0\xB5\xD0\xBC\xD0\xB0"},
-            {"settings", "\xD0\x9D\xD0\xB0\xD1\x81\xD1\x82\xD1\x80\xD0\xBE\xD0\xB9\xD0\xBA\xD0\xB8"},
-            {"decode", "\xD0\x94\xD0\xB5\xD0\xBA\xD0\xBE\xD0\xB4\xD0\xB5\xD1\x80"},
-            {"boot.loading", "\xD0\x97\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB7\xD0\xBA\xD0\xB0..."},
-            {"back", "\xD0\x9D\xD0\xB0\xD0\xB7\xD0\xB0\xD0\xB4"},
-        };
-        char rb[1024];
-        size_t ro = 0;
-        ro += (size_t)snprintf(rb + ro, sizeof(rb) - ro,
-                               "-- @lang ru\n-- @name \xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9\n-- @flag RU\n"
-                               "return {\n");
-        for (size_t i = 0; i < sizeof(RU) / sizeof(RU[0]) && ro < sizeof(rb) - 120; ++i) {
-            ro += (size_t)snprintf(rb + ro, sizeof(rb) - ro, "  [\"%s\"]=\"%s\",\n",
-                                   RU[i][0], RU[i][1]);
-        }
-        ro += (size_t)snprintf(rb + ro, sizeof(rb) - ro, "}\n");
-        if (flashfs_write_file("lang/ru.lua", rb, ro, false)) {
-            ESP_LOGI(TAG, "wrote /flash/lang/ru.lua (%u bytes)", (unsigned)ro);
-        }
-    }
+    lang_rescan();
 }

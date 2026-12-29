@@ -30,6 +30,9 @@ void ui_draw_status(const ui_state_t *s)
 
 void ui_draw_loading(const char *msg)
 {
+    if (ui_addon_busy()) {
+        return;      /* 애드온이 화면을 소유한 동안은 라디오 UI 를 덮지 않는다 */
+    }
     panel(60, 55, 200, 60, 12, UI_PANEL, UI_ACC);
     display_draw_text(UI_W / 2, 68, msg ? msg : "LOADING",
                       DISPLAY_FONT_SMALL, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);

@@ -157,6 +157,9 @@ int lang_index_of_current(void)
 
 void lang_open(void)
 {
+    /* /flash/lang 의 .lua 팩을 열 때마다 다시 검색한다 (부팅 뒤 새로 설치한
+       팩도 Language 화면에 바로 보인다). */
+    lang_rescan();
     s_cur = lang_index_of_current();
     s_hmi = HMI_LANG;
     s_nav_ms = now_ms();
@@ -183,9 +186,9 @@ void lang_press(void)
         const char *code = lang_code_at(s_cur);
         char name[24];
         snprintf(name, sizeof(name), "%s", lang_name_at(s_cur));
-        lang_set(code);
+        bool ok = lang_set(code);
         page_menu();
-        toast(name);
+        toast(ok ? name : tr("Language pack failed"));
     } else {
         lang_rescan();
         s_cur = lang_index_of_current();

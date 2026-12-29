@@ -504,6 +504,66 @@ void apply_step_snap(void)
 }
 
 
+/* ------------------------------------------- 모드별 / 밴드별 상태 기억 */
+
+/* 지금 살아 있는 신호 설정을 현재 모드 슬롯에 복사한다. */
+void mode_mem_capture_current(void)
+{
+    int sl = state_mode_slot_of((int)s_ui.mode);
+    state_mode_mem_t *m = &s_mode_mem[sl];
+    memset(m, 0, sizeof(*m));
+    m->valid = 1;
+    m->bw = s_bw[mode_slot(s_ui.mode)];
+    m->agc = s_agc_idx;
+    m->rfgain = s_rfgain;
+    m->softmute = (s_ui.mode == RADIO_MODE_FM) ? s_fm_softmute : s_softmute;
+    m->avc = s_avc;
+    int sq = mode_dsp_slot(s_ui.mode);
+    m->squelch_on = s_squelch_on ? 1 : 0;
+    m->squelch_type = s_squelch_type[sq];
+    m->squelch_thr = s_squelch_thr[sq];
+    m->bfo = (int16_t)s_bfo;
+    m->hicut = (uint8_t)radio_hicut();
+}
+
+/* 저장된 모드 슬롯을 살아 있는 설정으로 불러온다 (읽은 적이 없으면 그대로). */
+void mode_mem_apply_slot(int mode)
+{
+    int sl = state_mode_slot_of(mode);
+    state_mode_mem_t m = s_mode_mem[sl];
+    if (!state_mode_mem_sanitize(&m, sl)) {
+        return;
+    }
+    radio_mode_t rm = (radio_mode_t)sl;
+    s_bw[mode_slot(rm)] = m.bw;
+    s_agc_idx = m.agc;
+    s_rfgain = m.rfgain;
+    if (sl == 0) {
+        s_fm_softmute = m.softmute;
+    } else {
+        s_softmute = m.softmute;
+    }
+    s_avc = m.avc;
+    int sq = mode_dsp_slot(rm);
+    s_squelch_on = m.squelch_on != 0;
+    s_squelch_type[sq] = m.squelch_type;
+    s_squelch_thr[sq] = m.squelch_thr;
+    s_bfo = m.bfo;
+    radio_set_hicut(m.hicut);
+}
+
+/* 모드 전환: 현재 모드 설정을 저장하고 새 모드의 기억값을 불러온다.
+   하드웨어 반영은 이어지는 radio_apply()/dsp_apply() 가 한다. */
+void radio_switch_mode(radio_mode_t m)
+{
+    if (m == s_ui.mode) {
+        return;
+    }
+    mode_mem_capture_current();
+    s_ui.mode = m;
+    mode_mem_apply_slot((int)m);
+}
+
 void set_band(int idx)
 {
     if (idx < 0 || (size_t)idx >= band_count) {
@@ -513,18 +573,22 @@ void set_band(int idx)
     if ((size_t)s_ui.band_idx < 16) {
         s_band_freq[s_ui.band_idx] = s_ui.freq_hz;
         s_band_mem_valid[s_ui.band_idx] = true;
+        s_band_mode[s_ui.band_idx] = (uint8_t)s_ui.mode;
+        s_band_mode_valid |= (uint16_t)(1u << s_ui.band_idx);
     }
 
-    s_ui.band_idx = idx;
     const band_desc_t *b = &band_table[idx];
-    if (b->default_mode == RADIO_MODE_FM) {
-        s_ui.mode = RADIO_MODE_FM;
-    } else if (s_ui.mode == RADIO_MODE_FM) {
-        /* Leaving FM: adopt the band's own default (AM / LSB / USB)
-           instead of always falling back to AM. */
-        s_ui.mode = b->default_mode;
-    } else if (!b->ham) {
-        s_ui.mode = RADIO_MODE_AM;
+    bool band_fm = (b->default_mode == RADIO_MODE_FM);
+    bool mem_valid = ((size_t)idx < 16) &&
+                     ((s_band_mode_valid & (1u << idx)) != 0);
+    int new_mode = state_pick_mode(band_fm, b->ham, mem_valid,
+                                   mem_valid ? (int)s_band_mode[idx] : 0,
+                                   (int)s_ui.mode, (int)b->default_mode);
+    s_ui.band_idx = idx;
+    if ((radio_mode_t)new_mode != s_ui.mode) {
+        mode_mem_capture_current();
+        s_ui.mode = (radio_mode_t)new_mode;
+        mode_mem_apply_slot(new_mode);
     }
     uint32_t f = ((size_t)idx < 16 && s_band_mem_valid[idx])
                  ? s_band_freq[idx] : band_table[idx].min_hz;

@@ -80,7 +80,7 @@ extern const char *const QA_LABELS[];
  *   x 290..318  배터리 아이콘 (고정)
  * 오른쪽 상태 묶음은 왼쪽→오른쪽 [BLE] → [Wi-Fi] → [배터리 %] → [배터리 아이콘]
  * 순서로 항상 같은 자리에 선다. */
-#define TB_CLOCK_X      12
+#define TB_CLOCK_X      13
 #define TB_SLOT_X       44
 #define TB_SLOT_W       58
 #define TB_TITLE_CX     150
@@ -123,6 +123,7 @@ extern const char *const QA_LABELS[];
 
 /* ---- UI 내부 공유 함수 (분할 파일 간 호출) ---- */
 const char *preset_name_at(int idx);
+bool ui_addon_busy(void);
 void fmt_freq_short(uint32_t hz, int mode, char *buf, size_t n);
 int band_marks(int band, uint32_t *out, int max);
 int ui_mode_slot(radio_mode_t m);

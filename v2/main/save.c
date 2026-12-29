@@ -54,6 +54,7 @@
 #include "weather.h"
 #include "hmi.h"
 #include "ui_shell.h"
+#include "ui_tokens.h"
 
 /* ------------------------------------------------------- 설정 스냅샷 */
 
@@ -123,6 +124,8 @@ void snapshot_fill(void)
     s_ext.wifi_mode = s_wifi_mode;
     snprintf(s_ext.wifi_ssid, sizeof(s_ext.wifi_ssid), "%s", s_wifi_ssid);
     snprintf(s_ext.wifi_pass, sizeof(s_ext.wifi_pass), "%s", s_wifi_pass);
+    /* 모드별 신호 설정도 지금 값을 현재 모드 슬롯에 반영 */
+    mode_mem_capture_current();
 }
 
 void do_save(void)
@@ -144,6 +147,37 @@ void do_save(void)
         if (e_bs != ESP_OK) {
             ESP_LOGW(TAG, "bandstep save failed (%s)", esp_err_to_name(e_bs));
         }
+    }
+    {
+        /* 밴드별 모드·스템 + 모드별 신호 설정 (새 NVS 키: 기존 프리셋/Wi-Fi 무손상) */
+        storage_bandmem_t bm = { 0 };
+        bm.magic = STORAGE_MAGIC_BMEM;
+        for (int i = 0; i < STORAGE_BAND_MEM; ++i) {
+            bm.step_idx[i] = s_band_step[i];
+            bm.mode[i] = s_band_mode[i];
+        }
+        bm.mode_valid = s_band_mode_valid;
+        storage_save_bandmem(&bm);
+
+        storage_modemem_t mm = { 0 };
+        mm.magic = STORAGE_MAGIC_MODEMEM;
+        for (int i = 0; i < 4; ++i) {
+            mm.slot[i].valid = s_mode_mem[i].valid;
+            mm.slot[i].bw = s_mode_mem[i].bw;
+            mm.slot[i].agc = s_mode_mem[i].agc;
+            mm.slot[i].rfgain = s_mode_mem[i].rfgain;
+            mm.slot[i].softmute = s_mode_mem[i].softmute;
+            mm.slot[i].avc = s_mode_mem[i].avc;
+            mm.slot[i].squelch_on = s_mode_mem[i].squelch_on;
+            mm.slot[i].squelch_type = s_mode_mem[i].squelch_type;
+            mm.slot[i].squelch_thr = s_mode_mem[i].squelch_thr;
+            mm.slot[i].bfo = s_mode_mem[i].bfo;
+            mm.slot[i].hicut = s_mode_mem[i].hicut;
+        }
+        storage_save_modemem(&mm);
+
+        storage_quick_t q = { STORAGE_MAGIC_QUICK, s_quick_mask };
+        storage_save_quick(&q);
     }
     if (e_ext != ESP_OK || e_cfg != ESP_OK || e_pre != ESP_OK ||
         e_ats != ESP_OK || e_rfg != ESP_OK || e_fsm != ESP_OK) {
@@ -200,9 +234,8 @@ void restore_settings(const storage_settings_t *cfg)
     s_brightness = (cfg->brightness <= 100) ? cfg->brightness : 100;
     s_auto_bright = (cfg->flags & 0x08) != 0;
     s_theme = (uint8_t)((cfg->flags >> 4) & 0x07);
-    /* 단일 Slate 테마: 예전 팔레트 번호는 모두 0 으로 접고, 커스텀 레이아웃만
-       따로 유지한다. */
-    if (s_theme != UI_THEME_CUSTOM) {
+    /* 다크 테마 4종(0..3): 범위 밖은 기본 Clover(0), 커스텀 레이아웃(6)은 유지 */
+    if (s_theme != UI_THEME_CUSTOM && s_theme >= UI_THEME_COUNT) {
         s_theme = 0;
     }
     s_rds_on = (cfg->flags & 0x01) != 0;
@@ -228,11 +261,43 @@ void restore_settings(const storage_settings_t *cfg)
             /* -1 = 대역 기본, 그 외는 해당 밴드 모드의 스텝 목록 범위 */
             s_band_step[i] = (v >= 0 && v < maxn) ? (int8_t)v : -1;
         }
+        /* 새 밴드별 상태(스템+모드): 있으면 덮어쓴다 (없으면 구 stystem 유지) */
+        storage_bandmem_t bm;
+        if (storage_load_bandmem(&bm) == ESP_OK) {
+            for (int i = 0; i < STORAGE_BAND_MEM; ++i) {
+                int v = bm.step_idx[i];
+                int maxn = step_count(mode_slot(band_table[i].default_mode));
+                s_band_step[i] = (v >= 0 && v < maxn) ? (int8_t)v : -1;
+                s_band_mode[i] = (bm.mode[i] <= RADIO_MODE_USB) ? bm.mode[i] : 0;
+            }
+            s_band_mode_valid = bm.mode_valid & 0xFFFFu;
+        }
     }
     {
         storage_quick_t qcfg;
         storage_load_quick(&qcfg);
-        s_quick_mask = qcfg.mask;
+        /* v1 4개 퀵 기본값(0x000F)은 새 11개 목록의 '전부 켬'으로 이전 */
+        s_quick_mask = state_quick_mask_migrate(qcfg.mask);
+    }
+    {
+        storage_modemem_t mm;
+        if (storage_load_modemem(&mm) == ESP_OK) {
+            for (int i = 0; i < 4; ++i) {
+                memset(&s_mode_mem[i], 0, sizeof(s_mode_mem[i]));
+                s_mode_mem[i].valid = mm.slot[i].valid;
+                s_mode_mem[i].bw = mm.slot[i].bw;
+                s_mode_mem[i].agc = mm.slot[i].agc;
+                s_mode_mem[i].rfgain = mm.slot[i].rfgain;
+                s_mode_mem[i].softmute = mm.slot[i].softmute;
+                s_mode_mem[i].avc = mm.slot[i].avc;
+                s_mode_mem[i].squelch_on = mm.slot[i].squelch_on;
+                s_mode_mem[i].squelch_type = mm.slot[i].squelch_type;
+                s_mode_mem[i].squelch_thr = mm.slot[i].squelch_thr;
+                s_mode_mem[i].bfo = mm.slot[i].bfo;
+                s_mode_mem[i].hicut = mm.slot[i].hicut;
+                state_mode_mem_sanitize(&s_mode_mem[i], i);
+            }
+        }
     }
     storage_load_ext(&s_ext);
     if (s_ext.agc_on >= 9 && s_ext.agc_on <= 47) {

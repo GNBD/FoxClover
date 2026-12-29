@@ -105,9 +105,14 @@ void ui_draw_eibi_app(int cursor, bool ready, int entries)
         snprintf(buf, sizeof(buf), "STORED  %d entries", entries);
         display_draw_text(16, 30, buf, DISPLAY_FONT_SMALL, UI_OK, UI_PANEL,
                           DISPLAY_DATUM_TL);
+    } else if (eibi_db_old()) {
+        /* 예전 레코드 형식(버전/크기 다름)은 읽지 않고 재다운로드를 안내 */
+        display_draw_text(16, 30, tr("OLD DB - DOWNLOAD AGAIN"),
+                          DISPLAY_FONT_SMALL, UI_WARN, UI_PANEL,
+                          DISPLAY_DATUM_TL);
     } else {
-        display_draw_text(16, 30, "NO SCHEDULE", DISPLAY_FONT_SMALL, UI_MUTED,
-                          UI_PANEL, DISPLAY_DATUM_TL);
+        display_draw_text(16, 30, tr("NO SCHEDULE"), DISPLAY_FONT_SMALL,
+                          UI_MUTED, UI_PANEL, DISPLAY_DATUM_TL);
     }
     display_draw_text(16, 48, "shortwave broadcast schedule", DISPLAY_FONT_TINY,
                       UI_MUTED, UI_PANEL, DISPLAY_DATUM_TL);
@@ -437,9 +442,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 1) {
         about_mark(UI_W / 2, 46);
-        display_draw_text(UI_W / 2, 64, UI_BRAND_NAME,
-                          DISPLAY_FONT_SMALL, UI_ACC_HI, UI_PANEL,
-                          DISPLAY_DATUM_TC);
+        ui_draw_brand(UI_W / 2, 64, (int)DISPLAY_FONT_SMALL, UI_PANEL);
         display_fill_rect(64, 78, 192, 1, UI_LINE);
 
         char buf[64];
@@ -489,33 +492,39 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
         flashfs_info(&tot, &used);
         uint32_t up = now_ms() / 1000u;
 
-        display_draw_text(24, 32, "LIVE", DISPLAY_FONT_TINY, UI_ACC_HI,
+        display_draw_text(24, 30, "LIVE", DISPLAY_FONT_TINY, UI_ACC_HI,
                           UI_PANEL, DISPLAY_DATUM_TL);
-        display_draw_text(UI_W - 24, 32, "1 s refresh", DISPLAY_FONT_TINY,
+        display_draw_text(UI_W - 24, 30, "1 s refresh", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_PANEL, DISPLAY_DATUM_TR);
-        display_fill_rect(24, 44, UI_W - 48, 1, UI_LINE);
+        display_fill_rect(24, 40, UI_W - 48, 1, UI_LINE);
 
         snprintf(row, sizeof(row), "SRAM    %u / %u KB",
                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                  (unsigned)(heap_caps_get_total_size(MALLOC_CAP_INTERNAL) / 1024));
-        display_draw_text(24, 50, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 44, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+                          DISPLAY_DATUM_TL);
+        /* 내부 RAM 여유 / 가장 큰 연속 블록 — 간헐적 RAM 압박을 한눈에 */
+        snprintf(row, sizeof(row), "INT     %u / %u KB  FREE/BLK",
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                 (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+        display_draw_text(24, 55, row, DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(row, sizeof(row), "PSRAM   %u / %u KB",
                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
                  (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024));
-        display_draw_text(24, 62, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 66, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(row, sizeof(row), "/flash  %u / %u KB",
                  (unsigned)(used / 1024), (unsigned)(tot / 1024));
-        display_draw_text(24, 74, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 77, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(row, sizeof(row), "CPU     %d MHz", s_cpu_mhz);
-        display_draw_text(24, 86, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 88, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(row, sizeof(row), "UPTIME  %02u:%02u:%02u",
                  (unsigned)(up / 3600u), (unsigned)((up / 60u) % 60u),
                  (unsigned)(up % 60u));
-        display_draw_text(24, 98, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 99, row, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         if (s_batt.millivolt > 0) {
             snprintf(row, sizeof(row), "BATT    %u.%02u V  %u%%",
@@ -531,11 +540,11 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
         snprintf(row, sizeof(row), "WI-FI   %s",
                  (ip && ip[0]) ? ip : "not connected");
         fit_text(val, sizeof(val), row, DISPLAY_FONT_TINY, UI_W - 48);
-        display_draw_text(24, 122, val, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
+        display_draw_text(24, 121, val, DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                           DISPLAY_DATUM_TL);
         snprintf(buf, sizeof(buf), "%s  %s", app_version(), app_build_no());
         fit_text(val, sizeof(val), buf, DISPLAY_FONT_TINY, UI_W - 48);
-        display_draw_text(24, 136, val, DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
+        display_draw_text(24, 132, val, DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TL);
 
         display_draw_text(UI_W / 2, UI_H - 10,

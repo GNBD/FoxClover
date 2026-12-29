@@ -28,8 +28,24 @@ static const char *TAG = "eibi";
 #define EIBI_BIN  "/flash/eibi.bin"
 #define EIBI_TMP  "/flash/eibi.tmp"
 
-#define EIBI_FILE_VERSION 2u
+#define EIBI_FILE_VERSION 3u   /* v3: ITU + site code 추가 (v2 파일은 재다운로드) */
 static const char EIBI_MAGIC[4] = {'E', 'I', 'B', 'I'};
+
+static volatile int s_fail_code = EIBI_FAIL_NONE;
+static volatile int s_fail_http;
+
+int eibi_fail_code(void) { return s_fail_code; }
+int eibi_fail_http(void) { return s_fail_http; }
+
+void eibi_fail_msg(char *out, size_t n)
+{
+    eibi_fail_str(s_fail_code, s_fail_http, out, n);
+}
+
+static void eibi_fail(int code)
+{
+    s_fail_code = code;
+}
 
 typedef struct __attribute__((packed)) {
     char     magic[4];
@@ -65,190 +81,26 @@ bool eibi_available(void)
     return ok;
 }
 
-static int eibi_wday(const char *s)
+/* 예전 버전의 DB 가 남아 있는지 (헤더 magic 은 맞는데 버전/레코드 크기가 다름).
+   이런 파일은 읽지 않고 재다운로드를 안내한다. */
+bool eibi_db_old(void)
 {
-    static const char *const names[7] = {
-        "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"
-    };
-    for (int i = 0; i < 7; ++i) {
-        if (s[0] == names[i][0] && s[1] == names[i][1]) {
-            return i;
-        }
+    FILE *f = fopen(EIBI_BIN, "rb");
+    if (!f) {
+        return false;
     }
-    return -1;
-}
-
-static int eibi_month(const char *s)
-{
-    static const char *const names[12] = {
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    };
-    for (int i = 0; i < 12; ++i) {
-        if (strncmp(s, names[i], 3) == 0) {
-            return i + 1;
-        }
-    }
-    return 0;
-}
-
-static void eibi_parse_days(const char *raw, eibi_rec_t *out)
-{
-    char d[8];
-    size_t n = strlen(raw);
-    if (n > 7) {
-        n = 7;
-    }
-    memcpy(d, raw, n);
-    d[n] = '\0';
-
-    char *p = d;
-    while (*p == ' ') {
-        ++p;
-    }
-    char *q = p + strlen(p);
-    while (q > p && q[-1] == ' ') {
-        *--q = '\0';
-    }
-
-    out->days = 0x7F;
-    out->week = 0;
-    out->month = 0;
-    out->day = 0;
-    if (!*p) {
-        return;
-    }
-
-    size_t len = strlen(p);
-
-    /* Last7 = last Sunday, 1.Fr = first Friday, 24Oct = exact date. */
-    if (len == 5 && strncmp(p, "Last", 4) == 0 &&
-        p[4] >= '1' && p[4] <= '7') {
-        out->days = (uint8_t)(1u << (p[4] - '1'));
-        out->week = 0xFF;
-        return;
-    }
-    if (len == 4 && p[1] == '.' && p[0] >= '1' && p[0] <= '5') {
-        int wd = eibi_wday(p + 2);
-        if (wd >= 0) {
-            out->days = (uint8_t)(1u << wd);
-            out->week = (uint8_t)(p[0] - '0');
-            return;
-        }
-    }
-    if (isdigit((unsigned char)p[0])) {
-        char *end = NULL;
-        long dd = strtol(p, &end, 10);
-        int mm = (end && *end) ? eibi_month(end) : 0;
-        if (mm && dd >= 1 && dd <= 31) {
-            out->month = (uint8_t)mm;
-            out->day = (uint8_t)dd;
-            return;
-        }
-    }
-
-    bool numeric = true;
-    uint8_t mask = 0;
-    for (size_t i = 0; i < len; ++i) {
-        if (p[i] < '1' || p[i] > '7') {
-            numeric = false;
-            break;
-        }
-        mask |= (uint8_t)(1u << (p[i] - '1'));
-    }
-    if (numeric && mask) {
-        out->days = mask;
-        return;
-    }
-
-    bool valid = true;
-    mask = 0;
-    for (size_t i = 0; i < len;) {
-        if (p[i] == ',' || p[i] == ' ') {
-            ++i;
-            continue;
-        }
-        int a = eibi_wday(p + i);
-        if (a < 0) {
-            valid = false;
-            break;
-        }
-        i += 2;
-        if (i < len && p[i] == '-') {
-            int b = (i + 2 < len) ? eibi_wday(p + i + 1) : -1;
-            if (b < 0) {
-                valid = false;
-                break;
-            }
-            i += 3;
-            for (int wd = a;; wd = (wd + 1) % 7) {
-                mask |= (uint8_t)(1u << wd);
-                if (wd == b) {
-                    break;
-                }
-            }
-        } else {
-            mask |= (uint8_t)(1u << a);
-        }
-    }
-    if (valid && mask) {
-        out->days = mask;
-    }
+    eibi_file_hdr_t h;
+    bool old = (fread(&h, 1, sizeof(h), f) == sizeof(h)) &&
+               memcmp(h.magic, EIBI_MAGIC, sizeof(EIBI_MAGIC)) == 0 &&
+               (h.version != EIBI_FILE_VERSION ||
+                h.rec_size != sizeof(eibi_rec_t));
+    fclose(f);
+    return old;
 }
 
 bool eibi_parse_line(char *line, eibi_rec_t *out)
 {
-    if (!line || !out || strlen(line) < 34) {
-        return false;
-    }
-
-    char fs[15];
-    char ts[10];
-    char ds[8];
-    char nm[33];
-    memcpy(fs, line, 14);
-    memcpy(ts, line + 14, 9);
-    memcpy(ds, line + 23, 7);
-    fs[14] = '\0';
-    ts[9] = '\0';
-    ds[7] = '\0';
-    snprintf(nm, sizeof(nm), "%s", line + 34);
-
-    int f = atoi(fs);
-    if (f <= 0) {
-        return false;
-    }
-    int sh, sm, eh, em;
-    if (sscanf(ts, "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) {
-        return false;
-    }
-    if (strstr(nm, "Jammer") != NULL) {
-        return false;
-    }
-
-    char *p = nm;
-    while (*p == ' ' || *p == '\t') {
-        ++p;
-    }
-    char *q = p + strlen(p);
-    while (q > p && (q[-1] == ' ' || q[-1] == '\t')) {
-        *--q = '\0';
-    }
-    for (char *t = p; *t; ++t) {
-        unsigned char c = (unsigned char)*t;
-        if (c < 32 || c > 126) {
-            *t = ' ';
-        }
-    }
-
-    out->freq = (uint16_t)(f > 65535 ? 65535 : f);
-    out->sh = (uint8_t)(sh > 24 ? 24 : sh);
-    out->sm = (uint8_t)(sm > 59 ? 59 : sm);
-    out->eh = (uint8_t)(eh > 24 ? 24 : eh);
-    out->em = (uint8_t)(em > 59 ? 59 : em);
-    eibi_parse_days(ds, out);
-    snprintf(out->name, sizeof(out->name), "%s", p);
-    return true;
+    return eibi_parse_line_p(line, out);
 }
 
 typedef struct {
@@ -290,12 +142,24 @@ static void eibi_bridge_cb(const uint8_t *data, int len, void *ctx)
     eibi_feed((eibi_ctx_t *)ctx, (const char *)data, len);
 }
 
+#define EIBI_URL "http://www.eibispace.de/dx/eibi.txt"
+
+/* STA 연결 상태이면 직접 HTTP 를 쓴다 (BLE 브리지는 느리다).
+   STA 가 없을 때만 net_bridge(BLE) 로 내려간다. AP+STA 모드(3)도 STA 로 인정. */
+static bool eibi_sta_ready(void)
+{
+    return s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3);
+}
+
 void eibi_task(void *arg)
 {
     (void)arg;
     ESP_LOGI(TAG, "EiBi download start");
     s_eibi_state = 1;
+    s_fail_http = 0;
+    eibi_fail(EIBI_FAIL_NONE);
     if (eibi_fs_mount() != ESP_OK) {
+        eibi_fail(EIBI_FAIL_FS_ERR);
         s_eibi_state = 3;
         vTaskDelete(NULL);
         return;
@@ -303,6 +167,7 @@ void eibi_task(void *arg)
 
     FILE *f = fopen(EIBI_TMP, "wb");
     if (!f) {
+        eibi_fail(EIBI_FAIL_FS_ERR);
         s_eibi_state = 3;
         vTaskDelete(NULL);
         return;
@@ -316,6 +181,7 @@ void eibi_task(void *arg)
     if (fwrite(&hdr, sizeof(hdr), 1, f) != 1) {
         fclose(f);
         remove(EIBI_TMP);
+        eibi_fail(EIBI_FAIL_WRITE_ERR);
         s_eibi_state = 3;
         vTaskDelete(NULL);
         return;
@@ -325,56 +191,91 @@ void eibi_task(void *arg)
     int expected = -1;
     bool ok = false;
     eibi_ctx_t ectx = { .f = f, .ll = 0, .recs = 0 };
+    s_eibi_bytes = 0;
 
-    if (net_bridge_available()) {
-        int got = net_bridge_fetch("http://www.eibispace.de/dx/eibi.txt",
-                                   eibi_bridge_cb, &ectx, 40000);
+    if (eibi_sta_ready()) {
+        esp_http_client_config_t cfg = {
+            .url = EIBI_URL,
+            .timeout_ms = 30000,
+            .buffer_size = 2048,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+        };
+        bool opened = false;
+        for (int attempt = 0; attempt < 2 && !opened; ++attempt) {
+            esp_http_client_handle_t c = esp_http_client_init(&cfg);
+            if (!c) {
+                eibi_fail(EIBI_FAIL_LOW_MEM);
+                break;
+            }
+            if (esp_http_client_open(c, 0) == ESP_OK) {
+                opened = true;
+                esp_http_client_fetch_headers(c);
+                int status = esp_http_client_get_status_code(c);
+                expected = (int)esp_http_client_get_content_length(c);
+                ESP_LOGI(TAG, "EiBi HTTP %d, len %d (try %d)", status,
+                         expected, attempt + 1);
+                if (status != 200) {
+                    s_fail_http = status;
+                    eibi_fail(EIBI_FAIL_HTTP);
+                } else {
+                    static char buf[2048];
+                    int n = 0;
+                    while ((n = esp_http_client_read(c, buf, sizeof(buf))) > 0) {
+                        s_eibi_bytes += n;
+                        eibi_feed(&ectx, buf, n);
+                    }
+                    recs = ectx.recs;
+                    if (n < 0) {
+                        eibi_fail(EIBI_FAIL_TIMEOUT);
+                    } else if (expected > 0 && s_eibi_bytes < expected) {
+                        eibi_fail(EIBI_FAIL_TIMEOUT);
+                    } else if (recs == 0) {
+                        eibi_fail(EIBI_FAIL_PARSE_0);
+                    } else {
+                        ok = true;
+                    }
+                }
+            } else {
+                eibi_fail(EIBI_FAIL_TIMEOUT);
+                /* 첫 시도 실패: 잠깐 쉬었다 한 번 더 */
+                if (attempt == 0) {
+                    vTaskDelay(pdMS_TO_TICKS(600));
+                }
+            }
+            esp_http_client_close(c);
+            esp_http_client_cleanup(c);
+            if (!opened || ectx.werr) {
+                /* 실패한 시도에서 이미 쓴 레코드가 있으면 두 번째 시도는 파일을
+                   처음부터 다시 써야 한다 → 단순화: 재시도는 첫 연결 실패
+                   (레코드 0)일 때만이라 파일 위치가 그대로다. */
+                if (ectx.recs > 0) {
+                    break;
+                }
+            }
+        }
+    } else if (net_bridge_available()) {
+        int got = net_bridge_fetch(EIBI_URL, eibi_bridge_cb, &ectx, 40000);
         if (got > 0) {
             s_eibi_bytes = got;
             recs = ectx.recs;
-            ok = recs > 0;
+            if (recs > 0) {
+                ok = true;
+            } else {
+                eibi_fail(EIBI_FAIL_PARSE_0);
+            }
+        } else {
+            eibi_fail(EIBI_FAIL_TIMEOUT);
         }
         ESP_LOGI(TAG, "EiBi bridge len=%d entries=%d", got, recs);
     } else {
-    esp_http_client_config_t cfg = {
-        .url = "http://www.eibispace.de/dx/eibi.txt",
-        .timeout_ms = 20000,
-        .buffer_size = 4096,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-    };
-    esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    ok = (c && esp_http_client_open(c, 0) == ESP_OK);
-    if (ok) {
-        esp_http_client_fetch_headers(c);
-        int status = esp_http_client_get_status_code(c);
-        expected = (int)esp_http_client_get_content_length(c);
-        ESP_LOGI(TAG, "EiBi HTTP %d, len %d", status,
-                 (int)esp_http_client_get_content_length(c));
-        if (status != 200) {
-            ok = false;
-        } else {
-        static char buf[2048];
-        int n;
-        while ((n = esp_http_client_read(c, buf, sizeof(buf))) > 0) {
-            s_eibi_bytes += n;
-            eibi_feed(&ectx, buf, n);
-        }
-        recs = ectx.recs;
-        if (n < 0 || (expected > 0 && s_eibi_bytes < expected)) {
-            ok = false;
-        }
-        }
-    }
-    if (c) {
-        esp_http_client_close(c);
-        esp_http_client_cleanup(c);
-    }
+        eibi_fail(EIBI_FAIL_NO_NET);
     }
     {
         long wpos = ftell(f);
         int ferr = ferror(f);
         if (ferr || ectx.werr) {
             ok = false;         /* 잘린 DB 를 커밋하지 않는다 */
+            eibi_fail(EIBI_FAIL_WRITE_ERR);
         }
         ESP_LOGI(TAG, "EiBi write pos=%ld err=%d bytes=%d", wpos, ferr,
                  s_eibi_bytes);
@@ -383,6 +284,7 @@ void eibi_task(void *arg)
 
     if (ok && recs == 0) {
         ok = false;
+        eibi_fail(EIBI_FAIL_PARSE_0);
     }
     if (ok) {
         ESP_LOGI(TAG, "EiBi download done (%d entries)", recs);
@@ -397,22 +299,24 @@ void eibi_task(void *arg)
             }
             ESP_LOGI(TAG, "EiBi renamed, size=%ld fopen=%d", sz, chk != NULL);
             s_eibi_state = 2;
-        } else {
-            ESP_LOGW(TAG, "EiBi rename failed");
-            remove(EIBI_TMP);
-            s_eibi_state = 3;
+            vTaskDelete(NULL);
+            return;
         }
-    } else {
-        remove(EIBI_TMP);
-        s_eibi_state = 3;
+        ESP_LOGW(TAG, "EiBi rename failed");
+        eibi_fail(EIBI_FAIL_RENAME_ERR);
     }
+    remove(EIBI_TMP);
+    s_eibi_state = 3;
     vTaskDelete(NULL);
 }
 
 void eibi_download_start(void)
 {
-    if (!(s_sta_connected && s_wifi_mode == 2) && !net_bridge_available()) {
-        toast("WI-FI FIRST");
+    s_fail_http = 0;
+    eibi_fail(EIBI_FAIL_NONE);
+    if (!eibi_sta_ready() && !net_bridge_available()) {
+        eibi_fail(EIBI_FAIL_NO_NET);
+        toast("NO NET");
         return;
     }
     if (s_eibi_state == 1) {
@@ -420,8 +324,16 @@ void eibi_download_start(void)
         return;
     }
     s_eibi_state = 1;
-    if (xTaskCreate(eibi_task, "eibi", 10240, NULL, 5, NULL) != pdPASS) {
+    /* 내부 RAM 스택 최소화: 8 KB 로 시도(첫 펌웨어 10 KB), 실패 시 6 KB.
+       (스택은 내부 RAM — 플래시를 읽는 HTTP/파일 호출과 함께 안전) */
+    BaseType_t rc = xTaskCreate(eibi_task, "eibi", 8192, NULL, 5, NULL);
+    if (rc != pdPASS) {
+        rc = xTaskCreate(eibi_task, "eibi", 6144, NULL, 5, NULL);
+    }
+    if (rc != pdPASS) {
         s_eibi_state = 3;
+        eibi_fail(EIBI_FAIL_LOW_MEM);
+        return;
     }
     toast("EIBI DL...");
 }
@@ -650,11 +562,7 @@ int eibi_lookup(uint16_t freq, int64_t utc, char *out, size_t n)
 
 static void eibi_trim(char *s)
 {
-    size_t n = strlen(s);
-    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' ||
-                     s[n - 1] == '\r' || s[n - 1] == '\n')) {
-        s[--n] = '\0';
-    }
+    eibi_trim_p(s);
 }
 
 int eibi_lookup_entries(uint16_t freq, int64_t utc, eibi_entry_t *out, int max)
@@ -717,6 +625,28 @@ int eibi_lookup_entries(uint16_t freq, int64_t utc, eibi_entry_t *out, int max)
             eibi_trim(e.lang);
             eibi_trim(e.target);
             if (e.station[0] == '\0') {
+                continue;
+            }
+            /* ITU 국가 코드 + 송신소 사이트 코드 (eibi.txt v3 레코드) */
+            char it[4] = {0};
+            memcpy(it, rec.itu, sizeof(rec.itu));
+            it[3] = '\0';
+            eibi_trim(it);
+            snprintf(e.itu, sizeof(e.itu), "%s", it);
+            char st[8] = {0};
+            memcpy(st, rec.site, sizeof(rec.site));
+            st[7] = '\0';
+            eibi_trim(st);
+            snprintf(e.site, sizeof(e.site), "%s", st);
+            /* 같은 방송국이 여러 번 나오면 한 번만 */
+            bool dup = false;
+            for (int k = 0; k < count; ++k) {
+                if (strcmp(out[k].station, e.station) == 0) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (dup) {
                 continue;
             }
             if (count < max) {

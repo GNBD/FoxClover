@@ -174,6 +174,8 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 ## 사전 빌드 펌웨어 굽기
 
+> **가장 쉬운 방법 (브라우저 + DBFM v4.3.8):** Chrome 또는 Edge에서 **[gnbdatsmini.netlify.app](https://gnbdatsmini.netlify.app/)**에 접속하면 Web Serial로 **DBFM v4.3.8** 듀얼부트 리커버리와 함께 원클릭으로 설치할 수 있습니다.
+
 사전 빌드 이미지는 [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/main/v2/prebuilt)에 있으며, `v2/`를 ESP-IDF v5.5.2(`esp32s3`)로 빌드한 것입니다. **eFuse, Secure Boot, Flash Encryption은 사용하지 않습니다.**
 
 | 파일 | 플래시 주소 | 크기 | SHA-256 |

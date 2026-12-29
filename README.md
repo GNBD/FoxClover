@@ -174,6 +174,8 @@ All four are dark for eye comfort and low display RF noise.
 
 ## Flash Prebuilt Firmware
 
+> **Easiest option (Browser + DBFM v4.3.8):** Flash FoxClover together with **DBFM v4.3.8** dual-boot recovery right from Chrome or Edge via Web Serial at **[gnbdatsmini.netlify.app](https://gnbdatsmini.netlify.app/)**.
+
 Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/main/v2/prebuilt), built from `v2/` with ESP-IDF v5.5.2 (`esp32s3`). **eFuse, Secure Boot and Flash Encryption are never touched.**
 
 | File | Flash offset | Size | SHA-256 |

@@ -46,7 +46,7 @@ static const char *BLE_TAG = "ble";
 #define NUS_TX_UUID   0x9E,0xCA,0xDC,0x24,0x0E,0xE5,0xA9,0xE0, \
                       0x93,0xF3,0xA3,0xB5,0x03,0x00,0x40,0x6E
 
-#define DEVICE_NAME   "miniradio"
+#define DEVICE_NAME   "FoxClover"
 
 /* ---- 상태 (0=끊김, 1=연결중, 2=연결완료) ---- */
 static volatile int s_state;          /* 마지막으로 알린 상태 */

@@ -12,6 +12,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
+#include <math.h>
 #include "display.h"
 #include "ui.h"
 #include "ui_custom.h"
@@ -383,25 +384,84 @@ void ui_draw_choice(const char *title, const char *sub,
     ui_topbar_draw(NULL, NULL);
 }
 
-/* About 화면 전용 작은 도형 마크: 네잎클로버(초록) + 여우귀(보조색 테두리).
-   순수 도형만 — 글자·이름 없음. */
+/* About 화면 전용 도형 마크 (Option C "Badge + Wave Arcs").
+   라운드 배지(UI_BG/UI_LINE) 안에 여우귀 지붕선(보조색), 네잎클로버(강조색),
+   좌우 라디오 웨이브 호(왼쪽 보조색 · 오른쪽 강조색)를 그린다.
+   순수 도형만 — 글자·이름 없음. 박스: cx±17, cy-17..cy+16 (34x34). */
+
+/* 2px 굵기 선: 같은 선을 수직 방향 (ox, oy) 만큼 1px 옮겨 한 번 더 그린다. */
+static void about_line2(int x0, int y0, int x1, int y1, int ox, int oy,
+                        uint16_t col)
+{
+    display_draw_line((int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, col);
+    display_draw_line((int16_t)(x0 + ox), (int16_t)(y0 + oy),
+                      (int16_t)(x1 + ox), (int16_t)(y1 + oy), col);
+}
+
+/* 짧은 원호: 중심 (cx,cy), 반지름 r, 각도 a0..a1 (도, 화면 좌표) 를
+   3도 간격의 polyline 으로 이어 그린다. */
+static void about_arc(int cx, int cy, int r, int a0, int a1, uint16_t col)
+{
+    int px = 0, py = 0, have = 0;
+    for (int deg = a0; deg <= a1; deg += 3) {
+        float t = (float)deg * 3.14159265f / 180.0f;
+        int qx = cx + (int)lroundf((float)r * cosf(t));
+        int qy = cy + (int)lroundf((float)r * sinf(t));
+        if (have) {
+            display_draw_line((int16_t)px, (int16_t)py,
+                              (int16_t)qx, (int16_t)qy, col);
+        }
+        px = qx;
+        py = qy;
+        have = 1;
+    }
+}
+
 static void about_mark(int cx, int cy)
 {
-    uint16_t g = UI_ACC;
-    uint16_t a = UI_ACCENT_ALT;
-    display_fill_circle((int16_t)(cx - 3), (int16_t)(cy - 2), 2, g);
-    display_fill_circle((int16_t)(cx + 3), (int16_t)(cy - 2), 2, g);
-    display_fill_circle((int16_t)(cx - 3), (int16_t)(cy + 3), 2, g);
-    display_fill_circle((int16_t)(cx + 3), (int16_t)(cy + 3), 2, g);
-    display_fill_rect((int16_t)(cx - 1), (int16_t)(cy + 5), 2, 5, g);
-    display_draw_line((int16_t)(cx - 20), (int16_t)(cy + 2),
-                      (int16_t)(cx - 13), (int16_t)(cy - 8), a);
-    display_draw_line((int16_t)(cx - 13), (int16_t)(cy - 8),
-                      (int16_t)(cx - 8), (int16_t)(cy + 2), a);
-    display_draw_line((int16_t)(cx + 20), (int16_t)(cy + 2),
-                      (int16_t)(cx + 13), (int16_t)(cy - 8), a);
-    display_draw_line((int16_t)(cx + 13), (int16_t)(cy - 8),
-                      (int16_t)(cx + 8), (int16_t)(cy + 2), a);
+    uint16_t g = UI_ACC;          /* clover green (theme accent) */
+    uint16_t a = UI_ACCENT_ALT;   /* lavender (secondary accent) */
+
+    /* 1) rounded-square badge: UI_BG fill + UI_LINE 1px outline (34x34, r7) */
+    display_fill_round_rect((int16_t)(cx - 17), (int16_t)(cy - 17), 34, 34, 7,
+                            UI_BG);
+    display_draw_round_rect((int16_t)(cx - 17), (int16_t)(cy - 17), 34, 34, 7,
+                            UI_LINE);
+
+    /* 2) subtle radio wave arcs: 2 short arcs each side (r 12, 15)
+          left  = UI_ACCENT_ALT (150..210 deg), right = UI_ACC (-30..+30 deg) */
+    about_arc(cx, cy, 12, -30, 30, g);
+    about_arc(cx, cy, 15, -30, 30, g);
+    about_arc(cx, cy, 12, 150, 210, a);
+    about_arc(cx, cy, 15, 150, 210, a);
+
+    /* 3) geometric fox-ear roofline, upper half, 2px stroke, UI_ACCENT_ALT:
+          outer base -> peak -> centre valley (left, then mirrored right) */
+    about_line2(cx - 10, cy - 2, cx - 5, cy - 13, 1, 0, a);
+    about_line2(cx - 5, cy - 13, cx, cy - 8, 1, 1, a);
+    about_line2(cx + 10, cy - 2, cx + 5, cy - 13, -1, 0, a);
+    about_line2(cx + 5, cy - 13, cx, cy - 8, -1, 1, a);
+    /* crisp 2px joins at both peaks and the centre valley */
+    display_fill_rect((int16_t)(cx - 6), (int16_t)(cy - 14), 3, 2, a);
+    display_fill_rect((int16_t)(cx + 4), (int16_t)(cy - 14), 3, 2, a);
+    display_fill_rect((int16_t)(cx - 2), (int16_t)(cy - 9), 4, 2, a);
+
+    /* 4) cute 4-leaf clover nestled below the ears, UI_ACC:
+          4 overlapping r3 circles at (±3,±3) + filled r3 centre circle
+          (solid centre, no tiny gap/crosshair in the middle) */
+    const int ly = cy + 4;
+    display_fill_circle((int16_t)(cx - 3), (int16_t)(ly - 3), 3, g);
+    display_fill_circle((int16_t)(cx + 3), (int16_t)(ly - 3), 3, g);
+    display_fill_circle((int16_t)(cx - 3), (int16_t)(ly + 3), 3, g);
+    display_fill_circle((int16_t)(cx + 3), (int16_t)(ly + 3), 3, g);
+    display_fill_circle((int16_t)cx, (int16_t)ly, 3, g);
+    /* tiny curved stem (4 px) */
+    display_draw_line((int16_t)cx, (int16_t)(ly + 6),
+                      (int16_t)cx, (int16_t)(ly + 7), g);
+    display_draw_line((int16_t)cx, (int16_t)(ly + 7),
+                      (int16_t)(cx + 1), (int16_t)(ly + 8), g);
+    display_draw_line((int16_t)(cx + 1), (int16_t)(ly + 8),
+                      (int16_t)(cx + 1), (int16_t)(ly + 9), g);
 }
 
 void ui_draw_about(const char *version, const char *idf, const char *build,
@@ -428,7 +488,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
 
         display_draw_text(142, 34, "GITHUB", DISPLAY_FONT_TINY, UI_ACC_HI,
                           UI_PANEL, DISPLAY_DATUM_TL);
-        display_draw_text(142, 50, "GNBD miniradio", DISPLAY_FONT_TINY,
+        display_draw_text(142, 50, "FoxClover", DISPLAY_FONT_TINY,
                           UI_FG, UI_PANEL, DISPLAY_DATUM_TL);
         display_draw_text(142, 68, "gnbdatsmini", DISPLAY_FONT_TINY,
                           UI_ACC, UI_PANEL, DISPLAY_DATUM_TL);

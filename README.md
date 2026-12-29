@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.0-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.0"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.1-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.1"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261229153510-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229153510">
+  <img src="https://img.shields.io/badge/Build-261229155625-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229155625">
 </p>
 
 <p align="center">
@@ -24,6 +24,15 @@
 FoxClover began as an attempt to squeeze every digital text decoder — CW, RTTY, PSK31, SSTV, FT8 and friends — into one firmware. On a tiny 320×170 pocket radio that turned out messy and half-baked, so we stopped pretending. Instead of shipping decoders that almost work, the project pivoted to what actually matters every time you pick the radio up: **pure listening, crisp reception, eye-friendly dark themes, fast buttery transitions, and practical DX tools that fit a tiny screen.**
 
 Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoders) is preserved untouched on the [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) branch, and its v1.2.33 release stays exactly as it was. FoxClover lives on `main` in [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2).
+
+## What's new in 2.1.1
+
+- **One name everywhere — FoxClover.** `PROJECT_NAME` / app descriptor `project_name` is now `foxclover` (the build produces `foxclover.bin`), and the remaining user-facing miniradio strings were unified: setup welcome, About, the add-on loading screen and the Morse beacon (`CQ DE FOXCLOVER`).
+- **About emblem** — the About page mark is now a rounded badge with a fox-ear roofline, four-leaf clover and radio wave arcs.
+- **BLE advertising name** is now **`FoxClover`** (was `miniradio`).
+- **Wi-Fi AP SSID** is now **`FoxClover`** (was `MINI-radio`).
+- **Prebuilt filenames**: `miniradio-v2.bin` → `foxclover.bin` and `miniradio-v2-merged.bin` → `foxclover-merged.bin`. The older `miniradio-v2*.bin` names were used up to 2.1.0.
+- The legacy embedded Web UI pages (`web.c` / `web_ui.h`) and generated web editor assets are untouched in 2.1.1 (they still carry old `MINI-radio` text) until the Web UI redesign.
 
 ## Screen Gallery
 
@@ -167,8 +176,8 @@ Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/m
 
 | File | Flash offset | Size | SHA-256 |
 |---|---|---|---|
-| [`miniradio-v2-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,621,840 B | `d241ddac070ecb0634942f9b20a3b8e314953e83fe4bb55d35eb65f714e2ac32` |
-| [`miniradio-v2.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2.bin) | `0x10000` — app0 / ota_0 | 2,556,304 B | `61daf5eeec4521017c303ead2bc01c1b0324233883a9c9c92bf1fa38da66b4eb` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,626,192 B | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,560,656 B | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
 
 > **Back up the full 16 MB flash before writing at `0x0`.**
 
@@ -180,17 +189,17 @@ esptool.py --chip esp32s3 -p <port> -b 460800 read_flash 0x0 0x1000000 flash-bac
 One-click image (bootloader + partition table + OTA data + app):
 
 ```sh
-esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 miniradio-v2-merged.bin
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 foxclover-merged.bin
 ```
 
 App partition only (App0 at `0x10000`):
 
 ```sh
-esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 miniradio-v2.bin
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 foxclover.bin
 ```
 
 - Flash: 16 MB, QIO, 80 MHz. Partition table: `nvs 0x9000 20K | otadata 0xE000 8K | app0 0x10000 3.5M | app1 0x390000 3.5M | ffat 0x710000 1.3M | recovery 0x860000 1.6M | littlefs 0xA00000 5.6M | …`
-- `PROJECT_NAME` remains `miniradio`, so the binary filenames stay `miniradio-v2*.bin` for compatibility.
+- `PROJECT_NAME` is `foxclover` from 2.1.1 on, so the images are `foxclover.bin` / `foxclover-merged.bin`; older `miniradio-v2*.bin` names were used up to 2.1.0. The BLE advertising name and the Wi-Fi AP SSID are both `FoxClover`.
 - Full details: [`v2/prebuilt/README.md`](https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md).
 
 ## Build from Source
@@ -223,7 +232,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.1.0 |
+| `main` | FoxClover 2.1.1 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

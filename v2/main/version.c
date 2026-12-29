@@ -32,7 +32,7 @@ const char *app_version_short(void)
 const char *app_project_name(void)
 {
     const esp_app_desc_t *d = esp_app_get_description();
-    return (d && d->project_name[0]) ? d->project_name : "miniradio";
+    return (d && d->project_name[0]) ? d->project_name : "FoxClover";
 }
 
 const char *app_idf_version(void)

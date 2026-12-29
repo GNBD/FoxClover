@@ -243,7 +243,7 @@ esp_err_t wifi_start_ap(void)
 {
     wifi_config_t wc;
     memset(&wc, 0, sizeof(wc));
-    snprintf((char *)wc.ap.ssid, sizeof(wc.ap.ssid), "MINI-radio");
+    snprintf((char *)wc.ap.ssid, sizeof(wc.ap.ssid), "FoxClover");
     wc.ap.ssid_len = (uint8_t)strlen((char *)wc.ap.ssid);
     wc.ap.channel = 1;
     snprintf((char *)wc.ap.password, sizeof(wc.ap.password), "%s",
@@ -266,7 +266,7 @@ esp_err_t wifi_start_apsta(void)
     wifi_config_t ap;
     wifi_config_t sta;
     memset(&ap, 0, sizeof(ap));
-    snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "MINI-radio");
+    snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "FoxClover");
     ap.ap.ssid_len = (uint8_t)strlen((char *)ap.ap.ssid);
     ap.ap.channel = 1;
     snprintf((char *)ap.ap.password, sizeof(ap.ap.password), "%s", s_ap_pass);

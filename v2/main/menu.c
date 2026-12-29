@@ -1071,7 +1071,7 @@ void opt_apply(int page, int item, int idx)
                 wifi_off();
                 toast("WIFI OFF");
             } else if (idx == 1) {
-                toast(wifi_start_ap() == ESP_OK ? "AP MINI-radio"
+                toast(wifi_start_ap() == ESP_OK ? "AP FoxClover"
                                                 : "WIFI ERR");
             } else if (idx == 2) {
                 if (s_wifi_ssid[0]) {

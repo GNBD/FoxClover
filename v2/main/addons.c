@@ -115,7 +115,7 @@ static const char EX_MORSE[] =
     "-- @type app\n"
     "-- @name Morse beacon\n"
     "-- CQ CQ CQ in 15 WPM, drawn as light flashes.\n"
-    "local msg = \"CQ DE MINIRADIO\"\n"
+    "local msg = \"CQ DE FOXCLOVER\"\n"
     "local dot = 80\n"
     "local code = {\n"
     "  C=\"-.-.\", Q=\"--.-\", D=\"-..\", E=\".\", M=\"--\", I=\"..\",\n"
@@ -617,7 +617,7 @@ void addons_loading_screen(const char *msg)
     }
     display_fill_screen(UI_BG);
     display_draw_text((int16_t)(UI_W / 2), (int16_t)(UI_H / 2 - 16),
-                      "MINI RADIO", DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+                      "FoxClover", DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                       DISPLAY_DATUM_TC);
     display_draw_text((int16_t)(UI_W / 2), (int16_t)(UI_H / 2),
                       msg ? msg : "LOADING...", DISPLAY_FONT_SMALL, UI_FG,

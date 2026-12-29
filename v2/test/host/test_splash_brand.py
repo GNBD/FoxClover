@@ -17,9 +17,13 @@ Checks:
      right colours; splash.c uses it and keeps the minimal layout (4 px bar,
      build number at the bottom only, no Loading / GNBD / version text).
   5. Setup welcome and About keep the fixed two-colour ui_draw_brand.
-  6. App version is 2.1.0 (PROJECT_VER in v2/CMakeLists.txt).
+  6. App version is 2.1.1 and the CMake project is foxclover (v2/CMakeLists.txt).
   7. FoxClover 2.1.0: the 4 px loading bar is replaced by a left-to-right
      colour wipe over the muted-grey wordmark (clip x = word_x .. +word_w*pct/100).
+  8. FoxClover 2.1.1 naming: BLE DEVICE_NAME "FoxClover", version.c fallback,
+     setup welcome / About "FoxClover", Morse beacon CQ DE FOXCLOVER, add-on
+     loading screen, Wi-Fi AP SSID + Wi-Fi screens/toasts; the legal line
+     "MIT - miniradio Contributors" stays untouched.
 
 Run:  python3 test/host/test_splash_brand.py
 """
@@ -286,10 +290,61 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.1.0")
+    print("[6] version 2.1.1")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.1.0")' in cm, 'PROJECT_VER is "2.1.0"')
-    check("project(miniradio VERSION 2.1.0)" in cm, "project version is 2.1.0")
+    check('set(PROJECT_VER "2.1.1")' in cm, 'PROJECT_VER is "2.1.1"')
+    check("project(foxclover VERSION 2.1.1)" in cm,
+          "project is foxclover, version 2.1.1")
+    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.1\.1\)\s*$", cm, re.M)
+          is not None, "PROJECT_NAME is foxclover")
+
+
+# ------------------------------------------------------------ 7. 2.1.1 naming
+def test_naming():
+    print("[7] FoxClover 2.1.1 naming (project / BLE / screens / add-on / AP SSID)")
+    ble = read(os.path.join(MAIN, "ble.c"))
+    check('#define DEVICE_NAME   "FoxClover"' in ble, "BLE DEVICE_NAME is FoxClover")
+    check('"miniradio"' not in ble, "BLE DEVICE_NAME no longer miniradio")
+    ver = read(os.path.join(MAIN, "version.c"))
+    check('? d->project_name : "FoxClover";' in ver,
+          "app_project_name() fallback is FoxClover")
+    setup = read(os.path.join(MAIN, "setup.c"))
+    check(setup.count('"FoxClover"') >= 2 and "GNBD miniradio" not in setup,
+          "setup welcome shows FoxClover")
+    misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
+    check('"FoxClover"' in misc and 'GNBD miniradio' not in misc,
+          "About (GitHub page) shows FoxClover")
+    check('"MIT - miniradio Contributors"' in misc,
+          "licence line 'MIT - miniradio Contributors' untouched")
+    addons = read(os.path.join(MAIN, "addons.c"))
+    check('CQ DE FOXCLOVER' in addons and 'CQ DE MINIRADIO' not in addons,
+          "Morse beacon sends CQ DE FOXCLOVER")
+    check('"MINI RADIO"' not in addons, "add-on loading screen no longer says MINI RADIO")
+    wifi = read(os.path.join(MAIN, "wifi.c"))
+    check('"FoxClover"' in wifi and 'MINI-radio' not in wifi,
+          "Wi-Fi AP SSID hardcoded to FoxClover")
+    for rel in ("ui/ui_wifi.c", "menu.c", "wifi_ui.c"):
+        check("MINI-radio" not in read(os.path.join(MAIN, rel)),
+              "%s uses the FoxClover AP SSID" % rel)
+
+    # About emblem (2.1.1 Option C "Badge + Wave Arcs")
+    code = strip_comments(misc)
+    i = code.find("static void about_mark(int cx, int cy)")
+    body = code[i:code.find("\n}", i)] if i >= 0 else ""
+    check(bool(body), "about_mark(int cx, int cy) present")
+    check("display_fill_round_rect" in body and "display_draw_round_rect" in body
+          and "34, 34, 7" in body, "about_mark: 34x34 rounded badge (r7) fill + outline")
+    check("about_arc(cx, cy, 12" in body and "about_arc(cx, cy, 15" in body
+          and body.count("about_arc(") >= 4, "about_mark: 2 wave arcs each side")
+    check("cosf(" in code and "sinf(" in code,
+          "about_arc: cos/sin polyline segments")
+    check(body.count("about_line2(") >= 4,
+          "about_mark: 2px fox-ear roofline stroke")
+    check(body.count("display_fill_circle(") >= 5,
+          "about_mark: 4 clover leaves + filled centre circle")
+    check("about_mark(UI_W / 2, 46)" in code, "About page places the mark at (UI_W/2, 46)")
+    check(46 - 17 > 24 and 46 + 16 < 64,
+          "34px emblem box (y 29..62) clears panel top y=24 and wordmark y=64")
 
 
 def main():
@@ -299,6 +354,7 @@ def main():
     test_draw(tokens, accs)
     test_brand_kept()
     test_version()
+    test_naming()
     if FAILS:
         print(f"\n{len(FAILS)} CHECK(S) FAILED")
         return 1

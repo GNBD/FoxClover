@@ -247,7 +247,7 @@ void wifi_app_action(void)
     case 1:
         if (wifi_start_ap() == ESP_OK) {
             s_ui.wifi_state = 1;
-            toast("AP MINI-radio");
+            toast("AP FoxClover");
         } else {
             toast("WIFI ERR");
         }

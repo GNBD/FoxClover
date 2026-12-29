@@ -331,7 +331,7 @@ void setup_mode(void)
 
     int welcome_sel = 0;
     (void)encoder_get_delta();
-    ui_draw_setup_welcome("GNBD miniradio", app_version(), 1, 6,
+    ui_draw_setup_welcome("FoxClover", app_version(), 1, 6,
                           welcome_sel);
     display_flush();
     while (1) {
@@ -339,7 +339,7 @@ void setup_mode(void)
         int wd = encoder_get_delta();
         if (wd) {
             welcome_sel = (welcome_sel + (wd > 0 ? 1 : -1) + 2) % 2;
-            ui_draw_setup_welcome("GNBD miniradio", app_version(), 1, 6,
+            ui_draw_setup_welcome("FoxClover", app_version(), 1, 6,
                                   welcome_sel);
             display_flush();
         }

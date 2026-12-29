@@ -977,8 +977,8 @@ def test_wiring():
         check(len(label) <= 4, "badge label %r fits the 46 px badge" % label)
 
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.1.0")' in cm and "project(miniradio VERSION 2.1.0)" in cm,
-          "PROJECT_VER is 2.1.0")
+    check('set(PROJECT_VER "2.1.1")' in cm and "project(foxclover VERSION 2.1.1)" in cm,
+          "PROJECT_VER is 2.1.1 (project foxclover)")
 
     # no forbidden names in new/changed sources
     forbidden = ["Pickle", "Claude", "Gemini", "ChatGPT", "OpenAI", "Anthropic",

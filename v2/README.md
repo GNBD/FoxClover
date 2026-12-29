@@ -1,8 +1,46 @@
-# FoxClover 2.1.0 (`v2/`)
+# FoxClover 2.1.1 (`v2/`)
 
 ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware source. See the repository root
 [README](../README.md) for the project direction, highlights, branch layout
 and flashing instructions.
+
+## 2.1.1 changes (since 2.1.0)
+
+* **Unified FoxClover naming**:
+  - `v2/CMakeLists.txt`: `project(foxclover VERSION 2.1.1)`, `PROJECT_VER "2.1.1"`.
+    The build now produces `build/foxclover.bin` and `esp_app_desc.project_name`
+    is `foxclover`. Build number `261229155625`.
+  - `main/version.c`: `app_project_name()` fallback `"FoxClover"`.
+  - `main/setup.c`: setup welcome title `"FoxClover"` (was `"GNBD miniradio"`).
+  - `main/ui/ui_misc.c`: About GitHub page `"FoxClover"`. The legal line
+    `"MIT - miniradio Contributors"` and every `Copyright (c) miniradio
+    Contributors` header are untouched.
+  - `main/addons.c`: the Morse beacon sends `CQ DE FOXCLOVER`; the add-on
+    loading screen reads `FoxClover` (was `MINI RADIO`).
+  - `main/ble.c`: `DEVICE_NAME "FoxClover"` (BLE advertising name).
+  - `main/wifi.c` + `ui/ui_wifi.c` + `menu.c` + `wifi_ui.c`: Wi-Fi AP SSID is
+    now `FoxClover` (was `MINI-radio`) and the Wi-Fi screens/toasts show it.
+* **About emblem (Option C "Badge + Wave Arcs")** — `about_mark()` in
+  `main/ui/ui_misc.c` replaces the old 4-dot + stick-triangle mark with a
+  34x34 rounded badge (`UI_BG` fill, `UI_LINE` 1 px outline, r 7): left/right
+  radio wave arcs (two arcs per side, r 12 / 15, 3-degree cos/sin polylines;
+  left `UI_ACCENT_ALT`, right `UI_ACC`), a 2 px fox-ear roofline in
+  `UI_ACCENT_ALT` and a 4-leaf clover in `UI_ACC` (four r 3 circles at
+  (+-3,+-3) + filled r 3 centre circle + 4 px curved stem). The 34x34 box
+  (y 29..62) clears the panel top (y 24) and the `FoxClover` wordmark (y 64).
+* **Prebuilt images renamed**: `prebuilt/foxclover.bin` (app, `0x10000`) and
+  `prebuilt/foxclover-merged.bin` (full, `0x0`); the old `miniradio-v2*.bin`
+  files were removed. `bootloader.bin` and `partition-table.bin` are unchanged
+  (the merged image is assembled with the unchanged prebuilt bootloader).
+* **Not touched**: `web.c` / `web_ui.h` (legacy embedded Web UI still carries
+  `MINI-radio` text; separate Web UI phase), generated
+  `ui/ui_editor_assets.c`, `ui_boot_reveal()` timing, `sdkconfig`
+  (`sha256 bdfe37a0...f976`), no eFuse / Secure Boot / Flash Encryption.
+* **Host tests**: `test_splash_brand.py` checks 2.1.1 + `project(foxclover ...)`,
+  BLE `DEVICE_NAME "FoxClover"`, setup/About `FoxClover`, `CQ DE FOXCLOVER`,
+  the add-on loading screen, the Wi-Fi AP SSID and the emblem primitives/box
+  fit; `test_v210_bands.py` version assertion updated to 2.1.1. All 6 suites
+  pass (EXIT=0).
 
 ## 2.1.0 changes (since 2.0.1)
 
@@ -151,8 +189,11 @@ The build number (`app_build_no`) comes from the ESP app descriptor time
 before building to stamp a fresh build number.
 
 `merge-bin` writes `build/merged-binary.bin`, copied to
-`prebuilt/miniradio-v2-merged.bin` (see [prebuilt/README.md](prebuilt/README.md)
-for offsets, sizes and SHA-256).
+`prebuilt/foxclover.bin`; the shipped `prebuilt/foxclover-merged.bin` is
+assembled at `0x0` from the unchanged `prebuilt/bootloader.bin`,
+`prebuilt/partition-table.bin`, `build/ota_data_initial.bin` and the new
+`prebuilt/foxclover.bin` (see [prebuilt/README.md](prebuilt/README.md) for
+offsets, sizes and SHA-256).
 
 ## Layout
 
@@ -169,7 +210,8 @@ v2/
   docs/            ui.md, known-issues.md, lua-api.md, screenshots/
   prebuilt/        flashable images
   test/host/       host checks (swap565, hero size, Phase 3 pure logic,
-                   theme-reactive splash wordmark, 2.0.1 fixes, 2.1.0 Bands)
+                   theme-reactive splash wordmark, 2.0.1 fixes, 2.1.0 Bands,
+                   2.1.1 naming + About emblem)
 ```
 
 ## Notes

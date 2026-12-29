@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.0-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.0"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.1-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.1"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261229153510-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229153510">
+  <img src="https://img.shields.io/badge/Build-261229155625-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229155625">
 </p>
 
 <p align="center">
@@ -24,6 +24,15 @@
 FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다. 지금은 라디오를 들 때 실제로 중요한 것에 집중합니다 — **순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.**
 
 아무것도 버리지 않았습니다. 예전 `miniradio` 라인(v1.2.33, 디코더 포함)은 [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다. FoxClover는 `main`의 [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2)에 있습니다.
+
+## 2.1.1 새 소식
+
+- **이름을 전부 FoxClover로 통일** — `PROJECT_NAME`과 앱 디스크립터의 `project_name`이 `foxclover`가 되어 빌드 결과가 `foxclover.bin`입니다. 남아 있던 사용자 표시 문자열도 통일했습니다: 첫 부팅 환영 화면, About, 애드온 로딩 화면, 모스 비컨(`CQ DE FOXCLOVER`).
+- **About 엠블럼** — About 화면의 마크가 라운드 배지 + 여우귀 지붕선 + 네잎클로버 + 라디오 웨이브 호로 바뀌었습니다.
+- **BLE 광고 이름**이 **`FoxClover`**입니다(이전 `miniradio`).
+- **Wi-Fi AP SSID**가 **`FoxClover`**입니다(이전 `MINI-radio`).
+- **사전 빌드 파일명**: `miniradio-v2.bin` → `foxclover.bin`, `miniradio-v2-merged.bin` → `foxclover-merged.bin`. 예전 `miniradio-v2*.bin` 이름은 2.1.0까지 사용했습니다.
+- 예전 내장 Web UI 페이지(`web.c` / `web_ui.h`)와 생성된 웹 에디터 에셋은 2.1.1에서 손대지 않았습니다(아직 예전 `MINI-radio` 문구가 남아 있음). Web UI 개편 때 함께 정리합니다.
 
 ## 화면 갤러리
 
@@ -167,8 +176,8 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 | 파일 | 플래시 주소 | 크기 | SHA-256 |
 |---|---|---|---|
-| [`miniradio-v2-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,621,840 B | `d241ddac070ecb0634942f9b20a3b8e314953e83fe4bb55d35eb65f714e2ac32` |
-| [`miniradio-v2.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2.bin) | `0x10000` — app0 / ota_0 | 2,556,304 B | `61daf5eeec4521017c303ead2bc01c1b0324233883a9c9c92bf1fa38da66b4eb` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,626,192 B | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,560,656 B | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
 
 > **`0x0`에 쓰기 전에는 16 MB 전체 플래시를 꼭 백업하세요.**
 
@@ -180,17 +189,17 @@ esptool.py --chip esp32s3 -p <port> -b 460800 read_flash 0x0 0x1000000 flash-bac
 원클릭 이미지 (부트로더 + 파티션 테이블 + OTA 데이터 + 앱):
 
 ```sh
-esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 miniradio-v2-merged.bin
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 foxclover-merged.bin
 ```
 
 앱 영역만 (App0 `0x10000`):
 
 ```sh
-esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 miniradio-v2.bin
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 foxclover.bin
 ```
 
 - 플래시: 16 MB, QIO, 80 MHz. 파티션 테이블: `nvs 0x9000 20K | otadata 0xE000 8K | app0 0x10000 3.5M | app1 0x390000 3.5M | ffat 0x710000 1.3M | recovery 0x860000 1.6M | littlefs 0xA00000 5.6M | …`
-- `PROJECT_NAME`은 `miniradio` 그대로라서 바이너리 파일명도 호환을 위해 `miniradio-v2*.bin`을 유지합니다.
+- `PROJECT_NAME`은 2.1.1부터 `foxclover`라서 이미지 파일명도 `foxclover.bin` / `foxclover-merged.bin`입니다. 예전 `miniradio-v2*.bin` 이름은 2.1.0까지 사용했습니다. BLE 광고 이름과 Wi-Fi AP SSID는 둘 다 `FoxClover`입니다.
 - 자세한 내용: [`v2/prebuilt/README.md`](https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md).
 
 ## 소스에서 빌드
@@ -223,7 +232,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.1.0 |
+| `main` | FoxClover 2.1.1 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

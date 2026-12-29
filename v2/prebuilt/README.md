@@ -1,4 +1,4 @@
-# FoxClover 2.1.0 — prebuilt images
+# FoxClover 2.1.1 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build`, target `esp32s3`). Nothing else is flashed: no eFuse,
@@ -6,16 +6,48 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,621,840 | `d241ddac070ecb0634942f9b20a3b8e314953e83fe4bb55d35eb65f714e2ac32` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,556,304 | `61daf5eeec4521017c303ead2bc01c1b0324233883a9c9c92bf1fa38da66b4eb` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,626,192 | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,560,656 | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.1.0`. Build number embedded in this image: `261229153510`
-(shown on the splash and About pages). CPU default clock: 160 MHz (80 / 160 /
-240 selectable). app0 remaining space: 1,113,712 B (`0x10FE70`).
-`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); bootloader and partition
-table binaries unchanged. `web.c` / `web_ui.h` untouched.
+App version: `2.1.1` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`). Build number embedded in this image:
+`261229155625` (shown on the splash and About pages). CPU default clock:
+160 MHz (80 / 160 / 240 selectable). app0 remaining space: 1,109,360 B
+(`0x10ED70`). `sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`);
+bootloader and partition table binaries unchanged — `foxclover-merged.bin` is
+assembled at `0x0` from the unchanged `bootloader.bin`, `partition-table.bin`,
+`ota_data_initial.bin` and `foxclover.bin` at `0x10000`. `web.c` /
+`web_ui.h` untouched.
+
+> **Filenames changed in 2.1.1**: the older `miniradio-v2.bin` /
+> `miniradio-v2-merged.bin` images are now `foxclover.bin` /
+> `foxclover-merged.bin`. The BLE advertising name is now `FoxClover`, and the
+> Wi-Fi AP SSID is now `FoxClover` (was `MINI-radio`).
+
+## FoxClover 2.1.1 changes
+
+* **Unified naming**: CMake project `foxclover` 2.1.1 (`PROJECT_VER` 2.1.1,
+  `project_name = "foxclover"`); `version.c` fallback `FoxClover`; setup
+  welcome `FoxClover`; About GitHub page `FoxClover`; Morse beacon
+  `CQ DE FOXCLOVER`; add-on loading screen `FoxClover`; BLE `DEVICE_NAME`
+  `FoxClover`; Wi-Fi AP SSID + Wi-Fi screens/toasts `FoxClover`. Legal
+  attribution (`MIT - miniradio Contributors`, `Copyright (c) miniradio
+  Contributors`) untouched.
+* **About emblem (Option C "Badge + Wave Arcs")**: `about_mark()` in
+  `ui_misc.c` now draws a 34x34 rounded badge (`UI_BG` fill / `UI_LINE`
+  outline, r 7) with two radio wave arcs per side (r 12 / 15 cos/sin
+  polylines, left `UI_ACCENT_ALT`, right `UI_ACC`), a 2 px fox-ear roofline
+  (`UI_ACCENT_ALT`) and a solid-centre 4-leaf clover (`UI_ACC`, 4 overlapping
+  r 3 circles + filled r 3 centre + 4 px curved stem). Box y 29..62 clears
+  the panel top y 24 and the wordmark y 64.
+* **Prebuilt refreshed**: `foxclover.bin` / `foxclover-merged.bin` (old
+  `miniradio-v2*.bin` removed); `bootloader.bin` / `partition-table.bin`
+  unchanged. Host tests updated (2.1.1 / `project(foxclover ...)` / naming /
+  emblem checks); all 6 suites pass (EXIT=0).
+* **Not touched**: `web.c` / `web_ui.h`, `ui_editor_assets.c`,
+  `ui_boot_reveal()` timing, `sdkconfig`.
 
 ## FoxClover 2.1.0 changes
 
@@ -179,14 +211,14 @@ table binaries unchanged. `web.c` / `web_ui.h` untouched.
 One file (bootloader + partition table + OTA data + app):
 
 ```
-esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 miniradio-v2-merged.bin
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 foxclover-merged.bin
 ```
 
 By offset (ATS-Mini boot manager keeps the app in `app0`):
 
 ```
 esptool.py --chip esp32s3 -p <port> -b 460800 write_flash \
-  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 miniradio-v2.bin
+  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 foxclover.bin
 ```
 
 16 MB flash, QIO, 80 MHz. Partition table (`../partitions.csv`):

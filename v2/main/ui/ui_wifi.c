@@ -47,7 +47,7 @@ void ui_draw_wifi_app(int cursor, uint8_t mode, const char *ssid,
 
     char info[80];
     if (mode == 1) {
-        snprintf(info, sizeof(info), "SSID MINI-radio  PW %s", s_ap_pass);
+        snprintf(info, sizeof(info), "SSID FoxClover  PW %s", s_ap_pass);
     } else if (mode == 2) {
         snprintf(info, sizeof(info), "SSID %s  IP %s",
                  ssid && ssid[0] ? ssid : "-",
@@ -135,7 +135,7 @@ void ui_draw_wifi_app2(int cursor, uint8_t mode, const char *ssid,
     char l1[80] = "";
     char l2[80] = "";
     if (mode == 1) {
-        snprintf(l1, sizeof(l1), "SSID MINI-radio");
+        snprintf(l1, sizeof(l1), "SSID FoxClover");
         snprintf(l2, sizeof(l2), "PASS %s", s_ap_pass);
     } else if (mode == 2) {
         snprintf(l1, sizeof(l1), "SSID %s",
@@ -143,7 +143,7 @@ void ui_draw_wifi_app2(int cursor, uint8_t mode, const char *ssid,
         snprintf(l2, sizeof(l2), "IP %s",
                  ip && ip[0] ? ip : "connecting");
     } else if (mode == 3) {
-        snprintf(l1, sizeof(l1), "AP MINI-radio  PASS %s", s_ap_pass);
+        snprintf(l1, sizeof(l1), "AP FoxClover  PASS %s", s_ap_pass);
         snprintf(l2, sizeof(l2), "STA %s  %s",
                  ssid && ssid[0] ? ssid : "-",
                  ip && ip[0] ? ip : "connecting");
@@ -237,14 +237,14 @@ void ui_draw_wifi_app3(int cursor, uint8_t mode, const char *ssid,
     char l1[80] = "";
     char l2[80] = "";
     if (mode == 1) {
-        snprintf(l1, sizeof(l1), "SSID MINI-radio  PASS %s", s_ap_pass);
+        snprintf(l1, sizeof(l1), "SSID FoxClover  PASS %s", s_ap_pass);
     } else if (mode == 2) {
         snprintf(l1, sizeof(l1), "SSID %s",
                  ssid && ssid[0] ? ssid : "-");
         snprintf(l2, sizeof(l2), "IP %s",
                  ip && ip[0] ? ip : "connecting");
     } else if (mode == 3) {
-        snprintf(l1, sizeof(l1), "AP MINI-radio  PASS %s", s_ap_pass);
+        snprintf(l1, sizeof(l1), "AP FoxClover  PASS %s", s_ap_pass);
         snprintf(l2, sizeof(l2), "STA %s  %s",
                  ssid && ssid[0] ? ssid : "-",
                  ip && ip[0] ? ip : "connecting");
@@ -435,7 +435,7 @@ void ui_draw_wifi_page(int cursor, uint8_t mode, const char *ssid,
     }
     char l2[96];
     if (mode == 1) {
-        snprintf(l2, sizeof(l2), "SSID MINI-radio   PASS %s", s_ap_pass);
+        snprintf(l2, sizeof(l2), "SSID FoxClover   PASS %s", s_ap_pass);
     } else if (mode == 2 || mode == 3) {
         snprintf(l2, sizeof(l2), "%s   %s",
                  ssid && ssid[0] ? ssid : "-",

@@ -169,7 +169,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 ### Extensibility & Languages
 
-- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (512 KiB cap), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards.
+- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (512 KiB cap), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Example add-ons and install guide: [`example-addons/`](example-addons/README.md).
 - **`.layout` runtime layouts** and a `/flash` file manager.
 - **Multilingual support (Beta)** — **English / 한국어 / Русский** built in, plus `.lua` language packs in `/flash/lang` with English fallback for missing keys. *(Language pack guide coming to /docs.)*
 

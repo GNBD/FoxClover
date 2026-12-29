@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "repo": "GNBD/FoxClover",
+  "branch": "main",
+  "directory": "example-addons",
+  "firmware_recommended": "2.2.1",
+  "addons": [
+    {
+      "id": "weather_dx",
+      "file": "fox_weather_dx.lua",
+      "title": "Animated Weather & 7-Day Forecast + Space DX",
+      "title_ko": "애니메이션 날씨 · 7일 예보 + 스페이스 DX",
+      "category": "weather-dx",
+      "wifi": true,
+      "min_fw": "2.2.1",
+      "bytes": 20118,
+      "sha256": "9c1e6d7aec189e5acd7e8c2a707adee9a5062c91c7a0bf3da753e310332e48f1",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_weather_dx.lua",
+      "description": "3 animated pages: NOW (clock, sky scene, temp/feels/humidity/wind/pressure, PM2.5/PM10), 7-DAY forecast (mini icons, rain %, min->max range bars) and SPACE DX (SFI, Kp, solar wind, NOAA R/S/G scales, Kp history). Open-Meteo + NOAA SWPC. Edit LAT/LON at the top for your city (default: Seoul, Korea).",
+      "description_ko": "애니메이션 3페이지: NOW(시계, 하늘 장면, 기온·체감·습도·풍속·기압, PM2.5/PM10), 7-DAY 예보(미니 아이콘, 강수 확률, 최저→최고 범위 막대), SPACE DX(SFI, Kp, 태양풍, NOAA R/S/G 등급, Kp 기록). Open-Meteo + NOAA SWPC. 파일 위쪽의 LAT/LON을 사는 도시로 변경(기본값: 서울)."
+    },
+    {
+      "id": "band_scan",
+      "file": "fox_band_scan.lua",
+      "title": "Live Band Scanner",
+      "title_ko": "실시간 밴드 스캐너",
+      "category": "dx-tool",
+      "wifi": false,
+      "min_fw": "2.2.1",
+      "bytes": 6600,
+      "sha256": "4237e734a1e78d67db759e86ac1f505c729ff4bcd453338c902c434aff808c43",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_band_scan.lua",
+      "description": "Live band scanner: auto-detects the current band's exact range, sweeps it muted, and draws a live RSSI/SNR bar graph plus the TOP 3 stations (EiBi names on AM/SW). Uses mr.read_rsq() and mr.get_eibi().",
+      "description_ko": "실시간 밴드 스캐너: 현재 밴드의 정확한 범위를 자동으로 잡아 음소거 상태로 훑고, 실시간 RSSI/SNR 막대 그래프와 TOP 3 방송국(AM/SW는 EiBi 이름)을 그립니다. mr.read_rsq()와 mr.get_eibi() 사용."
+    },
+    {
+      "id": "clover_catch",
+      "file": "fox_clover_catch.lua",
+      "title": "Four-Leaf Catch",
+      "title_ko": "네잎클로버 잡기",
+      "category": "mini-game",
+      "wifi": false,
+      "min_fw": "2.2.0",
+      "bytes": 8039,
+      "sha256": "44fdc0e13e2d6b33c9df1e19b789d131832623d5688dd2f3a511276fcfc5ec96",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_clover_catch.lua",
+      "description": "Mini-game: steer the little fox, catch clovers (+10) and DX stars (+30), dodge static sparks (-1 heart). The radio keeps playing in the background.",
+      "description_ko": "미니게임: 작은 여우를 몰아 클로버(+10)와 DX 별(+30)을 잡고 정적 스파크(-하트 1)를 피합니다. 라디오는 백그라운드에서 계속 재생됩니다."
+    },
+    {
+      "id": "breaker",
+      "file": "fox_breaker.lua",
+      "title": "Fox Breaker",
+      "title_ko": "Fox Breaker",
+      "category": "mini-game",
+      "wifi": false,
+      "min_fw": "2.2.0",
+      "bytes": 6410,
+      "sha256": "f871fd92cc74f73a74cecede65d4012ec8c2b0fca7f74242b567551e8b8accc6",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_breaker.lua",
+      "description": "Mini-game: classic breakout with a FoxClover neon dark theme and clover brick pattern. The radio keeps playing in the background.",
+      "description_ko": "미니게임: FoxClover 네온 다크 테마와 클로버 벽돌 무늬의 클래식 벽돌깨기. 라디오는 백그라운드에서 계속 재생됩니다."
+    },
+    {
+      "id": "snake",
+      "file": "fox_snake.lua",
+      "title": "Clover Snake",
+      "title_ko": "클로버 스네이크",
+      "category": "mini-game",
+      "wifi": false,
+      "min_fw": "2.2.0",
+      "bytes": 5264,
+      "sha256": "cdab59103f9229d26ec5d56ef73a8f9c6ac1e8cc82ee2df76316c86d471aa6d9",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_snake.lua",
+      "description": "Mini-game: classic snake tuned for a single rotary dial (left = counter-clockwise, right = clockwise). The radio keeps playing in the background.",
+      "description_ko": "미니게임: 회전 다이얼 하나에 맞춘 클래식 뱀 게임(왼쪽 = 반시계, 오른쪽 = 시계 방향). 라디오는 백그라운드에서 계속 재생됩니다."
+    },
+    {
+      "id": "api_test",
+      "file": "fox_api_test.lua",
+      "title": "Full API Test",
+      "title_ko": "전체 API 테스트",
+      "category": "developer-tool",
+      "wifi": true,
+      "min_fw": "2.2.0",
+      "bytes": 15158,
+      "sha256": "7c54aefe64cb1fbe375313b4919f5fc80528cee642b2defdfe90e7a1100b4a4b",
+      "raw_url": "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_api_test.lua",
+      "description": "Lua API self-test suite: runs ~72 live mr.* calls (getters, setters with restore, permission checks, drawing, filesystem) and restores radio state. Destructive/blocking APIs stay SKIP. Click runs live http_get + seek + restore.",
+      "description_ko": "Lua API 자체 점검: 약 72개의 실제 mr.* 호출(게터, 복원 포함 세터, 권한 확인, 그리기, 파일시스템)을 실행하고 라디오 상태를 복원합니다. 파괴적·차단성 API는 SKIP. 누르면 라이브 http_get + seek + 복원을 실행합니다."
+    }
+  ]
+}

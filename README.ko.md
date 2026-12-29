@@ -49,6 +49,20 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
       <sub>큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금</sub>
     </td>
     <td width="50%" align="center" valign="top">
+      <img src="docs/images/menu.png" alt="FoxClover 3×2 설정 메뉴 — Radio, Tune, Audio, Display, Pro/RF, System 큰 타일 6개, 타일마다 24×24 아이콘" width="100%">
+      <br>
+      <b>3×2 메뉴</b><br>
+      <sub>Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/settings.png" alt="FoxClover 설정 하위 화면(Display) — Back, Brightness 80%, Auto brightness, Theme Clover 행과 실제 값" width="100%">
+      <br>
+      <b>하위 메뉴 — Display</b><br>
+      <sub>Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
       <img src="docs/images/themes.png" alt="FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐" width="100%">
       <br>
       <b>테마 선택기</b><br>
@@ -57,16 +71,16 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/bands-bc.png" alt="FoxClover Extras 밴드 — 방송(B C) 화면: B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD" width="100%">
+      <img src="docs/images/weather.png" alt="FoxClover 날씨 화면 — 23 °C 구름 조금, 습도, 풍속, PM10 17, PM2.5 12, 3일 예보" width="100%">
       <br>
-      <b>Bands — 방송</b><br>
-      <sub><code>B26 WINTER · SFI 105 · Kp 2 · R0</code> · DAY · GOOD · BC 9개 밴드</sub>
+      <b>날씨 · 대기질</b><br>
+      <sub>현재, 시간별, 3일 예보 · PM10 / PM2.5</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/bands-ham.png" alt="FoxClover Extras 밴드 — 아마추어(H A M) 화면: 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택" width="100%">
+      <img src="docs/images/about.png" alt="FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크, VERSION 2.1.1, BUILD 261229155625" width="100%">
       <br>
-      <b>Bands — 아마추어</b><br>
-      <sub>HAM 9개 밴드, 80 m → 10 m · 밴드를 누르면 기본 NO인 안전한 Jump 확인 시트</sub>
+      <b>About</b><br>
+      <sub>FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625</sub>
     </td>
   </tr>
   <tr>
@@ -74,36 +88,51 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
       <img src="docs/images/where.png" alt="FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3" width="100%">
       <br>
       <b>Where? — DX 지도</b><br>
-      <sub>세계 지도 · 회색선 · 대권 호, 거리(km)와 방위 · SFI / Kp</sub>
+      <sub>방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/weather.png" alt="FoxClover 날씨 화면 — 23 °C 구름 조금, 습도, 풍속, PM10 17, PM2.5 12, 3일 예보" width="100%">
+      <img src="docs/images/bands-bc.png" alt="FoxClover Extras 밴드 — 방송(BC) 화면: B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD" width="100%">
       <br>
-      <b>날씨 · 대기질</b><br>
-      <sub>현재, 시간별, 3일 예보 · PM10 / PM2.5</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/quick.png" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치만 있는 목록" width="100%">
-      <br>
-      <b>퀵 항목</b><br>
-      <sub>길게 눌러 여는 퀵 리스트를 스위치만으로 편집</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
-      <br>
-      <b>언어 — EN / KO / RU (베타)</b><br>
-      <sub>English, 한국어, Русский 내장, 안티앨리어싱 와이드 글리프</sub>
+      <b>Bands — 방송 (BEST / BAD)</b><br>
+      <sub>오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지</sub>
     </td>
   </tr>
 </table>
 
-<p align="center">
-  <img src="docs/images/splash-wipe.png" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" width="62%">
+<details>
+  <summary><b>더 보기 · 추가/고급 화면</b> (4)</summary>
   <br>
-  <sub><b>스플래시</b> — 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음 (진행 60 % 시점)</sub>
-</p>
+  <table>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/bands-ham.png" alt="FoxClover Extras 밴드 — 아마추어(HAM) 화면: 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택" width="100%">
+        <br>
+        <b>Bands — 아마추어 (HAM)</b><br>
+        <sub>HAM 9개 밴드, 80 m → 10 m · 밴드를 누르면 기본 NO인 안전한 Jump 확인 시트</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/quick.png" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치만 있는 목록" width="100%">
+        <br>
+        <b>퀵 항목</b><br>
+        <sub>길게 눌러 여는 퀵 리스트를 스위치만으로 편집</sub>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
+        <br>
+        <b>언어 — EN / KO / RU (베타)</b><br>
+        <sub>English, 한국어, Русский 내장, 안티앨리어싱 와이드 글리프</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/splash-wipe.png" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" width="100%">
+        <br>
+        <b>스플래시 — 색 채우기</b><br>
+        <sub>왼쪽에서 오른쪽으로 FoxClover 워드마크 색 채우기, 로딩 바 없음 (진행 60 % 시점)</sub>
+      </td>
+    </tr>
+  </table>
+</details>
 
 <p align="center">
   <sub>위 UI 미리보기는 모두 펌웨어의 실제 320×170 레이아웃, 글꼴, 팔레트로 호스트에서 그린 미리보기입니다 (카메라 촬영 아님).</sub>

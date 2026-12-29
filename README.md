@@ -49,6 +49,20 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
       <sub>HERO frequency · AFC pill · RDS / EiBi station line · RSSI, SNR and ruler</sub>
     </td>
     <td width="50%" align="center" valign="top">
+      <img src="docs/images/menu.png" alt="FoxClover 3×2 Settings menu — six large tiles for Radio, Tune, Audio, Display, Pro/RF and System, each with its own 24×24 icon" width="100%">
+      <br>
+      <b>3×2 Menu</b><br>
+      <sub>Radio · Tune · Audio · Display · Pro/RF · System — six big, friendly tiles</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/settings.png" alt="FoxClover Settings submenu (Display) — clear rows for Back, Brightness 80%, Auto brightness and Theme Clover, each with its live value" width="100%">
+      <br>
+      <b>Submenu — Display</b><br>
+      <sub>Back · Brightness · Auto brightness · Theme — one clear row per setting</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
       <img src="docs/images/themes.png" alt="FoxClover theme picker — 2×2 cards for Clover, Lavender, Blue and Amber, each drawn in its own palette" width="100%">
       <br>
       <b>Theme Picker</b><br>
@@ -57,16 +71,16 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/bands-bc.png" alt="FoxClover Extras Bands — broadcast view: B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9 BC meter bands rated BEST to BAD" width="100%">
+      <img src="docs/images/weather.png" alt="FoxClover Weather screen — 23 °C partly cloudy, humidity, wind, PM10 17, PM2.5 12 and a 3-day forecast" width="100%">
       <br>
-      <b>Bands — Broadcast</b><br>
-      <sub><code>B26 WINTER · SFI 105 · Kp 2 · R0</code> · DAY · GOOD · 9 BC meter bands</sub>
+      <b>Weather &amp; Air Quality</b><br>
+      <sub>Current, hourly and 3-day forecast · PM10 / PM2.5</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/bands-ham.png" alt="FoxClover Extras Bands — amateur view: 9 HAM meter bands from 80m to 10m, 17m GOOD selected" width="100%">
+      <img src="docs/images/about.png" alt="FoxClover About screen — rounded badge, wave arcs, fox ears and four-leaf clover emblem, FoxClover wordmark, VERSION 2.1.1 and BUILD 261229155625" width="100%">
       <br>
-      <b>Bands — Amateur</b><br>
-      <sub>9 HAM bands, 80 m → 10 m · pressing a row opens a safe Jump confirm (default NO)</sub>
+      <b>About</b><br>
+      <sub>FoxClover emblem · VERSION 2.1.1 · BUILD 261229155625</sub>
     </td>
   </tr>
   <tr>
@@ -74,36 +88,51 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
       <img src="docs/images/where.png" alt="FoxClover Where? DX map — world map outline, grey line, great-circle arc and bearing to an EiBi transmitter, SFI 105 Kp 2.3" width="100%">
       <br>
       <b>Where? — DX Map</b><br>
-      <sub>World map · grey line · great-circle arc, km and bearing · SFI / Kp</sub>
+      <sub>See where the station broadcasts from — world map, km and bearing</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/weather.png" alt="FoxClover Weather screen — 23 °C partly cloudy, humidity, wind, PM10 17, PM2.5 12 and a 3-day forecast" width="100%">
+      <img src="docs/images/bands-bc.png" alt="FoxClover Extras Bands — broadcast view: B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9 BC meter bands rated BEST to BAD" width="100%">
       <br>
-      <b>Weather &amp; Air Quality</b><br>
-      <sub>Current, hourly and 3-day forecast · PM10 / PM2.5</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/quick.png" alt="FoxClover Quick items editor — switch-only rows for Volume, Brightness, Band, Mode, Bandwidth and Step" width="100%">
-      <br>
-      <b>Quick Items</b><br>
-      <sub>Switch-only editor for the long-press Quick List</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/i18n.png" alt="FoxClover Language sample — the same words in English, Korean and Russian with anti-aliased 4bpp fonts" width="100%">
-      <br>
-      <b>Languages — EN / KO / RU (Beta)</b><br>
-      <sub>Built-in English, 한국어 and Русский with anti-aliased wide glyphs</sub>
+      <b>Bands — Broadcast (BEST / BAD)</b><br>
+      <sub>Today's shortwave broadcast bands at a glance — from BEST to BAD</sub>
     </td>
   </tr>
 </table>
 
-<p align="center">
-  <img src="docs/images/splash-wipe.png" alt="FoxClover splash screen — left-to-right colour wipe of the FoxClover wordmark, no loading bar" width="62%">
+<details>
+  <summary><b>More — extra &amp; advanced screens</b> (4)</summary>
   <br>
-  <sub><b>Splash</b> — left-to-right colour wipe, no loading bar (60 % of the reveal shown)</sub>
-</p>
+  <table>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/bands-ham.png" alt="FoxClover Extras Bands — amateur view: 9 HAM meter bands from 80m to 10m, 17m GOOD selected" width="100%">
+        <br>
+        <b>Bands — Amateur (HAM)</b><br>
+        <sub>9 HAM bands, 80 m → 10 m · pressing a row opens a safe Jump confirm (default NO)</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/quick.png" alt="FoxClover Quick items editor — switch-only rows for Volume, Brightness, Band, Mode, Bandwidth and Step" width="100%">
+        <br>
+        <b>Quick Items</b><br>
+        <sub>Switch-only editor for the long-press Quick List</sub>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/i18n.png" alt="FoxClover Language sample — the same words in English, Korean and Russian with anti-aliased 4bpp fonts" width="100%">
+        <br>
+        <b>Languages — EN / KO / RU (Beta)</b><br>
+        <sub>Built-in English, 한국어 and Русский with anti-aliased wide glyphs</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/splash-wipe.png" alt="FoxClover splash screen — left-to-right colour wipe of the FoxClover wordmark, no loading bar" width="100%">
+        <br>
+        <b>Splash — Color Wipe</b><br>
+        <sub>Left-to-right colour wipe of the FoxClover wordmark, no loading bar (60 % of the reveal shown)</sub>
+      </td>
+    </tr>
+  </table>
+</details>
 
 <p align="center">
   <sub>All UI previews above are host-rendered from the firmware's exact 320×170 layouts, fonts and palettes (not camera captures).</sub>

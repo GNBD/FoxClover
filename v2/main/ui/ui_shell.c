@@ -30,7 +30,6 @@
 #include "menu_data.h"
 #include "band.h"
 #include "eibi.h"
-#include "decode.h"
 #include "audio.h"
 #include "lang.h"
 #include "ui_files.h"

@@ -51,7 +51,6 @@
 #include "menu_data.h"
 #include "mod_runtime.h"
 #include "ui_runtime.h"
-#include "decode.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ui_shell.h"

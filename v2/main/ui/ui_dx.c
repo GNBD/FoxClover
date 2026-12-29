@@ -18,7 +18,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
 #include "ui_asset.h"
 #include "app.h"

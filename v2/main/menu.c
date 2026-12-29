@@ -52,7 +52,6 @@
 #include "mod_runtime.h"
 #include "ui_runtime.h"
 #include "ui_exlu_app.h"
-#include "decode.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ble.h"

@@ -36,7 +36,8 @@
 
 static uint32_t s_last_progress_ms;
 
-/* 미니멀 스플래시: 두 가지 색 FoxClover + 4px 진행 바 + 맨 아래 빌드 번호만.
+/* 미니멀 스플래시: 테마 반응형 워드마크(Clover→"Clover", Lavender→"Fox",
+   Blue/Amber→두 가지 색 "FoxClover") + 4px 진행 바 + 맨 아래 빌드 번호만.
    "Loading...", "GNBD", 버전 문구는 넣지 않는다. */
 #define SP_BAR_X   60
 #define SP_BAR_Y   118
@@ -69,8 +70,8 @@ static void splash_draw(int reveal)
     (void)reveal;
     display_fill_screen(UI_BG);
 
-    /* 두 가지 색 브랜드: Fox(lavender) + Clover(grass green) 가운데 정렬 */
-    ui_draw_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG);
+    /* 테마 반응형 워드마크를 가운데 정렬 (ui_core.c: ui_draw_splash_brand) */
+    ui_draw_splash_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG);
 
     splash_bar_draw(s_sp_shown);
 

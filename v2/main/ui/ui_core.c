@@ -23,6 +23,7 @@
 #include "ui_shell.h"
 #include "hmi.h"
 #include "addons.h"
+#include "splash_brand.h"
 
 /* 실행형 애드온이 화면·입력을 소유 중인가 (라디오 UI 가 덮지 않게) */
 bool ui_addon_busy(void)
@@ -785,6 +786,48 @@ void ui_draw_brand(int cx, int y, int font, uint16_t bg)
                       DISPLAY_DATUM_TL);
     display_draw_text((int16_t)(x + wa), (int16_t)y, b, f,
                       UI_BRAND_CLOVER_COL, bg, DISPLAY_DATUM_TL);
+}
+
+/* ------------------------------------------------------- 테마 반응형 스플래시
+ * 선택한 테마에 따라 스플래시 가운데 워드마크가 달라진다 (splash_brand.h).
+ *   Clover   -> "Clover"  한 가지 색  (#66C973)
+ *   Lavender -> "Fox"     한 가지 색  (#BAACF0)
+ *   Blue / Amber -> 두 가지 색 "FoxClover": Fox 는 라벤더 고정,
+ *                   Clover 는 그 테마의 기본 accent (Blue #5FA8E8 / Amber #E8B04C)
+ *   커스텀 .layout -> 고정 두 가지 색 "FoxClover" (ui_draw_brand) */
+const char *ui_splash_word(int theme)
+{
+    return splash_word(theme);
+}
+
+void ui_draw_splash_brand(int cx, int y, int font, uint16_t bg)
+{
+    display_font_t f = (display_font_t)font;
+    int theme = (int)s_theme;
+
+    if (theme == SPLASH_THEME_CLOVER) {
+        int w = (int)display_text_width(UI_BRAND_CLOVER, f);
+        display_draw_text((int16_t)(cx - w / 2), (int16_t)y, UI_BRAND_CLOVER,
+                          f, UI_BRAND_CLOVER_COL, bg, DISPLAY_DATUM_TL);
+        return;
+    }
+    if (theme == SPLASH_THEME_LAVENDER) {
+        int w = (int)display_text_width(UI_BRAND_FOX, f);
+        display_draw_text((int16_t)(cx - w / 2), (int16_t)y, UI_BRAND_FOX,
+                          f, UI_BRAND_FOX_COL, bg, DISPLAY_DATUM_TL);
+        return;
+    }
+    if (splash_theme_two_tone(theme)) {
+        int wa = (int)display_text_width(UI_BRAND_FOX, f);
+        int wb = (int)display_text_width(UI_BRAND_CLOVER, f);
+        int x = cx - (wa + wb) / 2;
+        display_draw_text((int16_t)x, (int16_t)y, UI_BRAND_FOX, f,
+                          UI_BRAND_FOX_COL, bg, DISPLAY_DATUM_TL);
+        display_draw_text((int16_t)(x + wa), (int16_t)y, UI_BRAND_CLOVER, f,
+                          UI_ACC, bg, DISPLAY_DATUM_TL);
+        return;
+    }
+    ui_draw_brand(cx, y, font, bg);   /* custom palette: fixed two-tone */
 }
 
 void ui_draw_header(const ui_state_t *s)

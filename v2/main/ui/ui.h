@@ -171,6 +171,12 @@ void ui_invalidate(void);
 void ui_invalidate_noflush(void);
 /* 두 가지 색 브랜드(Fox + Clover) 가운데 정렬 */
 void ui_draw_brand(int cx, int y, int font, uint16_t bg);
+/* 테마 반응형 스플래시 워드마크:
+ *   Clover -> "Clover" (#66C973) · Lavender -> "Fox" (#BAACF0)
+ *   Blue / Amber -> 두 가지 색 "FoxClover" (Clover 부분은 테마 accent)
+ *   커스텀 .layout -> 고정 두 가지 색 "FoxClover" */
+const char *ui_splash_word(int theme);
+void ui_draw_splash_brand(int cx, int y, int font, uint16_t bg);
 /* 배터리 저전압 문자 슬롯 2초 교대(문자 슬롯만 부분 갱신) */
 void ui_battery_text_tick(uint32_t now);
 void ui_batt_low_text(bool alt, uint16_t millivolt, char *out, size_t n);

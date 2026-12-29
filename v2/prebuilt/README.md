@@ -1,4 +1,4 @@
-# miniradio v2 — prebuilt images
+# FoxClover 2.0.0 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build`, target `esp32s3`). Nothing else is flashed: no eFuse,
@@ -6,23 +6,27 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,610,832 | `f61b8f97f5d1da6ab18dae99489daab1c70a97cafa0c1678bd5869db9d953950` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,545,296 | `3b6dc9e029171ac0198807d27e9692cb3a63f89698ba38cb57acfad001dfb3df` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,611,024 | `b21c260c948f57d45714619a1bbf3ba46dff596988cdbdc34ad274d42d197546` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,545,488 | `8ecc8211e6fe95ad9b4351988c50bb4e48cbe7deff7459df3af040c0ecc1b713` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-Build number embedded in this image: `261229142609` (shown on the splash and
-About pages). CPU default clock: 160 MHz (80 / 160 / 240 selectable).
+App version: `2.0.0`. Build number embedded in this image: `261229143546`
+(shown on the splash and About pages). CPU default clock: 160 MHz (80 / 160 /
+240 selectable).
 
-## Phase 3 (radio-side, Web UI deferred to Phase 4)
+## FoxClover 2.0.0 changes (radio-side; Web UI overhaul still in progress)
 
 * **Language switching fixed**: English / 한국어 / Русский are compiled in
   (fast lookup, no `/flash/lang/*.lua` needed); other languages stay loadable
   as `.lua` packs from `/flash/lang`. Opening Language rescans packs.
 * **4 dark themes** (Clover / Lavender / Blue / Amber) in Settings > Display >
   Theme. Clover is the default (`#66C973` + lavender `#BAACF0`).
-* **Two-tone FoxClover** logo on Splash, Setup welcome and About. Minimal
-  splash: wordmark + thin ease-out bar + build number only.
+* **Theme-reactive splash wordmark** — Clover → “Clover” (#66C973),
+  Lavender → “Fox” (#BAACF0), Blue / Amber → two-tone “FoxClover” (Fox
+  lavender + theme accent for Clover); custom `.layout` palettes use the
+  fixed two-tone. Setup welcome and About keep the two-tone FoxClover.
+  Minimal splash: wordmark + 4 px ease-out bar + build number only.
 * **Setup wizard runs without reboot** — Wi-Fi / language / time zone /
   theme / battery view apply live and boot continues straight to the radio.
 * **Add-on hardening**: 16 KB → 12 KB → 10 KB stack fallback, on-screen

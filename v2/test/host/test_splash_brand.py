@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Host check: theme-reactive splash wordmark (FoxClover 2.0.0).
+
+Rule (main/splash_brand.h + main/ui/ui_core.c):
+  theme 0 Clover   -> "Clover"   single colour, clover green #66C973
+  theme 1 Lavender -> "Fox"      single colour, lavender     #BAACF0
+  theme 2 Blue     -> "FoxClover" two-tone: Fox #BAACF0 + Clover theme accent #5FA8E8
+  theme 3 Amber    -> "FoxClover" two-tone: Fox #BAACF0 + Clover theme accent #E8B04C
+  theme 6 custom   -> "FoxClover" fixed two-tone (#BAACF0 + #66C973)
+
+Checks:
+  1. ui_tokens.h brand strings + brand RGB565 colours match the hex values.
+  2. s_themes[] in ui_core.c: Clover / Lavender / Blue / Amber with the
+     expected primary accents.
+  3. splash_brand.h mapping mirrors the rule for every theme index.
+  4. ui_draw_splash_brand draws "Clover"/"Fox"/two-tone "FoxClover" with the
+     right colours; splash.c uses it and keeps the minimal layout (4 px bar,
+     build number at the bottom only, no Loading / GNBD / version text).
+  5. Setup welcome and About keep the fixed two-colour ui_draw_brand.
+  6. App version is 2.0.0 (PROJECT_VER in v2/CMakeLists.txt).
+
+Run:  python3 test/host/test_splash_brand.py
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+V2 = os.path.abspath(os.path.join(HERE, "..", ".."))
+MAIN = os.path.join(V2, "main")
+
+FAILS = []
+
+
+def check(cond, msg):
+    if cond:
+        print("  ok   -", msg)
+    else:
+        print("  FAIL -", msg)
+        FAILS.append(msg)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def rgb565_from_hex(hexval):
+    r = (hexval >> 16) & 0xFF
+    g = (hexval >> 8) & 0xFF
+    b = hexval & 0xFF
+    return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+
+
+def strip_comments(src):
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    src = re.sub(r"//[^\n]*", "", src)
+    return src
+
+
+def brace_block(src, start):
+    """Return the text inside the first '{...}' starting at/after `start`."""
+    i = src.find("{", start)
+    if i < 0:
+        return ""
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == "{":
+            depth += 1
+        elif src[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[i + 1:j]
+    return ""
+
+
+def func_body(src, signature):
+    i = src.find(signature)
+    if i < 0:
+        return ""
+    return brace_block(src, i)
+
+
+# ------------------------------------------------------------ 1. ui_tokens.h
+def test_tokens():
+    print("[1] ui_tokens.h brand strings and colours")
+    tok = read(os.path.join(MAIN, "ui", "ui_tokens.h"))
+    check('#define UI_BRAND_NAME      "FoxClover"' in tok, 'UI_BRAND_NAME == "FoxClover"')
+    check('#define UI_BRAND_FOX       "Fox"' in tok, 'UI_BRAND_FOX == "Fox"')
+    check('#define UI_BRAND_CLOVER    "Clover"' in tok, 'UI_BRAND_CLOVER == "Clover"')
+
+    m = re.search(r"#define UI_BRAND_FOX_COL\s+0x([0-9A-Fa-f]{4})u?", tok)
+    fox_col = int(m.group(1), 16) if m else -1
+    m = re.search(r"#define UI_BRAND_CLOVER_COL\s+0x([0-9A-Fa-f]{4})u?", tok)
+    clover_col = int(m.group(1), 16) if m else -1
+    check(fox_col == rgb565_from_hex(0xBAACF0),
+          f"UI_BRAND_FOX_COL 0x{fox_col:04X} == #BAACF0 -> RGB565")
+    check(clover_col == rgb565_from_hex(0x66C973),
+          f"UI_BRAND_CLOVER_COL 0x{clover_col:04X} == #66C973 -> RGB565")
+    return {"fox": fox_col, "clover": clover_col}
+
+
+# ------------------------------------------------------------ 2. s_themes
+def test_themes(tokens):
+    print("[2] s_themes[] in ui_core.c (4 dark themes)")
+    core = read(os.path.join(MAIN, "ui", "ui_core.c"))
+    m = re.search(r"s_themes\[UI_THEME_COUNT\]\s*=\s*\{(.*?)\n\};", core, re.S)
+    check(m is not None, "s_themes[UI_THEME_COUNT] table present")
+    body = m.group(1) if m else ""
+    entries = re.findall(r'\{\s*"([^"]+)",(.*?)\}', body, re.S)
+    names = [e[0] for e in entries]
+    check(names == ["Clover", "Lavender", "Blue", "Amber"],
+          f"theme names are Clover/Lavender/Blue/Amber ({names})")
+
+    accs = []
+    for name, rest in entries:
+        vals = [int(v, 16) for v in re.findall(r"0x([0-9A-Fa-f]{4})u?", rest)]
+        # name, bg, panel, hl, hsel, cell, line, track, fg, muted, acc, ...
+        accs.append(vals[9] if len(vals) >= 19 else -1)
+
+    want_hex = [0x66C973, 0xBAACF0, 0x5FA8E8, 0xE8B04C]
+    for i, (name, want) in enumerate(zip(names, want_hex)):
+        got = accs[i] if i < len(accs) else -1
+        check(got == rgb565_from_hex(want),
+              f"{name} accent 0x{got:04X} == #{want:06X} -> RGB565")
+
+    # Clover accent is the clover brand green; Lavender accent is the fox lavender.
+    check(accs[0] == tokens["clover"], "Clover accent == UI_BRAND_CLOVER_COL (#66C973)")
+    check(accs[1] == tokens["fox"], "Lavender accent == UI_BRAND_FOX_COL (#BAACF0)")
+    return accs
+
+
+# ------------------------------------------------------------ 3. splash_brand.h
+def test_rules(tokens):
+    print("[3] splash_brand.h mapping")
+    sb = read(os.path.join(MAIN, "splash_brand.h"))
+    for idx, name in enumerate(["CLOVER", "LAVENDER", "BLUE", "AMBER"], start=1):
+        check(re.search(rf"#define SPLASH_THEME_{name}\s+{idx - 1}\b", sb) is not None,
+              f"SPLASH_THEME_{name} == {idx - 1}")
+
+    fn = re.search(r"splash_word\(int theme\)\s*\{(.*?)\n\}", sb, re.S)
+    body = fn.group(1) if fn else ""
+    cases = {}
+    for cm in re.finditer(r"((?:case SPLASH_THEME_\w+:\s*)+)return\s+(\w+);", body):
+        for t in re.findall(r"case SPLASH_THEME_(\w+):", cm.group(1)):
+            cases[t] = cm.group(2)
+    check(cases.get("CLOVER") == "UI_BRAND_CLOVER", "CLOVER -> UI_BRAND_CLOVER")
+    check(cases.get("LAVENDER") == "UI_BRAND_FOX", "LAVENDER -> UI_BRAND_FOX")
+    check(cases.get("BLUE") == "UI_BRAND_NAME" and cases.get("AMBER") == "UI_BRAND_NAME",
+          "BLUE / AMBER -> UI_BRAND_NAME (two-tone FoxClover)")
+    dm = re.search(r"default:\s*return\s+(\w+);", body)
+    check(dm is not None and dm.group(1) == "UI_BRAND_NAME",
+          "custom palette (default) -> UI_BRAND_NAME")
+
+    # Mirror of the rule, cross-checked against the source mapping.
+    brand = {"UI_BRAND_CLOVER": "Clover", "UI_BRAND_FOX": "Fox", "UI_BRAND_NAME": "FoxClover"}
+    py = {0: "Clover", 1: "Fox", 2: "FoxClover", 3: "FoxClover"}
+    for theme in range(4):
+        got = brand.get(cases.get(["CLOVER", "LAVENDER", "BLUE", "AMBER"][theme]), "?")
+        check(got == py[theme], f"theme {theme} word == {py[theme]!r}")
+    check(brand.get(dm.group(1) if dm else "", "?") == "FoxClover",
+          "theme 6 (custom) word == 'FoxClover'")
+
+    single = func_body(sb, "splash_single_word(int theme)")
+    check("SPLASH_THEME_CLOVER" in single and "SPLASH_THEME_LAVENDER" in single,
+          "splash_single_word covers Clover + Lavender")
+    check("SPLASH_THEME_BLUE" not in single and "SPLASH_THEME_AMBER" not in single,
+          "splash_single_word excludes Blue / Amber")
+    two = func_body(sb, "splash_theme_two_tone(int theme)")
+    check("SPLASH_THEME_BLUE" in two and "SPLASH_THEME_AMBER" in two,
+          "splash_theme_two_tone covers Blue + Amber")
+    check("SPLASH_THEME_CLOVER" not in two and "SPLASH_THEME_LAVENDER" not in two,
+          "splash_theme_two_tone excludes Clover / Lavender (custom stays fixed)")
+    return tokens
+
+
+# ------------------------------------------------------------ 4. ui_core + splash.c
+def test_draw(tokens, accs):
+    print("[4] ui_draw_splash_brand + splash.c")
+    core = read(os.path.join(MAIN, "ui", "ui_core.c"))
+    body = func_body(core, "void ui_draw_splash_brand(int cx, int y, int font, uint16_t bg)")
+    check(body != "", "ui_draw_splash_brand() defined in ui_core.c")
+    check('splash_word(theme)' in func_body(core, "const char *ui_splash_word(int theme)"),
+          "ui_splash_word(theme) forwards to splash_word()")
+
+    # Clover branch: centered "Clover" in #66C973.
+    m = re.search(r"if \(theme == SPLASH_THEME_CLOVER\)\s*\{", body)
+    blk = brace_block(body, m.start()) if m else ""
+    check("display_text_width(UI_BRAND_CLOVER" in blk and "cx - w / 2" in blk,
+          "Clover branch centers UI_BRAND_CLOVER at cx")
+    check("display_draw_text" in blk and "UI_BRAND_CLOVER" in blk and
+          "UI_BRAND_CLOVER_COL" in blk, "Clover branch draws in clover green (#66C973)")
+
+    # Lavender branch: centered "Fox" in #BAACF0.
+    m = re.search(r"if \(theme == SPLASH_THEME_LAVENDER\)\s*\{", body)
+    blk = brace_block(body, m.start()) if m else ""
+    check("display_text_width(UI_BRAND_FOX" in blk and "cx - w / 2" in blk,
+          "Lavender branch centers UI_BRAND_FOX at cx")
+    check("display_draw_text" in blk and "UI_BRAND_FOX" in blk and
+          "UI_BRAND_FOX_COL" in blk, "Lavender branch draws in lavender (#BAACF0)")
+
+    # Blue / Amber: two-tone FoxClover, Clover half in the theme accent.
+    m = re.search(r"if \(splash_theme_two_tone\(theme\)\)\s*\{", body)
+    blk = brace_block(body, m.start()) if m else ""
+    check("UI_BRAND_FOX" in blk and "UI_BRAND_FOX_COL" in blk and
+          "UI_BRAND_CLOVER" in blk and "UI_ACC" in blk and "UI_BRAND_CLOVER_COL" not in blk,
+          "Blue/Amber branch: Fox lavender + Clover in theme accent (UI_ACC)")
+    check("(wa + wb) / 2" in blk, "Blue/Amber branch centers the combined two-tone width")
+    check("ui_draw_brand(cx, y, font, bg);" in body,
+          "custom palette falls back to fixed two-colour ui_draw_brand()")
+
+    # Accent colours used for Blue / Amber are the theme accents.
+    check(accs[2] == rgb565_from_hex(0x5FA8E8) and accs[3] == rgb565_from_hex(0xE8B04C),
+          "Blue #5FA8E8 and Amber #E8B04C are the theme accents used via UI_ACC")
+
+    splash = read(os.path.join(MAIN, "splash.c"))
+    code = strip_comments(splash)
+    draw = func_body(splash, "splash_draw(int reveal)")
+    check("ui_draw_splash_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG)" in draw,
+          "splash_draw() calls ui_draw_splash_brand(center, y 60, LARGE, UI_BG)")
+    check("ui_draw_brand(" not in code, "splash.c no longer calls the fixed ui_draw_brand()")
+    check("splash_bar_draw(s_sp_shown)" in draw, "splash_draw() draws the thin progress bar")
+    check("app_build_no()" in draw and "154" in draw,
+          "splash_draw() draws the tiny build number at the bottom (y 154)")
+    check(re.search(r"#define SP_BAR_H\s+4\b", code) is not None, "progress bar height is 4 px")
+    check("e = 1000 - (u * u) / 1000" in code and "1000 - t" in code,
+          "progress bar uses ease-out quad interpolation")
+    check("Loading" not in code, "splash has no 'Loading...' text")
+    check("GNBD" not in code, "splash has no 'GNBD' text")
+    check("app_version" not in code, "splash has no version text")
+    check("app_project_name" not in code, "splash has no project-name text")
+
+
+# ------------------------------------------------------------ 5. setup / About
+def test_brand_kept():
+    print("[5] Setup welcome + About keep two-tone FoxClover")
+    home = read(os.path.join(MAIN, "ui", "ui_home.c"))
+    misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
+    check("ui_draw_brand(UI_W / 2, 6" in home, "setup welcome uses ui_draw_brand()")
+    check("ui_draw_brand(UI_W / 2, 64" in misc, "About page uses ui_draw_brand()")
+    check("ui_draw_splash_brand" not in home and "ui_draw_splash_brand" not in misc,
+          "only the splash uses the theme-reactive wordmark")
+
+
+# ------------------------------------------------------------ 6. version
+def test_version():
+    print("[6] version 2.0.0")
+    cm = read(os.path.join(V2, "CMakeLists.txt"))
+    check('set(PROJECT_VER "2.0.0")' in cm, 'PROJECT_VER is "2.0.0"')
+    check("project(miniradio VERSION 2.0.0)" in cm, "project version is 2.0.0")
+
+
+def main():
+    tokens = test_tokens()
+    accs = test_themes(tokens)
+    test_rules(tokens)
+    test_draw(tokens, accs)
+    test_brand_kept()
+    test_version()
+    if FAILS:
+        print(f"\n{len(FAILS)} CHECK(S) FAILED")
+        return 1
+    print("\nALL SPLASH BRAND CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

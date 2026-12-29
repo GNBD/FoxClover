@@ -3,22 +3,30 @@
 320x170 panel, encoder + one push button. Everything on screen is a live value
 from the radio/board state; there are no placeholder badges or decorative labels.
 
-## Theme (single Slate palette)
+## Themes (4 dark palettes)
 
-| Token | Value | Use |
+All four are dark, eye-safe palettes selected under Settings > Display > Theme
+(stored in NVS; custom `.layout` palettes still override):
+
+| # | Theme | Primary accent | Notes |
+|---|---|---|---|
+| 0 | `Clover` (default) | `#66C973` grass green | `#0C141F` base, `#152130` cards, `#1C3A30` selected fill, `#E4ECF5` text, `#8A9BB3` muted, `#8FE39B` accent hi, `#BAACF0` secondary accent, `#0C141F` text on accent |
+| 1 | `Lavender` | `#BAACF0` soft lavender | deep plum slate |
+| 2 | `Blue` | `#5FA8E8` crisp blue | slate navy |
+| 3 | `Amber` | `#E8B04C` warm amber | warm charcoal |
+
+Tokens live in `main/ui/ui_tokens.h` (Clover values) and `s_themes[]` in
+`main/ui/ui_core.c` (all four).
+
+**Splash wordmark by theme** (`main/splash_brand.h` + `ui_draw_splash_brand`):
+
+| Theme | Wordmark | Colour |
 |---|---|---|
-| base | `#0C141F` | screen background (low-power eye-safe slate navy) |
-| card | `#152130` | cards, tiles, sheets |
-| selected fill | `#1C3A30` | focused card/tile (green tinted) |
-| text | `#E4ECF5` | primary text (never pure white) |
-| muted | `#8A9BB3` | subtitles, labels |
-| accent | `#66C973` | selection, active, signals, primary accent |
-| accent hi | `#8FE39B` | green text on dark |
-| secondary accent | `#BAACF0` | page indicator, Pro/RF icon, About mark (sparingly) |
-| text on accent | `#0C141F` | dark text on green fill |
-
-Values live in `main/ui/ui_tokens.h`. There is no theme picker; legacy stored
-theme numbers collapse to Slate (custom `.layout` palettes still override).
+| `Clover` | `Clover` | clover green `#66C973` |
+| `Lavender` | `Fox` | lavender `#BAACF0` |
+| `Blue` | two-tone `FoxClover` | Fox `#BAACF0` + Clover `#5FA8E8` |
+| `Amber` | two-tone `FoxClover` | Fox `#BAACF0` + Clover `#E8B04C` |
+| custom `.layout` | two-tone `FoxClover` | fixed `#BAACF0` + `#66C973` |
 
 ## Top bar (always on)
 
@@ -180,14 +188,15 @@ screen (negative/oversized boxes are trimmed or skipped).
 ## About
 
 Four pages: GitHub QR, About with a small geometric clover + fox-ear mark and
-the **FoxClover** title (SMALL, green) right under it, then version, build,
-IDF, chip, reset reason; Licenses; live Status. Footer at y 160. The splash
-screen also shows the `FoxClover` wordmark. (Firmware display name only — repo,
-binary names and internal identifiers stay `miniradio`.)
+the two-tone **FoxClover** title (SMALL) right under it, then version, build,
+IDF, chip, reset reason; Licenses; live Status. Footer at y 160. The setup
+welcome keeps the same two-tone `FoxClover`; the splash wordmark follows the
+selected theme (see Themes above). Binary names and internal identifiers stay
+`miniradio`.
 
 ## Language
 
-English default. 5x2 flag picker: built-in English/Korean plus any
+English default. 5x2 flag picker: built-in English / Korean / Russian plus any
 `/flash/lang/*.lua` pack. Picking applies at once; a missing/invalid pack falls
 back to English instead of persisting a broken code. Missing keys fall back to
 the English source string. Truncated labels end with `..` on a UTF-8 boundary.
@@ -240,10 +249,11 @@ input is never held back.
 
 ## Boot
 
-Wordmark fades in over three frames, then the progress line follows the real
-boot stages (`STORAGE`, `BATTERY`, `RADIO`, `NETWORK`, `UI`), and the main
-screen slides in. Holding the button during the splash still opens the
-recovery menu.
+The splash shows the theme-reactive wordmark, a thin 4 px ease-out progress
+bar following the real boot stages (`STORAGE`, `BATTERY`, `RADIO`, `NETWORK`,
+`UI`) and the tiny build number at the bottom. Leaving the splash: backlight
+fade-out → one atomic frame → fade-in (Animations OFF = instant single
+flush). Holding the button during the splash still opens the recovery menu.
 
 ## Keypad
 

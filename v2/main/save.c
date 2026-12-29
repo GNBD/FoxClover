@@ -100,8 +100,9 @@ void snapshot_fill(void)
     }
     {
         int cpu_store = s_power_save ? s_cpu_saved : s_cpu_mhz;
+        /* 0 = 미저장(기본 160), 1 = 160, 2 = 240, 3 = 80 */
         s_ext.reserved[0] = (uint8_t)((cpu_store >= 240) ? 2
-                                      : (cpu_store >= 160 ? 1 : 0));
+                                      : (cpu_store >= 160 ? 1 : 3));
     }
     s_ext.utc_min = s_utc_min;
     s_ext.reserved2[0] = (uint8_t)((s_follow_browser ? 1u : 0u) |
@@ -192,9 +193,10 @@ void restore_settings(const storage_settings_t *cfg)
     s_brightness = (cfg->brightness <= 100) ? cfg->brightness : 100;
     s_auto_bright = (cfg->flags & 0x08) != 0;
     s_theme = (uint8_t)((cfg->flags >> 4) & 0x07);
-    /* 4개 테마만 남는다: 1=Black, 3=Light, 4=Dark, 5=Green (그 외는 Light) */
-    if (s_theme != 1 && s_theme != 3 && s_theme != 4 && s_theme != 5) {
-        s_theme = 3;
+    /* 단일 Slate 테마: 예전 팔레트 번호는 모두 0 으로 접고, 커스텀 레이아웃만
+       따로 유지한다. */
+    if (s_theme != UI_THEME_CUSTOM) {
+        s_theme = 0;
     }
     s_rds_on = (cfg->flags & 0x01) != 0;
     s_stereo_force = (cfg->flags & 0x02) != 0;
@@ -255,8 +257,9 @@ void restore_settings(const storage_settings_t *cfg)
         }
         battery_set_calibration(s_batt_cal_mv);
     }
-    s_cpu_saved = (s_ext.reserved[0] == 1) ? 160
-                : (s_ext.reserved[0] == 2) ? 240 : 80;
+    /* 0(미저장)/1 = 160 MHz 기본, 2 = 240, 3 = 80 */
+    s_cpu_saved = (s_ext.reserved[0] == 2) ? 240
+                : (s_ext.reserved[0] == 3) ? 80 : 160;
     s_cpu_mhz = s_power_save ? 80 : s_cpu_saved;
     s_wifi_mode = (s_ext.wifi_mode <= 2) ? s_ext.wifi_mode : 0;
     snprintf(s_wifi_ssid, sizeof(s_wifi_ssid), "%s", s_ext.wifi_ssid);

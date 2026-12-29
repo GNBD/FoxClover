@@ -17,7 +17,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
 
 void ui_draw_setup_welcome(const char *name, const char *version,
@@ -79,13 +78,10 @@ void ui_draw_setup_welcome(const char *name, const char *version,
 
 void ui_draw_clock(const ui_state_t *s)
 {
+    (void)s;
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 7, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 6, "CLOCK", DISPLAY_FONT_SMALL, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    draw_status_right(s, UI_W);
-    display_fill_rect(0, 26, UI_W, 1, UI_LINE);
+    ui_topbar_draw("CLOCK", NULL);
 
     display_font_t f = DISPLAY_FONT_HERO;
     if (display_text_width(s->clock, f) > 300) {
@@ -232,10 +228,7 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WEATHER", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    draw_status_right(s, UI_W);
+    ui_topbar_draw("WEATHER", NULL);
 
     if (city && city[0]) {
         char cb[40];
@@ -283,7 +276,7 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
         return;
     }
 
-    /* 현재 날씨 */
+    /* 현재 날씨: 왼쪽 아이콘 / 가운데 세부값 / 오른쪽 큰 온도 */
     panel(8, 36, 96, 92, 14, UI_PANEL, UI_LINE);
     int code = 0;
     if (hours && nh > 0) {
@@ -294,67 +287,96 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
     ui_draw_weather_icon(8, 36, 96, 92, code, frame);
 
     display_font_t tf = DISPLAY_FONT_HERO;
-    if (display_text_width(temp, tf) > 150) {
+    if (display_text_width(temp, tf) > 128) {
         tf = DISPLAY_FONT_TEXT48;
     }
-    display_draw_text(226, 34, temp, tf, UI_FG, UI_BG, DISPLAY_DATUM_TC);
+    display_draw_text(254, 36, temp, tf, UI_FG, UI_BG, DISPLAY_DATUM_TC);
 
     char line[48];
-    fit_text(line, sizeof(line), cond ? cond : "", DISPLAY_FONT_SMALL, 196);
-    display_draw_text(226, 84, line, DISPLAY_FONT_SMALL, UI_ACC_HI, UI_BG,
+    fit_text(line, sizeof(line), cond ? cond : "", DISPLAY_FONT_SMALL, 124);
+    display_draw_text(254, 88, line, DISPLAY_FONT_SMALL, UI_ACC_HI, UI_BG,
                       DISPLAY_DATUM_TC);
 
     snprintf(line, sizeof(line), "FEELS %s", feels && feels[0] ? feels : "-");
-    display_draw_text(126, 44, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+    fit_text(line, sizeof(line), line, DISPLAY_FONT_TINY, 68);
+    display_draw_text(112, 44, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                       DISPLAY_DATUM_TL);
-    snprintf(line, sizeof(line), "HUM   %s", humidity ? humidity : "-");
-    display_draw_text(126, 58, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+    snprintf(line, sizeof(line), "HUM %s", humidity ? humidity : "-");
+    fit_text(line, sizeof(line), line, DISPLAY_FONT_TINY, 68);
+    display_draw_text(112, 58, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                       DISPLAY_DATUM_TL);
-    snprintf(line, sizeof(line), "WIND  %s", wind ? wind : "-");
-    display_draw_text(126, 72, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+    snprintf(line, sizeof(line), "WIND %s", wind ? wind : "-");
+    fit_text(line, sizeof(line), line, DISPLAY_FONT_TINY, 68);
+    display_draw_text(112, 72, line, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                       DISPLAY_DATUM_TL);
 
     /* 아래: 시간별 예보(0면) / 3일 예보(1면) */
     if (page == 0) {
         if (nh > 0) {
-            display_draw_text(8, 131, "NEXT HOURS", DISPLAY_FONT_TINY,
+            display_draw_text(8, 126, "NEXT HOURS", DISPLAY_FONT_TINY,
                               UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
             for (int i = 0; i < nh && i < 6; ++i) {
                 int cw = 51;
                 int x = 6 + i * cw;
-                panel(x, 140, cw - 3, 26, 7, UI_PANEL, UI_LINE);
-                display_draw_text((int16_t)(x + (cw - 3) / 2), 142,
+                panel(x, 136, cw - 3, 22, 7, UI_PANEL, UI_LINE);
+                display_draw_text((int16_t)(x + (cw - 3) / 2), 138,
                                   hours[i].hour, DISPLAY_FONT_TINY, UI_MUTED,
                                   UI_PANEL, DISPLAY_DATUM_TC);
                 char tb[8];
                 snprintf(tb, sizeof(tb), "%d", hours[i].temp);
-                display_draw_text((int16_t)(x + (cw - 3) / 2), 151, tb,
+                display_draw_text((int16_t)(x + (cw - 3) / 2), 148, tb,
                                   DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                                   DISPLAY_DATUM_TC);
             }
         }
     } else {
-        display_draw_text(8, 131, "3-DAY FORECAST", DISPLAY_FONT_TINY,
+        display_draw_text(8, 126, "3-DAY FORECAST", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
         for (int i = 0; i < nd && i < 3; ++i) {
             int cw = 100;
             int x = 6 + i * 104;
-            panel(x, 140, cw, 26, 7, UI_PANEL, UI_LINE);
-            display_draw_text((int16_t)(x + 6), 143, days[i].day,
+            panel(x, 136, cw, 22, 7, UI_PANEL, UI_LINE);
+            display_draw_text((int16_t)(x + 6), 139, days[i].day,
                               DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
                               DISPLAY_DATUM_TL);
             char tb[20];
-            snprintf(tb, sizeof(tb), "%d / %d", days[i].tmax, days[i].tmin);
-            display_draw_text((int16_t)(x + cw - 6), 143, tb,
+            snprintf(tb, sizeof(tb), "%d/%d", days[i].tmax, days[i].tmin);
+            display_draw_text((int16_t)(x + cw - 34), 139, tb,
                               DISPLAY_FONT_TINY, UI_FG, UI_PANEL,
                               DISPLAY_DATUM_TR);
-            ui_draw_weather_icon(x, 148, 24, 16, days[i].code, frame);
+            ui_draw_weather_icon(x + 70, 140, 24, 16, days[i].code, frame);
         }
     }
 
-    display_draw_text(UI_W / 2, UI_H - 2,
+    display_draw_text(UI_W / 2, UI_H - 10,
                       page == 0 ? "turn: 3-day   press: place   hold: back"
                                 : "turn: now   press: place   hold: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
 
+/* 날씨 아이콘만 부분 갱신 (애니메이션 프레임마다 전체 화면을 다시 그리지 않는다). */
+void ui_weather_icon_redraw(int state, int page, int code,
+                            const wx_day_t *days, int nd, int frame)
+{
+    if (state == 0) {
+        display_fill_rect(118, 98, 62, 12, UI_BG);
+        for (int i = 0; i < 3; ++i) {
+            display_fill_round_rect((int16_t)(120 + i * 16), 100, 8, 8, 4,
+                                    ((frame / 4) % 3) == i ? UI_ACC : UI_TRACK);
+        }
+        return;
+    }
+    if (state != 1) {
+        return;
+    }
+    if (page == 0) {
+        panel(8, 36, 96, 92, 14, UI_PANEL, UI_LINE);
+        ui_draw_weather_icon(8, 36, 96, 92, code, frame);
+    } else if (days) {
+        for (int i = 0; i < nd && i < 3; ++i) {
+            int x = 6 + i * 104;
+            display_fill_rect((int16_t)(x + 68), 139, 30, 18, UI_PANEL);
+            ui_draw_weather_icon(x + 70, 140, 24, 16, days[i].code, frame);
+        }
+    }
+}

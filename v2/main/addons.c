@@ -29,6 +29,7 @@
 
 #include "display.h"
 #include "ui.h"
+#include "ui_int.h"
 #include "app.h"
 #include "flashfs.h"
 #include "lang.h"
@@ -57,6 +58,7 @@ static bool s_root;
 static volatile bool s_app_active;
 static volatile bool s_app_exit;
 static volatile bool s_app_done;
+static volatile bool s_app_error;
 static char s_err[96];
 static SemaphoreHandle_t s_input_lock;
 static int s_input_q[16];
@@ -415,6 +417,19 @@ bool addons_app_active(void)
     return s_app_active;
 }
 
+/* 애드온이 오류로 끝났으면 한 번만 메시지를 복사해 준다 (라디오 복귀 후 표시용). */
+bool addons_take_error(char *out, size_t n)
+{
+    bool e = s_app_error;
+    s_app_error = false;
+    if (e && out && n) {
+        snprintf(out, n, "%s", s_err);
+    } else if (out && n) {
+        out[0] = '\0';
+    }
+    return e;
+}
+
 const char *addons_last_error(void)
 {
     return s_err;
@@ -441,7 +456,9 @@ void addons_toast(const char *msg)
     int y = UI_H - 26;
     display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, 18, 9,
                             UI_PANEL);
-    display_draw_text((int16_t)(x + w / 2), (int16_t)(y + 3), msg,
+    char fit[48];
+    fit_text(fit, sizeof(fit), msg, DISPLAY_FONT_TINY, w - 12);
+    display_draw_text((int16_t)(x + w / 2), (int16_t)(y + 3), fit,
                       DISPLAY_FONT_TINY, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
     display_flush();
 }
@@ -593,6 +610,7 @@ static void app_task(void *arg)
 
     if (!src) {
         snprintf(s_err, sizeof(s_err), "%s: read failed", job->file);
+        s_app_error = true;
         addons_toast(s_err);
         goto done;
     }
@@ -600,12 +618,14 @@ static void app_task(void *arg)
     lua_State *L = mr_lua_new(true, job->file, job->root);
     if (!L) {
         snprintf(s_err, sizeof(s_err), "E_MEM: Lua state");
+        s_app_error = true;
         goto done;
     }
     const char *err = mr_lua_exec(L, src, len, job->file);
     if (err) {
         snprintf(s_err, sizeof(s_err), "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
+        s_app_error = true;
         addons_toast(s_err);
         mr_lua_close(L);
         goto done;
@@ -614,6 +634,7 @@ static void app_task(void *arg)
     if (err) {
         snprintf(s_err, sizeof(s_err), "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
+        s_app_error = true;
         addons_toast(s_err);
     }
     mr_lua_close(L);
@@ -678,6 +699,7 @@ bool addons_run_path(const char *path)
 
     s_app_exit = false;
     s_app_done = false;
+    s_app_error = false;
     addons_loading_screen("ADD-ON LOADING...");
     addons_enter_exclusive(wifi);
     ESP_LOGI(TAG, "enter add-on %s (wifi %d, heap %u, psram %u)", path,

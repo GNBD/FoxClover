@@ -641,13 +641,15 @@ void ui_draw_all(const ui_state_t *s)
     ui_draw_all_adv4(s);
 }
 
+/* 주파수/미터 스트립만 부분 갱신한다 (전체 화면 재그림 금지 — SPI 소음). */
 void ui_draw_radio_freq(const ui_state_t *s)
 {
     if (ui_custom_active()) {
         return;
     }
     s_radio_draw_seq++;
-    ui_draw_all_adv4(s);
+    ui_asset_freq(s);
+    ui_asset_sig(s);
 }
 
 void ui_draw_radio_panel(const ui_state_t *s)

@@ -51,7 +51,6 @@
 #include "menu_data.h"
 #include "mod_runtime.h"
 #include "ui_runtime.h"
-#include "decode.h"
 #include "weather.h"
 #include "eibi.h"
 #include "hmi.h"
@@ -102,9 +101,6 @@ void page_restore(void)
     case HMI_SEEK:
         ui_draw_all(&s_ui);
         break;
-    case HMI_DECODE:
-        ui_decode_refresh();
-        break;
     case HMI_MENU:
         if (!anim_busy()) {
             shell_redraw();
@@ -132,9 +128,6 @@ void page_restore(void)
         break;
     case HMI_WIFI_SAVED:
         wifi_saved_draw();
-        break;
-    case HMI_DECODE_CFG:
-        decode_cfg_draw();
         break;
     case HMI_FILES_VIEW:
         files_view_draw();
@@ -214,25 +207,6 @@ void app_open_weather(void)
     weather_open();
 }
 
-void app_open_decode_mode(int mode)
-{
-    decode_set_mode(mode);
-    app_open_decode();
-}
-
-void app_open_decode(void)
-{
-    s_hold_ring = false;
-    decode_start();
-    s_nav_ms = now_ms();
-    s_toast[0] = '\0';
-    /* 주파수 히어로 카드는 그대로 두고 하단만 디코더 오버레이로 덮는다 */
-    ui_draw_all(&s_ui);
-    s_hmi = HMI_DECODE;
-    ui_decode_force_full();
-    ui_decode_refresh();
-}
-
 void open_volume(bool from_menu)
 {
     s_hold_ring = false;
@@ -284,7 +258,6 @@ void ui_refresh_top(void)
         ui_draw_band_meta(&s_ui);
         ui_draw_status(&s_ui);
         break;
-    case HMI_DECODE:
     case HMI_FAV:
     case HMI_ATS_LIST:
         ui_draw_header(&s_ui);
@@ -310,9 +283,6 @@ void ui_refresh_top(void)
         break;
     case HMI_WIFI_SAVED:
         wifi_saved_draw();
-        break;
-    case HMI_DECODE_CFG:
-        decode_cfg_draw();
         break;
     case HMI_FILES_VIEW:
         files_view_draw();

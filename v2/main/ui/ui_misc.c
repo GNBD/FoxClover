@@ -17,7 +17,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "lang.h"
 #include "ui_int.h"
 #include "app.h"
@@ -98,9 +97,7 @@ void ui_draw_eibi_app(int cursor, bool ready, int entries)
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "EIBI SCHEDULE", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
+    ui_topbar_draw("EIBI SCHEDULE", NULL);
 
     panel(6, 22, 308, 40, 12, UI_PANEL, UI_LINE);
     char buf[48];
@@ -181,14 +178,9 @@ void ui_draw_eibi_view(int cursor, int top, int total)
     s_eb_ub[0] = '\0';
     s_eb_lb[0] = '\0';
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "EIBI SCHEDULE", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
     char hb[24];
     snprintf(hb, sizeof(hb), "%d/%d", total > 0 ? cursor + 1 : 0, total);
-    display_draw_text(UI_W - 8, 7, hb, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
-                      DISPLAY_DATUM_TR);
-    display_fill_rect(0, HDR_LINE_Y, UI_W, 1, UI_LINE);
+    ui_topbar_draw("EIBI SCHEDULE", hb);
 
     for (int i = 0; i < EIBI_VIEW_ROWS; ++i) {
         int idx = top + i;
@@ -283,9 +275,7 @@ void ui_draw_splash_app(int cursor, bool on, int mode, const char *callsign,
 void ui_draw_eibi_dl(int entries, int bytes, int dots)
 {
     display_fill_screen(UI_BG);
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "EIBI DOWNLOAD", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
+    ui_topbar_draw("EIBI DOWNLOAD", NULL);
 
     panel(6, 42, 308, 84, 18, UI_PANEL, UI_LINE);
     display_draw_text(UI_W / 2, 54, "DOWNLOADING", DISPLAY_FONT_LARGE, UI_FG,
@@ -336,6 +326,7 @@ void ui_draw_confirm(const char *title, const char *msg, bool yes)
     display_draw_text(UI_W / 2, UI_H - 12,
                       "turn: select   press: ok   hold: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    ui_topbar_draw(NULL, NULL);
 }
 
 void ui_draw_choice(const char *title, const char *sub,
@@ -351,6 +342,9 @@ void ui_draw_choice(const char *title, const char *sub,
 
     int h = 44 + count * 26;
     int y0 = (UI_H - h) / 2 - 6;
+    if (y0 < 20) {
+        y0 = 20;        /* 상단바(0..17)를 절대 가리지 않는다 */
+    }
     panel(30, y0, 260, h, 18, UI_PANEL, UI_LINE);
 
     /* 제목(16px) 아래에 부제(8px)를 둔다. 예전에는 부제가 제목 칸에
@@ -381,6 +375,28 @@ void ui_draw_choice(const char *title, const char *sub,
     display_draw_text(UI_W / 2, UI_H - 12,
                       "turn: select   press: ok   hold: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    ui_topbar_draw(NULL, NULL);
+}
+
+/* About 화면 전용 작은 도형 마크: 네잎클로버(초록) + 여우귀(보조색 테두리).
+   순수 도형만 — 글자·이름 없음. */
+static void about_mark(int cx, int cy)
+{
+    uint16_t g = UI_ACC;
+    uint16_t a = UI_ACCENT_ALT;
+    display_fill_circle((int16_t)(cx - 3), (int16_t)(cy - 2), 2, g);
+    display_fill_circle((int16_t)(cx + 3), (int16_t)(cy - 2), 2, g);
+    display_fill_circle((int16_t)(cx - 3), (int16_t)(cy + 3), 2, g);
+    display_fill_circle((int16_t)(cx + 3), (int16_t)(cy + 3), 2, g);
+    display_fill_rect((int16_t)(cx - 1), (int16_t)(cy + 5), 2, 5, g);
+    display_draw_line((int16_t)(cx - 20), (int16_t)(cy + 2),
+                      (int16_t)(cx - 13), (int16_t)(cy - 8), a);
+    display_draw_line((int16_t)(cx - 13), (int16_t)(cy - 8),
+                      (int16_t)(cx - 8), (int16_t)(cy + 2), a);
+    display_draw_line((int16_t)(cx + 20), (int16_t)(cy + 2),
+                      (int16_t)(cx + 13), (int16_t)(cy - 8), a);
+    display_draw_line((int16_t)(cx + 13), (int16_t)(cy - 8),
+                      (int16_t)(cx + 8), (int16_t)(cy + 2), a);
 }
 
 void ui_draw_about(const char *version, const char *idf, const char *build,
@@ -420,6 +436,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           "turn: pages   press: back", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 1) {
+        about_mark(UI_W / 2, 46);
         display_draw_text(UI_W / 2, 64, "MINI-RADIO FIRMWARE",
                           DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TC);

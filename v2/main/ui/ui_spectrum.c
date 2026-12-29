@@ -17,7 +17,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
 #include "app.h"
 #include "ui_shell.h"
@@ -90,16 +89,12 @@ void ui_draw_spectrum(const ui_state_t *s, const char *band, uint32_t min_hz,
     (void)band;
     ui_draw_all(s);
 
-    display_fill_rect(42, 0, 62, HDR_H - 1, UI_BG);
-    display_draw_text(44, 6, "SCAN", DISPLAY_FONT_TINY, UI_ACC, UI_BG,
-                      DISPLAY_DATUM_TL);
     char pct[8];
     int p = done ? 100 : (count > 0 ? index * 100 / count : 0);
     if (p < 0) { p = 0; }
     if (p > 100) { p = 100; }
     snprintf(pct, sizeof(pct), "%d%%", p);
-    display_draw_text(72, 6, pct, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                      DISPLAY_DATUM_TL);
+    ui_topbar_draw("SCAN", pct);
 
     display_fill_rect(0, SIG_Y, UI_W, UI_H - SIG_Y, UI_BG);
 

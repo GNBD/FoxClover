@@ -62,7 +62,6 @@
 #include "ui_exlu.h"
 #include "ui_exlu_app.h"
 #include "ui_lua.h"
-#include "decode.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ui_shell.h"
@@ -85,7 +84,7 @@ uint32_t s_tune_save_ms;
 int s_quick_cursor;
 int64_t s_clock_saved_utc;
 bool s_auto_bright;
-int  s_cpu_saved = 80;
+int  s_cpu_saved = 160;
 bool s_digit_swallow;
 uint32_t s_input_lock;
 static uint32_t s_overlay_seq;
@@ -999,7 +998,6 @@ void app_main(void)
     esp_err_t settings_err = storage_load_settings(&settings);
     restore_settings(&settings);
     radio_hicut_load();
-    decode_opts_load();
     /* 저장된 클럭을 부팅 시점에 실제로 적용한다.
        (restore_settings는 값만 복원하고 하드웨어에는 반영하지 않는다) */
     if (cpu_apply(s_cpu_mhz) != ESP_OK) {
@@ -1339,8 +1337,6 @@ void app_main(void)
                                   s_spec_cursor, s_spec_done);
             } else if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
                 ui_draw_radio_freq(&s_ui);
-            } else if (s_hmi == HMI_DECODE) {
-                ui_decode_refresh();
             }
         }
         if ((s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) &&
@@ -1353,15 +1349,6 @@ void app_main(void)
         }
         seek_poll(now);
         ats_poll(now);
-        if (s_hmi == HMI_DECODE && decode_poll(now)) {
-            /* 화면은 12 fps 로만 갱신한다: ADC 블록(22 ms)과 전송이
-               겹쳐 지직거리지 않도록 */
-            static uint32_t s_dx_draw_ms;
-            if ((now - s_dx_draw_ms) >= 80u) {
-                s_dx_draw_ms = now;
-                ui_decode_refresh();
-            }
-        }
         {
             static ats_state_t s_prev_ats = ATS_IDLE;
             bool just_done = (s_prev_ats == ATS_SEEK && s_ats == ATS_DONE);
@@ -1387,10 +1374,16 @@ void app_main(void)
         }
         mod_runtime_tick(now);
         if (addons_take_done()) {
-            /* 애드온 종료: 자원 회수 후 메인 라디오로 복귀 */
+            /* 애드온 종료: 자원 회수 후 메인 라디오로 복귀.
+               오류로 끝났으면 라디오 화면 위에 사유를 잠깐 띄운다. */
+            char addon_err[80];
+            bool addon_bad = addons_take_error(addon_err, sizeof(addon_err));
             addons_loading_screen("CLOSING...");
             addons_restore_system();
             page_radio();
+            if (addon_bad && addon_err[0]) {
+                toast(addon_err);
+            }
             display_flush();
         }
         battery_poll(now);
@@ -1460,20 +1453,24 @@ void app_main(void)
             }
         }
         {
-            static uint32_t st_ms;
-            if (s_ui.mode != RADIO_MODE_FM &&
-                s_ui.station && (now - st_ms) > 300) {
-                st_ms = now;
+            /* EiBi 방송국 이름은 1초마다 갱신된다. 내용이 실제로 바뀔 때만
+               다시 그린다 — 같은 글자인데 주기적으로 화면 전체를 다시 그리면
+               SPI/LCD 전원 노이즈와 깜빡임이 생긴다. */
+            static char last_stn[48];
+            const char *st = (s_ui.mode != RADIO_MODE_FM) ? s_ui.station
+                                                          : NULL;
+            char cur[48];
+            cur[0] = '\0';
+            if (st && st[0]) {
+                snprintf(cur, sizeof(cur), "%s", st);
+            }
+            if (strcmp(cur, last_stn) != 0) {
+                snprintf(last_stn, sizeof(last_stn), "%s", cur);
                 if (s_hmi == HMI_TUNE) {
                     ui_draw_all(&s_ui);
-                } else if (s_hmi == HMI_MENU ||
-                           s_hmi == HMI_FAV || s_hmi == HMI_ATS_LIST) {
-                    /* 커스텀 UI 는 패널 재그림 시 화면 전체를 다시 그리므로
-                       EIBI 갱신마다 깜빡임 -> 커스텀 모드에서는 redraw 하지 않고
-                       값만 저장(메뉴 종료 후 라디오로 돌아올 때 반영) */
-                    if (!ui_custom_active()) {
-                        ui_draw_radio_panel(&s_ui);
-                    }
+                } else if ((s_hmi == HMI_MENU || s_hmi == HMI_FAV ||
+                            s_hmi == HMI_ATS_LIST) && !ui_custom_active()) {
+                    ui_draw_radio_panel(&s_ui);
                 }
             }
         }
@@ -1519,16 +1516,6 @@ void app_main(void)
                 brightness_apply();
             }
         }
-        if ((s_hmi == HMI_ATS_LIST || s_hmi == HMI_FAV) &&
-            (now - s_list_redraw_ms) > 200) {
-            s_list_redraw_ms = now;
-            if (s_hmi == HMI_ATS_LIST) {
-                ats_side_draw();
-            } else {
-                fav_side_draw();
-            }
-        }
-
         if (s_hmi == HMI_VOL && (now - s_vol_ms) > VOL_TIMEOUT) {
             close_volume();
         }
@@ -1611,8 +1598,7 @@ toast_done:;
             display_flush();
         }
 
-        if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK ||
-            s_hmi == HMI_DECODE) {
+        if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
             vTaskDelay(TICK_MS(10));
         } else {
             vTaskDelay(TICK_MS(20));

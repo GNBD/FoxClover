@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "display.h"
 #include "ui.h"
 #include "ui_int.h"
@@ -21,6 +22,7 @@
 #include "flashfs.h"
 #include "addons.h"
 #include "lang.h"
+#include "ui_runtime.h"
 #include "ui_files.h"
 
 #define FILES_ROWS 4
@@ -83,6 +85,69 @@ static bool entry_is_lua(const char *name)
 {
     size_t n = strlen(name);
     return n > 4 && strcasecmp(name + n - 4, ".lua") == 0;
+}
+
+static bool entry_is_layout(const char *name)
+{
+    size_t n = strlen(name);
+    return n > 7 && strcasecmp(name + n - 7, ".layout") == 0;
+}
+
+static void files_draw(void);
+
+/* .layout 파일을 읽어 런타임 레이아웃으로 적용한다.
+   /flash/ui/<name>.layout 이면 바로 활성화하고, 다른 폴더에 있으면
+   /flash/ui/<name>.layout 로 복사한 뒤 활성화한다. */
+static void files_apply_layout(const char *path)
+{
+    const char *base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+    size_t bl = strlen(base);
+    if (bl <= 7) {
+        toast("LAYOUT BAD NAME");
+        files_draw();
+        return;
+    }
+    char name[UI_RUNTIME_NAME_MAX + 1];
+    size_t nl = bl - 7;
+    if (nl > UI_RUNTIME_NAME_MAX) {
+        nl = UI_RUNTIME_NAME_MAX;
+    }
+    memcpy(name, base, nl);
+    name[nl] = '\0';
+    if (!ui_runtime_valid_name(name)) {
+        toast("LAYOUT BAD NAME");
+        files_draw();
+        return;
+    }
+    bool ok = false;
+    if (strncmp(path, "ui/", 3) == 0) {
+        ok = ui_runtime_activate(name);
+    } else {
+        char *text = heap_caps_malloc(UI_RUNTIME_MAX_FILE + 1,
+                                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!text) {
+            toast("NO MEM");
+            files_draw();
+            return;
+        }
+        size_t len = 0;
+        if (flashfs_read_file(path, text, UI_RUNTIME_MAX_FILE, &len) && len > 0) {
+            ok = ui_runtime_save(name, text, len, true) &&
+                 ui_runtime_activate(name);
+        }
+        heap_caps_free(text);
+    }
+    if (!ok) {
+        toast("LAYOUT ERROR");
+        files_draw();
+        return;
+    }
+    s_theme = UI_THEME_CUSTOM;
+    ui_runtime_apply_theme();
+    mark_change();
+    toast("LAYOUT APPLIED");
+    page_radio();
 }
 
 static void fmt_size(uint32_t sz, char *out, size_t n)
@@ -335,6 +400,10 @@ void files_press(void)
     }
     if (entry_is_lua(name)) {
         files_lua_open(path);
+        return;
+    }
+    if (entry_is_layout(name)) {
+        files_apply_layout(path);
         return;
     }
     toast("NOT RUNNABLE");

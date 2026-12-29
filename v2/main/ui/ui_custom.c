@@ -16,7 +16,6 @@
 #include "ui_int.h"
 #include "ui_custom_layout.h"
 #include "ui_runtime.h"
-#include "decode.h"
 
 extern uint8_t s_softmute;
 extern uint8_t s_avc;
@@ -183,7 +182,7 @@ static int num_bind(uint8_t b, const ui_state_t *s)
         return (remain > 0) ? (int)((remain + 999) / 1000) : 0;
     }
     if (b == UC_B_DECODE_LEVEL) {
-        return decode_level();
+        return 0;   /* decoder widgets are retired */
     }
     switch (b) {
     case UC_B_RSSI: return s->have_rsq ? s->rsq.rssi : 0;
@@ -711,76 +710,6 @@ static void draw_batt_icon(const uc_widget_t *w, const ui_state_t *s)
     }
 }
 
-static void draw_decode_panel(const uc_widget_t *w)
-{
-    /* 옵션 문자열: "gpio=4;mode=0;lines=4" (위젯 text 필드) */
-    int gpio = opt_int(w->text, "gpio", -1);
-    int mode = opt_int(w->text, "mode", -1);
-    int lines = opt_int(w->text, "lines", 0);
-    if (gpio >= 0) {
-        decode_set_gpio(gpio);
-    }
-    if (mode >= 0) {
-        decode_set_mode(mode);
-    }
-
-    display_fill_round_rect(w->x, w->y, w->w, w->h, 8, col(UC_PANEL));
-    display_draw_round_rect(w->x, w->y, w->w, w->h, 8, col(UC_LINE));
-
-    char title[40];
-    snprintf(title, sizeof(title), "DECODE %s  GPIO %d",
-             decode_mode_str(), decode_gpio());
-    display_draw_text((int16_t)(w->x + 4), (int16_t)(w->y + 2), title,
-                      DISPLAY_FONT_TINY, col(UC_ACCENT), col(UC_PANEL),
-                      DISPLAY_DATUM_TL);
-
-    const char *st = strncmp(decode_text(), "ADC ERR", 7) == 0 ? "ERR" : "RUN";
-    display_draw_text((int16_t)(w->x + w->w - 4), (int16_t)(w->y + 2), st,
-                      DISPLAY_FONT_TINY, col(st[0] == 'E' ? UC_RED : UC_OK),
-                      col(UC_PANEL), DISPLAY_DATUM_TR);
-
-    display_draw_text((int16_t)(w->x + 4), (int16_t)(w->y + 14), "SIG",
-                      DISPLAY_FONT_TINY, col(UC_MUTED), col(UC_PANEL),
-                      DISPLAY_DATUM_TL);
-    int bw = w->w - 26;
-    if (bw < 8) { bw = 8; }
-    display_fill_rect((int16_t)(w->x + 26), (int16_t)(w->y + 16),
-                      (uint16_t)bw, 4, col(UC_TRACK));
-    int lv = decode_level();
-    if (lv < 0) { lv = 0; }
-    if (lv > 100) { lv = 100; }
-    display_fill_rect((int16_t)(w->x + 26), (int16_t)(w->y + 16),
-                      (uint16_t)(bw * lv / 100), 4, col(UC_OK));
-
-    const char *txt = decode_text();
-    int len = (int)strlen(txt);
-    if (lines <= 0) {
-        lines = (w->h - 30) / 13;
-    }
-    if (lines < 1) { lines = 1; }
-    if (lines > 4) { lines = 4; }
-    if (len == 0) {
-        display_draw_text((int16_t)(w->x + 4), (int16_t)(w->y + 26), "WAIT...",
-                          DISPLAY_FONT_SMALL, col(UC_MUTED), col(UC_PANEL),
-                          DISPLAY_DATUM_TL);
-    } else {
-        int per = 44;
-        int start = (len > per * lines) ? len - per * lines : 0;
-        for (int i = 0; i < lines && start < len; ++i) {
-            int n = len - start;
-            if (n > per) { n = per; }
-            char buf[48];
-            memcpy(buf, txt + start, (size_t)n);
-            buf[n] = '\0';
-            display_draw_text((int16_t)(w->x + 4),
-                              (int16_t)(w->y + 26 + i * 13), buf,
-                              DISPLAY_FONT_SMALL, col(UC_FG), col(UC_PANEL),
-                              DISPLAY_DATUM_TL);
-            start += n;
-        }
-    }
-}
-
 static void draw_wifi(const uc_widget_t *w, const ui_state_t *s)
 {
     int bars = 0;
@@ -817,6 +746,43 @@ static void draw_wifi(const uc_widget_t *w, const ui_state_t *s)
     }
 }
 
+/* 레이아웃 좌표 안전 보정: 화면 밖/음수 크기(높이 포함)를 잘라 낸다.
+   원본은 그대로 두고 복사본만 다듬는다. */
+static bool clamp_widget(const uc_widget_t *in, uc_widget_t *out)
+{
+    *out = *in;
+    if (out->w <= 0 || out->h <= 0) {
+        return false;
+    }
+    if (out->w > UI_W) {
+        out->w = UI_W;
+    }
+    if (out->h > UI_H) {
+        out->h = UI_H;
+    }
+    if (out->x >= UI_W || out->y >= UI_H) {
+        return false;
+    }
+    if (out->x + out->w <= 0 || out->y + out->h <= 0) {
+        return false;
+    }
+    if (out->x < 0) {
+        out->w = (int16_t)(out->w + out->x);
+        out->x = 0;
+    }
+    if (out->y < 0) {
+        out->h = (int16_t)(out->h + out->y);
+        out->y = 0;
+    }
+    if (out->x + out->w > UI_W) {
+        out->w = (int16_t)(UI_W - out->x);
+    }
+    if (out->y + out->h > UI_H) {
+        out->h = (int16_t)(UI_H - out->y);
+    }
+    return out->w > 0 && out->h > 0;
+}
+
 void ui_custom_render(const ui_state_t *s)
 {
     char buf[64];
@@ -829,10 +795,11 @@ void ui_custom_render(const ui_state_t *s)
     const uc_widget_t *list = ui_runtime_enabled() ? ui_runtime_widgets() : uc_widgets;
     int count = ui_runtime_enabled() ? ui_runtime_count() : UC_WIDGET_COUNT;
     for (int i = 0; i < count; ++i) {
-        const uc_widget_t *w = &list[i];
-        if (w->w <= 0 || w->h <= 0) {
+        uc_widget_t wc;
+        if (!clamp_widget(&list[i], &wc)) {
             continue;
         }
+        const uc_widget_t *w = &wc;
         if (w->modes && !(w->modes & mask)) {
             continue;
         }
@@ -906,8 +873,7 @@ void ui_custom_render(const ui_state_t *s)
             draw_wifi(w, s);
             break;
         case UC_DECODE:
-            draw_decode_panel(w);
-            break;
+            break;      /* decoder widgets are retired */
         case UC_BATT_ICON:
             draw_batt_icon(w, s);
             break;

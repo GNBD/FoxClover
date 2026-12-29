@@ -44,8 +44,6 @@ void clock_save_now(void);
 void app_open_radio(void);
 void app_open_clock(void);
 void app_open_weather(void);
-void app_open_decode(void);
-void app_open_decode_mode(int mode);
 void close_volume(void);
 void app_back(void);
 int  menu_id_at(int cursor);

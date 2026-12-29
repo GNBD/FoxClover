@@ -321,6 +321,14 @@ static int wx_get(const char *url, char *buf, int cap)
 static void parse_forecast(char *json)
 {
     float v = 0;
+    /* 이전 응답의 값이 남지 않게 먼저 비운다 (깨진 JSON → NO DATA + 사유). */
+    s_temp[0] = '\0';
+    s_cond[0] = '\0';
+    s_feels[0] = '\0';
+    s_hum[0] = '\0';
+    s_wind[0] = '\0';
+    s_nh = 0;
+    s_nd = 0;
     const char *cur = find_key(json, "current");
     const char *hourly = find_key(json, "hourly");
     const char *daily = find_key(json, "daily");
@@ -663,11 +671,15 @@ void weather_poll(void)
         if (s_anim_on == false) {
             anim = false;
         }
-        if (anim && (now_ms() - s_anim_ms) >= 100u) {
+        if (anim && (now_ms() - s_anim_ms) >= 120u) {
             s_anim_ms = now_ms();
             ++s_frame;
-            if (s_wx_state != 0) {
-                weather_redraw();
+            if (s_wx_state == 0 || s_wx_state == 1) {
+                int code = (s_nh > 0) ? s_hours[0].code
+                         : (s_nd > 0 ? s_days[0].code : 0);
+                /* 아이콘 영역만 갱신 — 전체 화면 재그림(깜빡임/SPI 노이즈) 제거 */
+                ui_weather_icon_redraw(s_wx_state, s_page, code,
+                                       s_days, s_nd, s_frame);
             }
         }
     }

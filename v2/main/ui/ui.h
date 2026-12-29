@@ -197,22 +197,12 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
                      const wx_hour_t *hours, int nh,
                      const wx_day_t *days, int nd,
                      int frame, bool cached, const char *reason);
+void ui_weather_icon_redraw(int state, int page, int code,
+                            const wx_day_t *days, int nd, int frame);
 void ui_draw_spectrum(const ui_state_t *s, const char *band, uint32_t min_hz,
                       uint32_t max_hz, const uint8_t *rssi,
                       const uint8_t *snr, int count, int index, int cursor,
                       bool done);
-void ui_draw_decode(const ui_state_t *s);
-void ui_decode_refresh(void);
-void decode_menu_open(void);
-void decode_menu_close(void);
-void decode_menu_draw(void);
-void decode_menu_move(int d);
-void decode_menu_press(void);
-void ui_decode_force_full(void);
-void decode_cfg_open(void);
-void decode_cfg_draw(void);
-void decode_cfg_move(int d);
-void decode_cfg_press(void);
 void ui_draw_hint(const ui_state_t *s, const char *toast);
 
 void ui_draw_radio_panel(const ui_state_t *s);

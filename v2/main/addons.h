@@ -66,6 +66,7 @@ void addons_restore_system(void);
 void addons_loading_screen(const char *msg);
 void addons_stop_all(void);
 const char *addons_last_error(void);
+bool addons_take_error(char *out, size_t n);
 
 /* mr.toast: 화면 아래 알약 (애드온 앱 전용) */
 void addons_toast(const char *msg);

@@ -48,6 +48,10 @@
 
 #define LUA_MEM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #define LUA_MAX_INSTRUCTIONS 8000000
+/* Lua VM 힙 상한 (PSRAM). 넘으면 Lua 메모리 오류로 pcall 이 잡고 라디오로 복귀.
+   내부 RAM 으로의 폴백은 하지 않는다 — 라디오 코어 메모리를 지키기 위해. */
+#define LUA_MEM_LIMIT (512u * 1024u)
+static size_t s_lua_mem_used;
 
 typedef struct {
     bool app;
@@ -63,15 +67,24 @@ static mr_ctx_t *s_ctx;
 static void *psram_alloc(void *ud, void *ptr, size_t osize, size_t nsize)
 {
     (void)ud;
-    (void)osize;
     if (nsize == 0) {
         heap_caps_free(ptr);
+        if (s_lua_mem_used >= osize) {
+            s_lua_mem_used -= osize;
+        } else {
+            s_lua_mem_used = 0;
+        }
         return NULL;
+    }
+    size_t base = (s_lua_mem_used >= osize) ? (s_lua_mem_used - osize) : 0;
+    if (nsize > LUA_MEM_LIMIT || base + nsize > LUA_MEM_LIMIT) {
+        return NULL;    /* E_MEM 을 lua_pcall 이 오류로 돌려준다 */
     }
     void *p = heap_caps_realloc(ptr, nsize, LUA_MEM_CAPS);
     if (!p) {
-        p = heap_caps_realloc(ptr, nsize, MALLOC_CAP_8BIT);
+        return NULL;
     }
+    s_lua_mem_used = base + nsize;
     return p;
 }
 
@@ -1552,6 +1565,7 @@ void mr_lua_close(lua_State *L)
     }
     mr_ctx_t *c = *(mr_ctx_t **)lua_getextraspace(L);
     lua_close(L);
+    s_lua_mem_used = 0;
     if (c) {
         heap_caps_free(c);
     }

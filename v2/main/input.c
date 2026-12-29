@@ -52,7 +52,6 @@
 #include "menu_data.h"
 #include "mod_runtime.h"
 #include "ui_runtime.h"
-#include "decode.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ui_shell.h"
@@ -266,6 +265,10 @@ void on_encoder(int d)
         }
     }
     switch (s_hmi) {
+    case HMI_DECODE:
+    case HMI_DECODE_CFG:
+    case HMI_DECODE_MENU:
+        break;      /* decoders retired */
     case HMI_TUNE:
         if (s_seeking || !s_radio_ok || s_ats == ATS_SEEK) {
             break;
@@ -360,38 +363,6 @@ void on_encoder(int d)
     case HMI_OPT:
         s_nav_ms = now;
         options_move(d);
-        break;
-    case HMI_DECODE:
-        /* 리스트 화면(FT8/FT4/WSPR/JS8)에서는 회전이 항목 선택, 나머지
-           모드에서는 주파수 튜닝이다. */
-        if (decode_mode_is_list()) {
-            if (decode_detail_open()) {
-                decode_detail_move(d);
-            } else {
-                decode_result_move(d);
-            }
-            s_nav_ms = now;
-            ui_decode_refresh();
-            break;
-        }
-        if (s_seeking || !s_radio_ok || s_ats == ATS_SEEK) {
-            break;
-        }
-        s_pending_steps += accel_counts(d);
-        if ((now - s_last_tune_ms) >= TUNE_COALESCE_MS) {
-            tune_commit(now);
-            /* The decoder owns the screen: refresh its header only, never the
-               radio panel underneath. */
-            ui_decode_refresh();
-        }
-        break;
-    case HMI_DECODE_CFG:
-        s_nav_ms = now;
-        decode_cfg_move(d);
-        break;
-    case HMI_DECODE_MENU:
-        s_nav_ms = now;
-        decode_menu_move(d);
         break;
     case HMI_SEEK: {
         if (!s_radio_ok) {
@@ -713,43 +684,6 @@ void on_button(bool long_press)
         }
         return;
     }
-    if (s_hmi == HMI_DECODE) {
-        if (long_press) {
-            if (decode_detail_open()) {
-                decode_detail_close();
-            } else {
-                decode_menu_open();
-                return;
-            }
-        } else if (decode_mode_is_list()) {
-            if (decode_detail_open()) {
-                decode_detail_do();
-            } else {
-                decode_open_detail();
-            }
-        } else {
-            decode_cycle_mode();
-        }
-        s_nav_ms = now;
-        ui_decode_refresh();
-        return;
-    }
-    if (s_hmi == HMI_DECODE_CFG) {
-        if (long_press) {
-            shell_return();
-        } else {
-            decode_cfg_press();
-        }
-        return;
-    }
-    if (s_hmi == HMI_DECODE_MENU) {
-        if (long_press) {
-            decode_menu_close();
-        } else {
-            decode_menu_press();
-        }
-        return;
-    }
     if (s_ats == ATS_SEEK) {
         ats_cancel();
         return;
@@ -759,6 +693,10 @@ void on_button(bool long_press)
         return;
     }
     switch (s_hmi) {
+    case HMI_DECODE:
+    case HMI_DECODE_CFG:
+    case HMI_DECODE_MENU:
+        break;      /* decoders retired */
     case HMI_TUNE:
         if (!long_press && s_vol_osd) {
             /* 상단 볼륨 슬라이더는 클릭으로도 닫힌다 */
@@ -824,7 +762,6 @@ void on_button(bool long_press)
         options_close(!long_press);
         break;
     case HMI_SEEK:
-    case HMI_DECODE:
         break;
     case HMI_WIFIAPP:
     case HMI_SCANNING:
@@ -857,8 +794,6 @@ void on_button(bool long_press)
     case HMI_ADDON_SET:
     case HMI_LANG:
     case HMI_LUA:
-    case HMI_DECODE_CFG:
-    case HMI_DECODE_MENU:
     case HMI_WIFI_SAVED:
     case HMI_FILES_VIEW:
         break;

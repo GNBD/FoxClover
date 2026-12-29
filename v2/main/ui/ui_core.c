@@ -14,11 +14,12 @@
 #include <stdlib.h>
 #include "display.h"
 #include "ui.h"
+#include "app.h"
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
+#include "ui_tokens.h"
 
 
 
@@ -89,6 +90,7 @@ uint16_t fit_text(char *out, size_t outsz, const char *text,
         return 0;
     }
     size_t n = strlen(out);
+    size_t orig = n;
     /* 안전장치: 문자 경계 계산이 실패해도 루프가 반드시 끝난다. */
     while (n > 0 && display_text_width(out, font) > (uint16_t)maxw) {
         size_t prev = n;
@@ -97,6 +99,27 @@ uint16_t fit_text(char *out, size_t outsz, const char *text,
             n = prev - 1;               /* 진행 보장 */
         }
         out[n] = '\0';
+    }
+    /* 잘린 경우에만 ASCII ".." 꼬리를 붙인다 (UTF-8 경계 유지,
+       글꼴에 없는 문자는 쓰지 않는다). */
+    if (n < orig && outsz > 3) {
+        const uint16_t ew = display_text_width("..", font);
+        size_t m = n;
+        while (m > 0 &&
+               display_text_width(out, font) + ew > (uint16_t)maxw) {
+            size_t prev = m;
+            m = utf8_len_before(out, m);
+            if (m >= prev) {
+                m = prev - 1;
+            }
+            out[m] = '\0';
+        }
+        if (m + 2 < outsz &&
+            display_text_width(out, font) + ew <= (uint16_t)maxw) {
+            out[m] = '.';
+            out[m + 1] = '.';
+            out[m + 2] = '\0';
+        }
     }
     return display_text_width(out, font);
 }
@@ -415,75 +438,18 @@ static void theme_set_basic(uint16_t bg, uint16_t panel, uint16_t hl,
     ui_pal[UI_P_BLUE]   = blue;
 }
 
+/* 단일 다크 테마(Slate) — 모든 화면이 같은 팔레트를 쓴다.
+   인자는 예전 NVS 값 호환을 위해 남겨 두지만 팔레트는 하나뿐이다.
+   (커스텀 .layout 의 PAL 은 ui_runtime_apply_theme 가 덮어쓴다.) */
 void ui_theme_set(int theme)
 {
-    switch (theme < 0 || theme > 9 ? 0 : theme) {
-    case 1:  /* BLACK: true black + white, no colour */
-        theme_set_basic(C8(0, 0, 0), C8(10, 10, 10), C8(26, 26, 28),
-                        C8(38, 38, 40), C8(16, 16, 16), C8(78, 78, 80),
-                        C8(44, 44, 46), C8(255, 255, 255), C8(150, 150, 155),
-                        C8(255, 255, 255), C8(255, 255, 255), C8(255, 255, 255),
-                        C8(235, 235, 235), C8(200, 200, 200), C8(255, 255, 255),
-                        C8(255, 255, 255));
-        break;
-    case 2:  /* WHITE: true white + black, no colour */
-        theme_set_basic(C8(255, 255, 255), C8(245, 245, 245), C8(226, 226, 226),
-                        C8(214, 228, 255), C8(238, 238, 238), C8(160, 160, 160),
-                        C8(204, 204, 204), C8(0, 0, 0), C8(104, 104, 104),
-                        C8(0, 0, 0), C8(0, 0, 0), C8(120, 120, 120),
-                        C8(60, 60, 60), C8(90, 90, 90), C8(0, 0, 0),
-                        C8(0, 0, 0));
-        break;
-    case 4:  /* DARK: soft black cards, blue accent */
-        theme_set_basic(C8(0, 0, 0), C8(28, 28, 30), C8(46, 46, 50),
-                        C8(12, 40, 66), C8(44, 44, 46), C8(88, 88, 92),
-                        C8(72, 72, 76), C8(255, 255, 255), C8(150, 150, 155),
-                        C8(10, 132, 255), C8(100, 210, 255), C8(255, 214, 10),
-                        C8(48, 209, 88), C8(255, 159, 10), C8(255, 69, 58),
-                        C8(10, 132, 255));
-        break;
-    case 5:  /* GREEN: green phosphor */
-        theme_set_basic(C8(0, 0, 0), C8(0, 14, 4), C8(0, 26, 10),
-                        C8(0, 34, 14), C8(0, 18, 6), C8(34, 92, 52),
-                        C8(0, 58, 24), C8(180, 255, 180), C8(70, 178, 90),
-                        C8(60, 255, 120), C8(140, 255, 170), C8(200, 255, 120),
-                        C8(90, 255, 130), C8(230, 200, 60), C8(255, 90, 60),
-                        C8(90, 255, 130));
-        break;
-    case 7:  /* BLUE: deep navy surface, cyan accent */
-        theme_set_basic(C8(6, 12, 26), C8(16, 28, 52), C8(30, 50, 88),
-                        C8(20, 70, 120), C8(22, 38, 68), C8(70, 96, 136),
-                        C8(54, 78, 116), C8(235, 244, 255), C8(140, 168, 206),
-                        C8(64, 196, 255), C8(150, 226, 255), C8(255, 200, 70),
-                        C8(70, 220, 160), C8(255, 176, 60), C8(255, 96, 90),
-                        C8(64, 196, 255));
-        break;
-    case 8:  /* AMBER: warm charcoal, amber accent */
-        theme_set_basic(C8(20, 16, 10), C8(38, 30, 20), C8(60, 48, 32),
-                        C8(80, 56, 16), C8(46, 36, 22), C8(104, 90, 70),
-                        C8(92, 76, 52), C8(255, 240, 214), C8(184, 162, 132),
-                        C8(255, 176, 40), C8(255, 214, 120), C8(255, 210, 90),
-                        C8(140, 220, 120), C8(255, 160, 50), C8(255, 90, 70),
-                        C8(255, 176, 40));
-        break;
-    case 9:  /* CORAL: slate surface, coral accent */
-        theme_set_basic(C8(18, 20, 24), C8(32, 36, 42), C8(50, 56, 64),
-                        C8(74, 44, 48), C8(40, 44, 50), C8(92, 100, 112),
-                        C8(80, 88, 100), C8(255, 244, 240), C8(176, 172, 176),
-                        C8(255, 112, 96), C8(255, 168, 150), C8(255, 196, 90),
-                        C8(110, 214, 160), C8(255, 168, 90), C8(255, 90, 90),
-                        C8(120, 178, 255));
-        break;
-    case 3:  /* LIGHT (explicit) */
-    default: /* OFF / default: light surface, white cards, blue accent */
-        theme_set_basic(C8(242, 242, 247), C8(255, 255, 255), C8(222, 222, 227),
-                        C8(224, 239, 255), C8(239, 239, 244), C8(168, 168, 174),
-                        C8(208, 208, 214), C8(0, 0, 0), C8(106, 106, 112),
-                        C8(10, 132, 255), C8(0, 110, 230), C8(255, 149, 0),
-                        C8(52, 199, 89), C8(255, 149, 0), C8(255, 59, 48),
-                        C8(10, 132, 255));
-        break;
-    }
+    (void)theme;
+    theme_set_basic(UI_SLATE_BG, UI_SLATE_PANEL, UI_SLATE_HL,
+                    UI_SLATE_HSEL, UI_SLATE_CELL, UI_SLATE_LINE,
+                    UI_SLATE_TRACK, UI_SLATE_FG, UI_SLATE_MUTED,
+                    UI_SLATE_ACC, UI_SLATE_ACC_HI, UI_SLATE_GOLD,
+                    UI_SLATE_OK, UI_SLATE_WARN, UI_SLATE_RED,
+                    UI_SLATE_BLUE);
 }
 
 void ui_init(void)
@@ -493,16 +459,49 @@ void ui_init(void)
     display_flush();
 }
 
-/* v2 공용 페이지 헤더: 16px 제목 + 오른쪽 작은 보조 텍스트 */
-void ui_page_header(const char *title, const char *right)
+/* 상단바(고정 불변): 시계 + 제목 + 페이지/보조 텍스트 + 배터리·Wi-Fi·BLE.
+   모든 화면/팝업이 이 한 함수로 상단 줄을 그린다 — 팝업이 덮어쓰지 않는다. */
+void ui_topbar_draw(const char *title, const char *right)
 {
-    display_fill_rect(0, 0, UI_W, 20, UI_BG);
-    display_draw_text(10, 2, title, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
+    const ui_state_t *s = &s_ui;
+    display_fill_rect(0, 0, UI_W, HDR_H, UI_BG);
+
+    if (s_power_save) {
+        display_fill_round_rect(4, 4, 7, 9, 3, UI_OK);
+        display_draw_line(4, 12, 10, 5, UI_BG);
+    } else {
+        display_fill_round_rect(5, 4, 2, 9, 1, UI_ACC);
+    }
+    if (s->clock[0]) {
+        display_draw_text(12, 5, s->clock, DISPLAY_FONT_TINY, UI_FG,
+                          UI_BG, DISPLAY_DATUM_TL);
+    }
     if (right && right[0]) {
-        display_draw_text(UI_W - 10, 6, right, DISPLAY_FONT_TINY, UI_MUTED,
+        /* 왼쪽 시계(12..~42) 뒤, 제목 영역(88..) 앞의 50px 만 쓴다 */
+        char rb[24];
+        fit_text(rb, sizeof(rb), right, DISPLAY_FONT_TINY, 50);
+        display_draw_text(46, 6, rb, DISPLAY_FONT_TINY, UI_ACCENT_ALT, UI_BG,
+                          DISPLAY_DATUM_TL);
+    }
+    if (title && title[0]) {
+        /* 가운데 제목: 88..212 (오른쪽 상태 아이콘은 ~222 부터) */
+        char tb[32];
+        fit_text(tb, sizeof(tb), title, DISPLAY_FONT_SMALL, 124);
+        display_draw_text(150, 0, tb, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
+                          DISPLAY_DATUM_TC);
+    }
+    if (s->save_active) {
+        display_draw_text(212, 6, "SAVE", DISPLAY_FONT_TINY, UI_ACC_HI,
                           UI_BG, DISPLAY_DATUM_TR);
     }
+    draw_status_right(s, UI_W);
+    display_fill_rect(0, HDR_LINE_Y, UI_W, 1, UI_LINE);
+}
+
+/* v2 공용 페이지 헤더: 상단바(시계/배터리/Wi-Fi 유지) + 가운데 제목 */
+void ui_page_header(const char *title, const char *right)
+{
+    ui_topbar_draw(title, right);
 }
 
 void ui_draw_header(const ui_state_t *s)

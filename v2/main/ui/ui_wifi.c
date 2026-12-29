@@ -17,7 +17,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
 #include "wifi.h"
 #include "ui_wifi.h"
@@ -34,10 +33,7 @@ void ui_draw_wifi_app(int cursor, uint8_t mode, const char *ssid,
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WI-FI", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    wifi_icon(296, 5, (mode != 0) ? UI_ACC_HI : UI_MUTED, 4);
+    ui_topbar_draw("WI-FI", NULL);
 
     panel(6, 22, 308, 34, 10, UI_PANEL, UI_LINE);
     const char *ms = (mode == 1) ? "ACCESS POINT"
@@ -108,10 +104,7 @@ void ui_draw_wifi_app2(int cursor, uint8_t mode, const char *ssid,
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WI-FI", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    wifi_icon(296, 5, (mode != 0) ? UI_ACC_HI : UI_MUTED, 4);
+    ui_topbar_draw("WI-FI", NULL);
 
     bool on = (mode != 0);
     panel(8, 24, 304, 30, 10, UI_PANEL,
@@ -216,10 +209,7 @@ void ui_draw_wifi_app3(int cursor, uint8_t mode, const char *ssid,
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WI-FI", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    wifi_icon(296, 5, (mode != 0) ? UI_ACC_HI : UI_MUTED, 4);
+    ui_topbar_draw("WI-FI", NULL);
 
     bool on = (mode != 0);
     panel(8, 24, 304, 26, 9, UI_PANEL,
@@ -340,9 +330,7 @@ void ui_draw_wifi_app3(int cursor, uint8_t mode, const char *ssid,
 void ui_draw_wifi_scanning(int dots)
 {
     display_fill_screen(UI_BG);
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WI-FI SCAN", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
+    ui_topbar_draw("WI-FI SCAN", NULL);
 
     panel(6, 58, 308, 66, 18, UI_PANEL, UI_LINE);
     display_draw_text(UI_W / 2, 68, "SCANNING", DISPLAY_FONT_LARGE, UI_FG,
@@ -363,15 +351,9 @@ void ui_draw_wifi_list(const char *title, const char *hint,
                        const int *rssi, int count, int cursor, int top)
 {
     display_fill_screen(UI_BG);
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, title ? title : "SELECT NETWORK",
-                      DISPLAY_FONT_TINY, UI_FG, UI_BG, DISPLAY_DATUM_TL);
-
     char buf[24];
     snprintf(buf, sizeof(buf), "%d/%d", cursor + 1, count);
-    display_draw_text(302, 7, buf, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
-                      DISPLAY_DATUM_TR);
-    display_fill_rect(0, 21, UI_W, 1, UI_LINE);
+    ui_topbar_draw(title ? title : "SELECT NETWORK", buf);
 
     for (int i = 0; i < 5; ++i) {
         int idx = top + i;
@@ -415,10 +397,7 @@ void ui_draw_wifi_page(int cursor, uint8_t mode, const char *ssid,
 {
     display_fill_screen(UI_BG);
 
-    display_fill_round_rect(8, 5, 3, 12, 1, UI_ACC);
-    display_draw_text(16, 7, "WI-FI", DISPLAY_FONT_TINY, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    wifi_icon(296, 5, (mode != 0) ? UI_ACC_HI : UI_MUTED, 4);
+    ui_topbar_draw("WI-FI", NULL);
 
     /* 모드 선택: 상단 가로 5분할 */
     static const char *const segs[5] = {"OFF", "AP", "STA", "SAVED", "SCAN"};

@@ -17,7 +17,6 @@
 #include "ui_custom.h"
 #include "ui_runtime.h"
 #include "eibi.h"
-#include "decode.h"
 #include "ui_int.h"
 
 /* ------------------------------------------------------------- 옵션 시트 */
@@ -92,6 +91,7 @@ void ui_draw_options(const ui_options_t *o)
         display_draw_text((int16_t)(bx + bw), (int16_t)(by + 18), buf,
                           DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
                           DISPLAY_DATUM_TR);
+        ui_topbar_draw(NULL, NULL);
         return;
     }
 
@@ -148,6 +148,7 @@ void ui_draw_options(const ui_options_t *o)
                                     (int16_t)(ry + 8), 6, 6, 3, UI_OK);
         }
     }
+    ui_topbar_draw(NULL, NULL);
 }
 
 /* 하위 화면 공용 카드 목록 (Favorites / ATS list).
@@ -157,12 +158,9 @@ void ui_draw_card_list(const char *title, const ui_list_t *l,
 {
     display_fill_screen(UI_BG);
 
-    display_draw_text(10, 2, title, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
     char buf[24];
     snprintf(buf, sizeof(buf), "%d/%d", l->cursor + 1, l->count);
-    display_draw_text(UI_W - 10, 5, buf, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                      DISPLAY_DATUM_TR);
+    ui_topbar_draw(title, buf);
 
     const int rows = 4;
     const int rh = 30;
@@ -244,14 +242,7 @@ void ui_draw_keypad(const ui_keypad_t *k)
 {
     display_fill_screen(UI_BG);
 
-    display_draw_text(10, 6, k->title ? k->title : "PASSWORD",
-                      DISPLAY_FONT_TINY, UI_FG, UI_BG, DISPLAY_DATUM_TL);
-    if (k->subtitle) {
-        char sub[40];
-        fit_text(sub, sizeof(sub), k->subtitle, DISPLAY_FONT_TINY, 160);
-        display_draw_text(310, 6, sub, DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                          DISPLAY_DATUM_TR);
-    }
+    ui_topbar_draw(k->title ? k->title : "PASSWORD", k->subtitle);
 
     display_fill_round_rect(6, 20, 308, 22, 10, UI_PANEL);
     display_draw_round_rect(6, 20, 308, 22, 10, UI_LINE);

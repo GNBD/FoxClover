@@ -38,7 +38,6 @@
 #include "ui_lang.h"
 #include "addons.h"
 #include "ui_icons.h"
-#include "ui_dx_icons.h"
 
 /* ------------------------------------------------------------------ 정의 */
 
@@ -66,9 +65,9 @@ enum {
 
 enum {
     PG_WIFI = 0, PG_TIME, PG_FAV, PG_ATS, PG_EIBI, PG_SPLASH,
-    PG_ABOUT, PG_DECODE, PG_CLOCK, PG_WEATHER, PG_BLERST,
+    PG_ABOUT, PG_CLOCK, PG_WEATHER, PG_BLERST,
     PG_FILES, PG_FILES_NEW, PG_FILES_REN, PG_FILES_DEL,
-    PG_ADDON_SET, PG_LANG, PG_DECODE_CFG,
+    PG_ADDON_SET, PG_LANG,
 };
 
 typedef struct {
@@ -127,7 +126,7 @@ static const sh_entry_t R_AUDIO[] = {
 static const sh_entry_t R_DISPLAY[] = {
     ITEM("Brightness", "Backlight level", SH_BRT, 0),
     ITEMSR("Auto brightness", "Follow local time", SH_TGL, TG_AUTOBRT, REQ_ANY),
-    ITEMSR("Theme",   "Colour palette", SH_OPT, ST_THEME, REQ_ANY),
+    /* Single dark Slate theme: no palette picker. */
     ITEMR("Animations", "Menu motion", SH_ANIM, 0, REQ_ANY),
     ITEMSR("Screen off", "Idle display timeout", SH_OPT, ST_SCREEN, REQ_ANY),
     /* Bottom bar — 숨김(라디오 메인 화면 렌더는 그대로 둔다).
@@ -138,11 +137,19 @@ static const sh_entry_t R_DISPLAY[] = {
 
 static const sh_entry_t R_NET[] = {
     ITEM("Wi-Fi",     "Access point / station", SH_PAGE, PG_WIFI),
-};
-
-static const sh_entry_t R_BLE[] = {
     ITEMSR("Bluetooth", "Companion link", SH_TGL, TG_BLE, REQ_ANY),
     ITEMSR("Paired reset", "Forget paired devices", SH_PAGE, PG_BLERST, REQ_ANY),
+};
+
+/* Pro / RF: expert receiver settings in one screen. */
+static const sh_entry_t R_PRO[] = {
+    ITEM("AGC",         "Automatic gain (AUTO default)", SH_OPT, RM_AGC),
+    ITEMR("AVC",         "AM/SSB max gain", SH_OPT, RM_AVC, REQ_AMSSB),
+    ITEMR("De-emphasis", "FM 50us / 75us", SH_TGL, TG_DEEMPH, REQ_FM),
+    ITEM("Soft mute",    "FM 0-31 dB / AM depth", SH_OPT, RM_SOFTMUTE),
+    ITEM("Squelch",      "RSSI / SNR mute", SH_OPT, RM_SQUELCH),
+    ITEMR("BFO",         "SSB offset", SH_OPT, RM_BFO, REQ_SSB),
+    ITEMR("Hi-Cut",      "FM high cut", SH_OPT, RM_HICUT, REQ_FM),
 };
 
 static const sh_entry_t R_PRESET[] = {
@@ -179,87 +186,46 @@ static const sh_entry_t R_SYSTEM[] = {
     ITEM("Power save", "Lower clock and light", SH_TGL, TG_PSAVE),
 };
 
-/* [미완성] 디코더(CW/RTTY/PSK31/SSTV/FT8/FT4/WSPR/JS8/Olivia)는 아직
- * 완성되지 않았다. 소스와 화면은 그대로 두고 메뉴 진입 경로만 숨긴다.
- * 다시 열 때는 아래 두 곳의 주석을 풀면 된다:
- *   - 이 표(R_DECODE)와 s_cats 의 Decode 타일
- *   - shell_press() 의 디코더 타일 분기
- */
-#if 0   /* [미완성] decoder entry */
-static const sh_entry_t R_DECODE[] = {
-    ITEM("Decoder",   "CW / RTTY / SSTV", SH_PAGE, PG_DECODE),
-    ITEM("Decode Settings", "Input, save and Wi-Fi", SH_PAGE, PG_DECODE_CFG),
-};
-#endif  /* [미완성] */
-
 static const sh_entry_t R_CLOCK[] = {
     ITEM("Clock",     "Large clock display", SH_PAGE, PG_CLOCK),
-};
-
-static const sh_entry_t R_WEATHER[] = {
     ITEM("Weather",   "Forecast for your place", SH_PAGE, PG_WEATHER),
-};
-
-/* ------------------------------------------------ 디코더 타일 (5x2 그리드)
- * Decode 카테고리는 목록이 아니라 메인 메뉴와 같은 타일 그리드로 연다.
- * 6개라 두 번째 줄은 한 칸만 쓰고 나머지는 비워 둔다. */
-enum { DX_TILE_CW = 0, DX_TILE_RTTY, DX_TILE_PSK31, DX_TILE_SSTV,
-       DX_TILE_FT8, DX_TILE_FT4, DX_TILE_WSPR, DX_TILE_JS8, DX_TILE_OLIVIA,
-       DX_TILE_CFG, DX_TILE_COUNT };
-/* [미완성] 디코더 타일 페이지 인덱스 — Decode 카테고리를 숨기면서
-   진입할 수 없는 경로가 되었다. */
-#define CAT_DECODE 9
-
-typedef struct {
-    const char *label;
-    int         mode;      /* decode_set_mode() 인덱스, -1 = 설정 화면 */
-    uint16_t    accent;
-} dx_tile_t;
-
-static const dx_tile_t s_dx_tiles[DX_TILE_COUNT] = {
-    { "CW",      0, 0x07E0 },
-    { "RTTY",    1, 0x07FF },
-    { "PSK31",   5, 0x001F },
-    { "SSTV",    4, 0xF81F },
-    { "FT8",     3, 0xFD20 },
-    { "FT4",     2, 0xFD20 },
-    { "WSPR",    6, 0x7BEF },
-    { "JS8",     7, 0xFFE0 },
-    { "Olivia",  8, 0xAFE5 },
-    { "Settings", -1, 0xFFFF },
 };
 
 #define CAT(l, ic, arr) { l, NULL, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
 #define CATS(l, t, ic, arr) { l, t, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
 
-/* 최상위 5x2 그리드: 10개 + 2번째 페이지(시계/날씨) */
+/* 3x2 그리드: 6개 x 2페이지 (12 타일). */
 static const sh_cat_t s_cats[] = {
     CAT("Radio",   0, R_RADIO),
     CAT("Tune",    1, R_TUNE),
     CAT("Audio",   2, R_AUDIO),
     CAT("Display", 3, R_DISPLAY),
+    CATS("Pro / RF", "Pro/RF", 13, R_PRO),
+    CAT("System",  8, R_SYSTEM),
     CAT("Network", 4, R_NET),
-    CATS("Bluetooth", "BT", 5, R_BLE),
     CAT("Presets", 6, R_PRESET),
     CAT("Tools",   7, R_TOOLS),
-    CAT("System",  8, R_SYSTEM),
-    /* [미완성] Decode 타일 — 소스는 유지하고 메뉴에서만 숨긴다.
-       CAT("Decode",  9, R_DECODE), */
     CAT("Clock",  10, R_CLOCK),
-    CAT("Weather", 11, R_WEATHER),
     CAT("Files",  14, R_FILES),
     CAT("Add-ons", 15, R_ADDONS),
 };
 #define CAT_COUNT ((int)(sizeof(s_cats) / sizeof(s_cats[0])))
-#define GRID_COLS 5
+#define GRID_COLS 3
 #define GRID_ROWS 2
 #define GRID_PER  (GRID_COLS * GRID_ROWS)
 
+/* 3x2 타일 공통 지오메트리 (넉넉한 여백, 큰 둥근 칸) */
+#define GRID_TW    98
+#define GRID_TH    62
+#define GRID_GAPX  6
+#define GRID_GAPY  6
+#define GRID_GX    ((UI_W - (GRID_COLS * GRID_TW + (GRID_COLS - 1) * GRID_GAPX)) / 2)
+#define GRID_GY    24
+
 /* ---------------------------------------------------------------- 상태 */
 
-static int s_level;       /* 0 = 그리드, 1 = 카테고리, 2 = 디코더 타일 */
+static int s_level;       /* 0 = 그리드, 1 = 카테고리 */
 static int s_grid_cur;
-static int s_dgrid_cur;
 static int s_cat;
 static int s_cur;
 
@@ -378,11 +344,11 @@ static bool entry_visible(const sh_entry_t *e)
     }
 }
 
-/* Wi-Fi / Bluetooth 목록에는 Back 줄도 Go to Radio 줄도 두지 않는다
+/* Wi-Fi / Network 목록에는 Back 줄도 Go to Radio 줄도 두지 않는다
    (홀드 Back 으로는 그대로 나간다). 예외는 이 한 곳에서만 관리한다. */
 static bool cat_has_back(int cat)
 {
-    return !(cat == 4 || cat == 5);        /* Network(Wi-Fi), Bluetooth */
+    return cat != 6;        /* Network (Wi-Fi / Bluetooth) */
 }
 
 /* "Go to Radio" 는 Radio / Tune / Audio 세 카테고리에만 둔다 */
@@ -585,6 +551,7 @@ static uint16_t icon_color(int id)
     case 9:  return UI_OK;      /* Decode */
     case 10: return UI_MUTED;   /* Clock */
     case 11: return UI_GOLD;    /* Weather */
+    case 13: return UI_ACCENT_ALT;  /* Pro / RF (secondary accent) */
     case 14: return UI_ACC;     /* Files */
     case 15: return UI_RED;     /* Add-ons */
     default: return UI_MUTED;
@@ -596,22 +563,11 @@ static uint16_t icon_color(int id)
 static void shell_header(const char *title, int page, int pages)
 {
     char buf[24];
-    int sy = s_shift_y;
-    display_fill_rect(0, (int16_t)(0 + sy), UI_W, 20, UI_BG);
-    if (title && title[0]) {
-        display_draw_text(10, (int16_t)(2 + sy), title, DISPLAY_FONT_SMALL,
-                          UI_FG, UI_BG, DISPLAY_DATUM_TL);
-    } else if (s_ui.clock[0]) {
-        display_draw_text(10, (int16_t)(4 + sy), s_ui.clock,
-                          DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                          DISPLAY_DATUM_TL);
-    }
+    buf[0] = '\0';
     if (pages > 1) {
         snprintf(buf, sizeof(buf), "%d/%d", page + 1, pages);
-        display_draw_text(UI_W - 10, (int16_t)(5 + sy), buf,
-                          DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
-                          DISPLAY_DATUM_TR);
     }
+    ui_topbar_draw(title, buf);
 }
 
 static void page_dots(int count, int cur, int y)
@@ -651,69 +607,18 @@ static void draw_switch(int x, int y, bool on, uint16_t bg)
 
 /* ---------------------------------------------------------------- 그리드 */
 
-/* 디코더 타일 그리드: 타일 하나를 그린다 (부분 갱신에도 쓴다) */
-static void dx_tile_draw(int idx, int dx)
-{
-    if (idx < 0 || idx >= DX_TILE_COUNT) {
-        return;
-    }
-    const int tw = 57;
-    const int th = 58;
-    const int gapx = 4;
-    const int gapy = 6;
-    const int gx = (UI_W - (GRID_COLS * tw + (GRID_COLS - 1) * gapx)) / 2;
-    const int gy = 26;
-    int pos = idx % GRID_PER;
-    int col = pos % GRID_COLS;
-    int row = pos / GRID_COLS;
-    int x = gx + col * (tw + gapx) + dx;
-    int y = gy + row * (th + gapy) + s_shift_y;
-    bool cur = (idx == s_dgrid_cur);
-    uint16_t fill = cur ? UI_HSEL : UI_PANEL;
-    display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
-                            (uint16_t)th, 14, fill);
-    display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
-                            (uint16_t)th, 14, cur ? UI_ACC : UI_LINE);
-    const char *const *art = UI_DX_ICON[idx];
-    uint16_t ic = cur ? UI_ACC_HI : s_dx_tiles[idx].accent;
-    for (int r = 0; r < 24; ++r) {
-        for (int c = 0; c < 24; ++c) {
-            if (art[r][c] == '#') {
-                display_fill_rect((int16_t)(x + tw / 2 - 12 + c),
-                                  (int16_t)(y + 10 + r), 1, 1, ic);
-            }
-        }
-    }
-    char lbl[16];
-    fit_text(lbl, sizeof(lbl), tr(s_dx_tiles[idx].label), DISPLAY_FONT_TINY,
-             tw - 6);
-    display_draw_text((int16_t)(x + tw / 2), (int16_t)(y + th - 15), lbl,
-                      DISPLAY_FONT_TINY, UI_FG, fill, DISPLAY_DATUM_TC);
-}
-
-static void dx_grid_draw(bool clear_bg)
-{
-    if (clear_bg) {
-        display_fill_screen(UI_BG);
-    }
-    shell_header(tr("Decode"), 0, 1);
-    for (int i = 0; i < DX_TILE_COUNT; ++i) {
-        dx_tile_draw(i, 0);
-    }
-}
-
 /* 메뉴 타일 하나 (부분 갱신에도 쓴다) */
 static void grid_tile_draw(int idx, int dx)
 {
     if (idx < 0 || idx >= CAT_COUNT) {
         return;
     }
-    const int tw = 57;
-    const int th = 58;
-    const int gapx = 4;
-    const int gapy = 6;
-    const int gx = (UI_W - (GRID_COLS * tw + (GRID_COLS - 1) * gapx)) / 2;
-    const int gy = 26;
+    const int tw = GRID_TW;
+    const int th = GRID_TH;
+    const int gapx = GRID_GAPX;
+    const int gapy = GRID_GAPY;
+    const int gx = GRID_GX;
+    const int gy = GRID_GY;
     /* 2페이지(idx >= GRID_PER)도 화면 안 좌표로 그려야 보인다 */
     int pos = idx % GRID_PER;
     int col = pos % GRID_COLS;
@@ -723,17 +628,17 @@ static void grid_tile_draw(int idx, int dx)
     bool cur = (idx == s_grid_cur);
     uint16_t fill = cur ? UI_HSEL : UI_PANEL;
     display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
-                            (uint16_t)th, 14, fill);
+                            (uint16_t)th, 16, fill);
     display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
-                            (uint16_t)th, 14, cur ? UI_ACC : UI_LINE);
-    sh_icon(s_cats[idx].icon, x + tw / 2, y + 22,
+                            (uint16_t)th, 16, cur ? UI_ACC : UI_LINE);
+    sh_icon(s_cats[idx].icon, x + tw / 2, y + 24,
             cur ? UI_ACC_HI : icon_color(s_cats[idx].icon));
     char lbl[16];
     fit_text(lbl, sizeof(lbl),
              tr(s_cats[idx].tile ? s_cats[idx].tile : s_cats[idx].label),
-             DISPLAY_FONT_TINY, tw - 6);
-    display_draw_text((int16_t)(x + tw / 2), (int16_t)(y + th - 15), lbl,
-                      DISPLAY_FONT_TINY, UI_FG, fill, DISPLAY_DATUM_TC);
+             DISPLAY_FONT_SMALL, tw - 10);
+    display_draw_text((int16_t)(x + tw / 2), (int16_t)(y + th - 19), lbl,
+                      DISPLAY_FONT_SMALL, UI_FG, fill, DISPLAY_DATUM_TC);
 }
 
 static void grid_draw(bool clear_bg, int dx)
@@ -853,8 +758,6 @@ static void shell_draw_body(bool clear_bg, int dx)
     settings_build();
     if (s_level == 0) {
         grid_draw(clear_bg, dx);
-    } else if (s_level == 2) {
-        dx_grid_draw(clear_bg);
     } else {
         cat_draw(clear_bg, dx);
     }
@@ -883,18 +786,7 @@ void shell_move(int d)
 {
     bool was_anim = anim_busy();
     anim_cancel();
-    if (s_level == 2) {
-        int prev = s_dgrid_cur;
-        s_dgrid_cur = (s_dgrid_cur + d + DX_TILE_COUNT) % DX_TILE_COUNT;
-        if (s_anim_on && !was_anim) {
-            dx_tile_draw(prev, 0);
-            dx_tile_draw(s_dgrid_cur, 0);
-            display_flush();
-        } else {
-            dx_grid_draw(true);
-            display_flush();
-        }
-    } else if (s_level == 0) {
+    if (s_level == 0) {
         int n = grid_count();
         int prev = s_grid_cur;
         s_grid_cur = (s_grid_cur + d + n) % n;
@@ -983,10 +875,6 @@ static void shell_page_open(int page)
     case PG_EIBI:    open_eibi_app(); break;
     case PG_SPLASH:  open_splash_app(); break;
     case PG_ABOUT:   open_about(); break;
-    /* [미완성] 디코더 진입 차단: 화면/소스는 그대로 두고 메뉴에서만 숨김
-    case PG_DECODE:  app_open_decode(); break;
-    case PG_DECODE_CFG: decode_cfg_open(); break;
-    */
     case PG_CLOCK:   app_open_clock(); break;
     case PG_WEATHER: app_open_weather(); break;
     case PG_BLERST:  open_ble_rst_confirm(); break;
@@ -1092,34 +980,8 @@ void shell_press(bool long_press)
         }
         return;
     }
-    if (s_level == 2) {
-        /* [미완성] 디코더 타일 선택 (현재는 진입 경로 없음) */
-        int idx = s_dgrid_cur;
-        anim_cancel();
-        if (idx == DX_TILE_CFG) {
-            decode_cfg_open();
-        } else {
-            app_open_decode_mode(s_dx_tiles[idx].mode);
-        }
-        return;
-    }
     if (s_level == 0) {
         s_cat = s_grid_cur;
-        /* [미완성] 디코더 타일 페이지 — 카테고리가 숨겨져 있어 지금은
-           진입할 수 없다. 다시 열 때 살린다.
-        if (s_cat == CAT_DECODE) {
-            s_level = 2;
-            s_dgrid_cur = 0;
-            s_nav_ms = now_ms();
-            if (s_anim_on) {
-                anim_begin(ANIM_FORWARD);
-            } else {
-                shell_draw_body(true, 0);
-            }
-            return;
-        }
-        */
-        (void)CAT_DECODE;
         int n = cat_visible_count(s_cat);
         s_cur = 0;
         s_level = 1;
@@ -1257,8 +1119,6 @@ void shell_return(void)
         shell_open();
         return;
     }
-    /* Decode opens as a 5x2 tile page, not a list: coming back must land on
-       the tiles again instead of the old category list. */
     if (s_level < 1) {
         s_level = 1;
     }

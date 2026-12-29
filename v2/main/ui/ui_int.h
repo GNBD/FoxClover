@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include "display.h"
 #include "ui.h"
+#include "ui_tokens.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -116,6 +117,8 @@ void pill(int x, int y, const char *text, int maxw, uint16_t fg, uint16_t bg);
 void bar(int x, int y, int w, int h, int value, int max_value, uint16_t color);
 void wifi_icon(int x, int y, uint16_t color, int bars);
 void draw_status_right(const ui_state_t *s, int right);
+/* 상단바(시계·Wi-Fi·배터리) — 모든 화면/팝업 공통, 절대 생략하지 않는다 */
+void ui_topbar_draw(const char *title, const char *right);
 void bt_rune(int x, int y, uint16_t col);
 void draw_header_tabs(ui_tab_t tab, const ui_state_t *s);
 void draw_header_msg(const ui_state_t *s);

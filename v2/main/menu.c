@@ -59,12 +59,12 @@
 #include "ui_shell.h"
 static bool s_opt_force_radio;
 
-/* ---- 테마 목록 (저장값은 예전 인덱스 유지) ---- */
-static const uint8_t THEME_IDS[8] = {3, 4, 2, 1, 5, 7, 8, 9};
-static const char *const THEME_NAMES[8] = {"LIGHT", "DARK", "WHITE", "BLACK",
-                                           "GREEN", "BLUE", "AMBER",
-                                           "CORAL"};
-#define THEME_COUNT 8
+/* ---- 테마: 단일 Slate(다크) 테마 ----
+   저장값은 예전 NVS 비트(flags[6:4])와 호환된다. 커스텀 레이아웃(6)만 예외로
+   그대로 유지한다. */
+static const uint8_t THEME_IDS[1] = {0};
+static const char *const THEME_NAMES[1] = {"SLATE"};
+#define THEME_COUNT 1
 
 int theme_count(void)
 {
@@ -89,19 +89,10 @@ void theme_apply_index(int idx)
     mark_change();
 }
 
-static int theme_index_of(int theme)
-{
-    for (int i = 0; i < THEME_COUNT; ++i) {
-        if (THEME_IDS[i] == theme) {
-            return i;
-        }
-    }
-    return 0;
-}
-
 static const char *theme_name_of(int theme)
 {
-    return THEME_NAMES[theme_index_of(theme)];
+    (void)theme;
+    return THEME_NAMES[0];
 }
 
 #define QUICK_ITEMS 4
@@ -502,7 +493,7 @@ int opt_sel(int page, int item)
         case ST_POWERSAVE: return s_power_save ? 0 : 1;
         case ST_UNIT:   return s_unit_mode;
         case ST_THEME:
-            return theme_index_of(s_theme);
+            return 0;   /* single Slate theme */
         case ST_SLEEP:  return s_sleep_min;
         }
     }

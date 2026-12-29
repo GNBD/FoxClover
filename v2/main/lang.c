@@ -66,7 +66,14 @@ typedef struct {
 } kv_t;
 
 static const kv_t KR[] = {
-    {"Settings", "설정"},
+    {"Settings", "설정"}, {"Pro / RF", "전문 설정"}, {"Pro/RF", "전문/RF"},
+    {"Pro / RF tuning", "전문 수신 설정"},
+    {"Automatic gain (AUTO default)", "자동 이득 (기본 AUTO)"},
+    {"FM 0-31 dB / AM depth", "FM 0~31 dB / AM 감쇠"},
+    {"FM 50us / 75us", "FM 50us / 75us"},
+    {"Forecast for your place", "내 위치 날씨 예보"},
+    {"Language pack failed", "언어팩 실패"},
+    {"Language pack", "언어팩"},
     {"Radio", "라디오"}, {"Tune", "튜닝"}, {"Audio", "오디오"},
     {"Display", "화면"}, {"Network", "네트워크"}, {"Bluetooth", "블루투스"},
     {"BT", "블루투스"}, {"Presets", "프리셋"}, {"Tools", "도구"},
@@ -409,17 +416,29 @@ bool lang_set(const char *code)
     if (!code || !code[0]) {
         code = "en";
     }
+    char use[8];
+    snprintf(use, sizeof(use), "%s", code);
     s_str_n = 0;
-    snprintf(s_code, sizeof(s_code), "%s", code);
-    if (strcmp(code, "en") != 0) {
-        if (!load_lua_pack(code)) {
-            for (int i = 0; i < KR_N; ++i) {
-                if (strcmp(code, "ko") == 0) {
+    bool ok = true;
+    if (strcmp(use, "en") != 0) {
+        if (!load_lua_pack(use)) {
+            if (strcmp(use, "ko") == 0) {
+                for (int i = 0; i < KR_N; ++i) {
                     add_str(KR[i].k, KR[i].v);
                 }
+            } else {
+                /* 팩이 없거나 망가졌다: 깨진 코드를 저장하지 않고 English 로
+                   폴백한다. */
+                ok = false;
+                ESP_LOGW(TAG, "language pack %s missing/invalid -> en", use);
             }
         }
     }
+    if (!ok) {
+        snprintf(use, sizeof(use), "en");
+        s_str_n = 0;
+    }
+    snprintf(s_code, sizeof(s_code), "%s", use);
     nvs_handle_t h;
     if (nvs_open("ui", NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_str(h, "lang", s_code);
@@ -427,7 +446,7 @@ bool lang_set(const char *code)
         nvs_close(h);
     }
     ESP_LOGI(TAG, "language %s (%d strings)", s_code, s_str_n);
-    return true;
+    return ok;
 }
 
 const char *lang_str(const char *key, const char *fallback)

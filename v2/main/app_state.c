@@ -52,7 +52,7 @@ uint8_t  s_squelch_type[4] = {0, 0, 0, 0};
 uint8_t  s_squelch_thr[4]  = {4, 4, 4, 4};
 bool     s_squelch_muted = false;
 
-int      s_cpu_mhz = 240;
+int      s_cpu_mhz = 160;
 uint8_t  s_batt_view = 3;
 int16_t  s_batt_cal_mv;
 uint16_t s_screen_sec = 0;

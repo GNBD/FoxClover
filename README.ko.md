@@ -1,0 +1,245 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="FoxClover — 순수한 청취와 DX를 위한 차분한 미니멀 포켓 라디오 OS" width="100%">
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>한국어</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.0-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.0"></a>
+  <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
+  <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
+  <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
+  <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
+  <img src="https://img.shields.io/badge/Build-261229153510-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229153510">
+</p>
+
+<p align="center">
+  <sub>ATS-Mini 포켓 라디오 펌웨어 · ESP32-S3 N16R8 + SI4732 · 320×170 · AM / FM / LW / SW · SSB · RDS</sub>
+</p>
+
+## FoxClover 소개
+
+FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다. 지금은 라디오를 들 때 실제로 중요한 것에 집중합니다 — **순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.**
+
+아무것도 버리지 않았습니다. 예전 `miniradio` 라인(v1.2.33, 디코더 포함)은 [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다. FoxClover는 `main`의 [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2)에 있습니다.
+
+## 화면 갤러리
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/main.png" alt="FoxClover 메인 라디오 화면 — 99.80 MHz FM 스테레오, NHK World Radio Japan 1/3, AFC 알약, RSSI / SNR 막대와 주파수 눈금" width="100%">
+      <br>
+      <b>메인 라디오</b><br>
+      <sub>큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/themes.png" alt="FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐" width="100%">
+      <br>
+      <b>테마 선택기</b><br>
+      <sub>2×2 시각 카드, 각 카드가 자기 색으로 미리보기</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/bands-bc.png" alt="FoxClover Extras 밴드 — 방송(B C) 화면: B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD" width="100%">
+      <br>
+      <b>Bands — 방송</b><br>
+      <sub><code>B26 WINTER · SFI 105 · Kp 2 · R0</code> · DAY · GOOD · BC 9개 밴드</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/bands-ham.png" alt="FoxClover Extras 밴드 — 아마추어(H A M) 화면: 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택" width="100%">
+      <br>
+      <b>Bands — 아마추어</b><br>
+      <sub>HAM 9개 밴드, 80 m → 10 m · 밴드를 누르면 기본 NO인 안전한 Jump 확인 시트</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/where.png" alt="FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3" width="100%">
+      <br>
+      <b>Where? — DX 지도</b><br>
+      <sub>세계 지도 · 회색선 · 대권 호, 거리(km)와 방위 · SFI / Kp</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/weather.png" alt="FoxClover 날씨 화면 — 23 °C 구름 조금, 습도, 풍속, PM10 17, PM2.5 12, 3일 예보" width="100%">
+      <br>
+      <b>날씨 · 대기질</b><br>
+      <sub>현재, 시간별, 3일 예보 · PM10 / PM2.5</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/quick.png" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치만 있는 목록" width="100%">
+      <br>
+      <b>퀵 항목</b><br>
+      <sub>길게 눌러 여는 퀵 리스트를 스위치만으로 편집</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
+      <br>
+      <b>언어 — EN / KO / RU</b><br>
+      <sub>English, 한국어, Русский 내장, 안티앨리어싱 와이드 글리프</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/splash-wipe.png" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" width="62%">
+  <br>
+  <sub><b>스플래시</b> — 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음 (진행 60 % 시점)</sub>
+</p>
+
+<p align="center">
+  <sub>위 UI 미리보기는 모두 펌웨어의 실제 320×170 레이아웃, 글꼴, 팔레트로 호스트에서 그린 미리보기입니다 (카메라 촬영 아님).</sub>
+</p>
+
+## 주요 기능
+
+### 순수한 수신과 기억
+
+- **AM / FM / LW / SW** 수신에 SSB + BFO, RDS까지 SI4732로 처리합니다. 이미지에 디코더 코드가 없어 RAM, 플래시, CPU, RF 노이즈 예산을 모두 청취 품질과 안정성에 씁니다.
+- **밴드별 기억** — 밴드마다 마지막 주파수, 모드, 스텝을 기억합니다.
+- **모드별 기억** — FM / AM / LSB / USB마다 대역폭, AGC, RF gain, SoftMute, AVC, Squelch, BFO, Hi-Cut을 기억합니다.
+- **Pro / RF 화면**에 전문 수신 설정을 한 곳에 모았습니다.
+- **ATS** 최대 99국, 즐겨찾기, `/flash` 파일 관리자.
+
+### DX와 전파 상황
+
+- **Extras › Bands** — 전파 · 밴드 상태판: 18개 미터 밴드(BC 9 + HAM 9)를 태양 고도, 계절, 우주 날씨로 평가해 `BEST / GOOD / FAIR / POOR / BAD` 배지로 보여 주고, 종합 `GREAT / GOOD / FAIR / POOR / STORM`, `DAY / TWILIGHT / NIGHT`, `R2! / G1! / S1!` 경고 알약까지 한 화면에 스크롤 없이 담습니다.
+- **ITU 방송 시즌 자동 판정** — 10월 마지막 일요일부터 `Bxx WINTER`, 3월 마지막 일요일부터 `Axx SUMMER` (예: 2026-12-29 → `B26 WINTER`).
+- **NOAA SWPC** — `SFI`, `Kp`와 NOAA `R / S / G` 척도(`noaa-scales.json`)를 백그라운드에서 45분 캐시로 갱신합니다. 오프라인이면 중립 기본값으로 계산하고 값을 지어내지 않고 `--`로 표시합니다.
+- **안전한 Jump** — 밴드 행을 눌러도 바로 튜닝하지 않습니다. 확인 시트(`Jump to 31m?` / `9580 kHz  AM`)를 열고 기본 선택은 **NO**이며, YES를 눌러야만 주파수를 맞춥니다.
+- **EiBi v3** — ITU 국가 코드와 송신소 코드를 저장하는 단파 방송 시간표. 같은 채널의 다른 방송을 5초마다 `1/N`으로 회전 표시하고, 구버전 DB는 `OLD DB - DOWNLOAD AGAIN`으로 안내하며, 다운로드 실패는 `NO NET`, `LOW MEM`, `HTTP xxx`, `TIMEOUT`, `PARSE 0` 등 사유 코드로 알려 줍니다.
+- **Where?** — 오프라인 세계 지도 윤곽, 주야 회색선, 맞춰진 EiBi 송신소까지의 대권 호 · 거리 · 방위, NOAA SFI / Kp 줄.
+- **날씨 · 대기질** — Open-Meteo 현재 · 시간별 · 3일 예보와 `PM10` / `PM2.5`, 마지막 응답 캐시.
+
+### 차분한 UI와 테마
+
+- **320×170 화면** — 고정 슬롯 상단바와 알림 큐(`SAVE` 등), 3×2 설정 그리드, 4bpp 안티앨리어싱 글꼴, 24×24 아이콘.
+- **다크 테마 4종** — `Clover`, `Lavender`, `Blue`, `Amber`. 2×2 시각 카드 선택기에서 각 카드가 자기 팔레트로 그려집니다.
+- **테마를 따라가는 스플래시** — 테마 색 워드마크를 왼쪽에서 오른쪽으로 채우는 색 채우기(로딩 바 없음), 이어서 120 ms / 240 ms 부팅 페이드.
+- **PSRAM 스냅샷 전환** — 메뉴 ↔ 라디오, 앞으로/뒤로 전환은 시작할 때 원본과 대상 화면을 PSRAM 스냅샷 두 장으로 한 번만 찍고 프레임마다 가로 조각만 `memcpy`해 보냅니다: 프레임당 1회 전송, 11프레임 유지.
+- **퀵 리스트**는 길게 눌러 열고, 스위치만 있는 퀵 항목 편집기로 정리합니다.
+- 6단계 첫 부팅 마법사, 대기 화면 끄기, 자동 밝기, 배터리 표시, CPU 80 / 160 / 240 MHz(기본 160).
+
+### 확장성과 언어
+
+- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 512 KiB), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다.
+- **`.layout` 런타임 레이아웃**과 `/flash` 파일 관리자.
+- **English / 한국어 / Русский** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드와 빠진 키의 English 폴백.
+
+### 군더더기 없는 성능
+
+- 디지털 텍스트 디코더와 내장 OTA가 없어 빌드가 작고 조용합니다.
+- 바뀐 영역만 다시 그리며, 대기 화면은 아무것도 다시 그리지 않습니다.
+- 내장 Web UI는 아직 예전 화면이며 개편이 다음 로드맵입니다.
+
+## 조작
+
+| 화면 | 돌리기 (Turn) | 누르기 (Press) | 길게 누르기 (Hold) |
+|---|---|---|---|
+| **메인 라디오** | 튜닝 (축을 누른 채 돌리면 자릿수 이동) | 설정 (3×2 메뉴) | 퀵 리스트 |
+| **설정** | 타일 이동 | 항목 열기 | 라디오로 복귀 |
+| **퀵 리스트** | 행 이동 | 값 조절 / 옵션 열기 / 켬·끔 | 메인으로 복귀 |
+| **테마 선택기** | 커서 이동 | 바로 적용 | Display로 복귀 |
+| **퀵 항목** | 행 이동 | 켬 / 끔 | 뒤로 |
+| **Extras › Bands** | `BC \| HAM` 토글 ↔ 밴드 행 | 토글 전환 · Jump 확인 열기 (기본 **NO**) | Extras로 복귀 |
+| **Where?** | 방송국 | 새로고침 | 뒤로 |
+| **날씨** | 현재 / 3일 | 위치 | 뒤로 |
+
+## 테마
+
+| 테마 | 강조색 | 스플래시 워드마크 | 느낌 |
+|---|---|---|---|
+| **Clover** (기본) | `#66C973` + `#BAACF0` | 초록 `Clover` | `#0C141F` 바탕 · `#152130` 카드 · `#E4ECF5` 글자 |
+| **Lavender** | `#BAACF0` | 라벤더 `Fox` | 깊은 자줏빛 슬레이트 |
+| **Blue** | `#5FA8E8` | 두 가지 색 `FoxClover` | Clover 배치에 눈이 편한 파랑 |
+| **Amber** | `#E8B04C` | 두 가지 색 `FoxClover` | 따뜻한 호박색 DX 테마 |
+
+네 테마 모두 눈이 편하고 디스플레이 RF 노이즈가 낮은 다크 테마입니다.
+
+## 사전 빌드 펌웨어 굽기
+
+사전 빌드 이미지는 [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/main/v2/prebuilt)에 있으며, `v2/`를 ESP-IDF v5.5.2(`esp32s3`)로 빌드한 것입니다. **eFuse, Secure Boot, Flash Encryption은 사용하지 않습니다.**
+
+| 파일 | 플래시 주소 | 크기 | SHA-256 |
+|---|---|---|---|
+| [`miniradio-v2-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,621,840 B | `d241ddac070ecb0634942f9b20a3b8e314953e83fe4bb55d35eb65f714e2ac32` |
+| [`miniradio-v2.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/miniradio-v2.bin) | `0x10000` — app0 / ota_0 | 2,556,304 B | `61daf5eeec4521017c303ead2bc01c1b0324233883a9c9c92bf1fa38da66b4eb` |
+
+> **`0x0`에 쓰기 전에는 16 MB 전체 플래시를 꼭 백업하세요.**
+
+```sh
+# 1. 먼저 16 MB 전체 백업 (0x0에 쓰면 부트로더 영역이 바뀝니다)
+esptool.py --chip esp32s3 -p <port> -b 460800 read_flash 0x0 0x1000000 flash-backup.bin
+```
+
+원클릭 이미지 (부트로더 + 파티션 테이블 + OTA 데이터 + 앱):
+
+```sh
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x0 miniradio-v2-merged.bin
+```
+
+앱 영역만 (App0 `0x10000`):
+
+```sh
+esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 miniradio-v2.bin
+```
+
+- 플래시: 16 MB, QIO, 80 MHz. 파티션 테이블: `nvs 0x9000 20K | otadata 0xE000 8K | app0 0x10000 3.5M | app1 0x390000 3.5M | ffat 0x710000 1.3M | recovery 0x860000 1.6M | littlefs 0xA00000 5.6M | …`
+- `PROJECT_NAME`은 `miniradio` 그대로라서 바이너리 파일명도 호환을 위해 `miniradio-v2*.bin`을 유지합니다.
+- 자세한 내용: [`v2/prebuilt/README.md`](https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md).
+
+## 소스에서 빌드
+
+ESP-IDF v5.5.2, 타깃 `esp32s3` 기준입니다.
+
+```sh
+cd v2
+idf.py build
+idf.py merge-bin
+```
+
+- 빌드 번호는 앱 디스크립터의 시각(`YYMMDDHHMMSS`)에서 나오며 증분 빌드에서는 캐시됩니다. 새로 찍으려면 빌드 전에 `build/esp-idf/esp_app_format/CMakeFiles/__idf_esp_app_format.dir/esp_app_desc.c.obj`를 지우세요.
+- `idf.py merge-bin`은 `build/merged-binary.bin`을 만들고, 배포 이미지는 `v2/prebuilt/`에 복사해 둡니다.
+
+## 호스트 테스트
+
+순수 로직과 생성기 검사는 [`v2/test/host/`](https://github.com/GNBD/FoxClover/tree/main/v2/test/host)에 있고 보통의 Python 3에서 실행됩니다.
+
+```sh
+python3 v2/test/host/test_swap565.py
+python3 v2/test/host/test_hero_size.py
+python3 v2/test/host/test_phase3_pure.py
+python3 v2/test/host/test_splash_brand.py
+python3 v2/test/host/test_v201_fixes.py
+python3 v2/test/host/test_v210_bands.py
+```
+
+## 저장소 구성
+
+| 경로 / 브랜치 | 내용 |
+|---|---|
+| `main` | FoxClover 2.1.0 |
+| [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
+| [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
+| [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |
+| `main/`, `components/`, `docs/`, `nuttx/` | 예전 miniradio 1.x 소스 라인 |
+| [`v2/docs/ui.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/ui.md) | 화면별 UI 명세 |
+| [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua 애드온 API |
+
+## 로드맵
+
+짧고 솔직하게:
+
+- **Web UI 개편** — `web.c` / `web_ui.h` 개편과 에셋 정리. 내장 페이지는 아직 예전 파랑 화면입니다.
+- 그게 전부입니다. 내장 OTA 계획은 없습니다.
+
+## 라이선스 및 크레딧
+
+FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE)를 보세요. 서드파티 고지는 [`licenses/`](https://github.com/GNBD/FoxClover/tree/main/licenses)에 있습니다.
+
+감사합니다: `miniradio` 기여자들, **EiBi**(단파 방송 시간표), **NOAA SWPC**(우주 날씨), **Open-Meteo**(날씨 · 대기질), **LovyanGFX**, **Lua**.

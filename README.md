@@ -27,6 +27,8 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
+And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
+
 ## What's new in 2.1.1
 
 - **One name everywhere — FoxClover.** `PROJECT_NAME` / app descriptor `project_name` is now `foxclover` (the build produces `foxclover.bin`), and the remaining user-facing miniradio strings were unified: setup welcome, About, the add-on loading screen and the Morse beacon (`CQ DE FOXCLOVER`).

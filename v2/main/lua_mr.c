@@ -44,6 +44,8 @@
 #include "addons.h"
 #include "wifi.h"
 #include "audio_stream.h"
+#include "eibi.h"
+#include "hmi.h"
 #include "lua_mr.h"
 
 #define LUA_MEM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -171,6 +173,7 @@ static int l_set_freq(lua_State *L)
     }
     s_ui.freq_hz = band_clamp_freq(s_ui.band_idx, (uint32_t)hz);
     radio_tune();
+    addon_rsq_invalidate();      /* 2.2.1: 새 주파수에서 바로 RSQ 를 읽도록 */
     s_freq_dirty = true;
     mark_change();
     s_ui.preset_slot = preset_index_for_freq(s_ui.freq_hz, s_ui.band_idx);
@@ -198,6 +201,7 @@ static int l_set_band(lua_State *L)
         return luaL_error(L, "E_ARG: band index");
     }
     set_band(idx);
+    addon_rsq_invalidate();
     lua_pushinteger(L, s_ui.band_idx);
     lua_pushstring(L, band_table[s_ui.band_idx].name);
     return 2;
@@ -252,6 +256,7 @@ static int l_set_mode(lua_State *L)
     apply_step_snap();
     radio_ensure_mode();
     radio_tune();
+    addon_rsq_invalidate();
     mark_change();
     lua_pushinteger(L, (lua_Integer)((int)s_ui.mode - (int)RADIO_MODE_AM));
     lua_pushstring(L, mode_name(s_ui.mode));
@@ -276,15 +281,146 @@ static int l_set_vol(lua_State *L)
     return 1;
 }
 
+/* 2.2.1: 라이브 RSQ. 실행형 애드온 문맥이면 20 ms 캐시를 거쳐 칩에서
+   직접 읽는다 (기존 스크립트도 자동으로 실시간 값). */
+static bool addon_live_rsq(lua_State *L, si4732_rsq_t *r)
+{
+    mr_ctx_t *c = ctx(L);
+    if (c && c->app) {
+        return addon_rsq_refresh(r);
+    }
+    return false;
+}
+
 static int l_get_rssi(lua_State *L)
 {
+    si4732_rsq_t r;
+    if (addon_live_rsq(L, &r)) {
+        lua_pushinteger(L, r.rssi);
+        return 1;
+    }
     lua_pushinteger(L, s_ui.have_rsq ? s_ui.rsq.rssi : 0);
     return 1;
 }
 
 static int l_get_snr(lua_State *L)
 {
+    si4732_rsq_t r;
+    if (addon_live_rsq(L, &r)) {
+        lua_pushinteger(L, r.snr);
+        return 1;
+    }
     lua_pushinteger(L, s_ui.have_rsq ? s_ui.rsq.snr : 0);
+    return 1;
+}
+
+/* mr.read_rsq() -> { rssi=int, snr=int, valid=bool, freq_hz=int } (1 회 I2C) */
+static int l_read_rsq(lua_State *L)
+{
+    si4732_rsq_t r;
+    bool ok = addon_live_rsq(L, &r);
+    lua_newtable(L);
+    lua_pushinteger(L, ok ? r.rssi : 0);
+    lua_setfield(L, -2, "rssi");
+    lua_pushinteger(L, ok ? r.snr : 0);
+    lua_setfield(L, -2, "snr");
+    lua_pushboolean(L, ok && r.valid);
+    lua_setfield(L, -2, "valid");
+    lua_pushinteger(L, (lua_Integer)s_ui.freq_hz);
+    lua_setfield(L, -2, "freq_hz");
+    return 1;
+}
+
+/* mr.get_eibi() -> { name, country, site, lang, target } | nil.
+   클럭 미설정 / DB 없음 / 현재 주파수·모드에 맞는 레코드 없음이면 nil. */
+static int l_get_eibi(lua_State *L)
+{
+    if (!eibi_available() || s_ui.mode == RADIO_MODE_FM ||
+        s_ui.freq_hz < 1000u) {
+        lua_pushnil(L);
+        return 1;
+    }
+    int64_t utc = eibi_utc_now();
+    if (utc <= 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    uint16_t khz = (uint16_t)(s_ui.freq_hz / 1000u);
+    eibi_entry_t ent[4];
+    memset(ent, 0, sizeof(ent));
+    int n = eibi_lookup_entries(khz, utc, ent, 4);
+    if (n <= 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_newtable(L);
+    lua_pushstring(L, ent[0].station);
+    lua_setfield(L, -2, "name");
+    lua_pushstring(L, ent[0].itu);
+    lua_setfield(L, -2, "country");
+    lua_pushstring(L, ent[0].site);
+    lua_setfield(L, -2, "site");
+    lua_pushstring(L, ent[0].lang);
+    lua_setfield(L, -2, "lang");
+    lua_pushstring(L, ent[0].target);
+    lua_setfield(L, -2, "target");
+    return 1;
+}
+
+/* mr.get_time() -> { set, hour, min, sec, year, mon, day, wday,
+                     utc_hour, utc_min, utc_sec, epoch }.
+   시계가 맞춰지지 않았으면 set=false 와 0 값들 (크래시 없음). */
+static int l_get_time(lua_State *L)
+{
+    bool set = s_clock_set;
+    int64_t utc = 0, local = 0;
+    if (set) {
+        utc = clock_utc_now();
+        local = utc + (int64_t)s_utc_min * 60;
+    }
+    int64_t dday = local / 86400;
+    int64_t drem = local % 86400;
+    if (drem < 0) {
+        drem += 86400;
+        dday -= 1;
+    }
+    int yy = 0, mo = 0, dd = 0;
+    if (set) {
+        civil_from_days(dday, &yy, &mo, &dd);
+    }
+    int wday = (int)((dday + 4) % 7);   /* 0 = 일요일 (1970-01-01 = 목요일) */
+    if (wday < 0) {
+        wday += 7;
+    }
+    int64_t urem = utc % 86400;
+    if (urem < 0) {
+        urem += 86400;
+    }
+    lua_newtable(L);
+    lua_pushboolean(L, set);
+    lua_setfield(L, -2, "set");
+    lua_pushinteger(L, set ? (lua_Integer)(drem / 3600) : 0);
+    lua_setfield(L, -2, "hour");
+    lua_pushinteger(L, set ? (lua_Integer)((drem / 60) % 60) : 0);
+    lua_setfield(L, -2, "min");
+    lua_pushinteger(L, set ? (lua_Integer)(drem % 60) : 0);
+    lua_setfield(L, -2, "sec");
+    lua_pushinteger(L, set ? yy : 0);
+    lua_setfield(L, -2, "year");
+    lua_pushinteger(L, set ? mo : 0);
+    lua_setfield(L, -2, "mon");
+    lua_pushinteger(L, set ? dd : 0);
+    lua_setfield(L, -2, "day");
+    lua_pushinteger(L, set ? wday : 0);
+    lua_setfield(L, -2, "wday");
+    lua_pushinteger(L, set ? (lua_Integer)(urem / 3600) : 0);
+    lua_setfield(L, -2, "utc_hour");
+    lua_pushinteger(L, set ? (lua_Integer)((urem / 60) % 60) : 0);
+    lua_setfield(L, -2, "utc_min");
+    lua_pushinteger(L, set ? (lua_Integer)(urem % 60) : 0);
+    lua_setfield(L, -2, "utc_sec");
+    lua_pushinteger(L, set ? (lua_Integer)utc : 0);
+    lua_setfield(L, -2, "epoch");
     return 1;
 }
 
@@ -400,16 +536,21 @@ static int l_scan_ats(lua_State *L)
     return 1;
 }
 
+/* 2.2.1 수정: 예전 l_get_mute 는 !s_squelch_muted 를 돌려줘 극성이 반대였고
+   (뮤트 중이 아니면 true = '소리 켜짐'), l_set_mute 가 건 하드 뮤트는 전혀
+   보지 않았다. 이제 칩의 RX_HARD_MUTE 실제 값(true = 음소거)을 읽는다. */
 static int l_get_mute(lua_State *L)
 {
-    lua_pushboolean(L, !s_squelch_muted);
+    lua_pushboolean(L, radio_mute_is_muted());
     return 1;
 }
 
 static int l_set_mute(lua_State *L)
 {
     bool on = lua_toboolean(L, 1) != 0;
-    si4732_set_mute(&s_radio, on);
+    if (s_radio_ok) {
+        si4732_set_mute(&s_radio, on);
+    }
     lua_pushboolean(L, on);
     return 1;
 }
@@ -601,6 +742,7 @@ static int l_preset_recall(lua_State *L)
     sync_step();
     apply_step_snap();
     radio_apply();
+    addon_rsq_invalidate();
     mark_change();
     lua_pushinteger(L, (lua_Integer)s_ui.freq_hz);
     return 1;
@@ -1488,6 +1630,8 @@ static const luaL_Reg s_radio_funcs[] = {
     {"get_mode", l_get_mode}, {"set_mode", l_set_mode},
     {"get_vol", l_get_vol}, {"set_vol", l_set_vol},
     {"get_rssi", l_get_rssi}, {"get_snr", l_get_snr},
+    {"read_rsq", l_read_rsq},
+    {"get_eibi", l_get_eibi}, {"get_time", l_get_time},
     {"seek", l_seek},
     {"get_step", l_get_step}, {"set_step", l_set_step},
     {"get_bw", l_get_bw}, {"set_bw", l_set_bw},

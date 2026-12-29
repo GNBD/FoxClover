@@ -139,6 +139,8 @@ static const sh_entry_t R_DISPLAY[] = {
     ITEMSR("Quick items", "Choose items shown in Quick", SH_PAGE, PG_QUICKCFG, REQ_ANY),
     ITEMR("Animations", "Menu motion", SH_ANIM, 0, REQ_ANY),
     ITEMSR("Screen off", "Idle display timeout", SH_OPT, ST_SCREEN, REQ_ANY),
+    /* 2.2.1: Sleep timer — 고정 카운트다운 / 일회용 (0~100 min, 0 = OFF) */
+    ITEMSR("Sleep timer", "Auto power off", SH_OPT, ST_SLEEP, REQ_ANY),
     /* Bottom bar — 숨김(라디오 메인 화면 렌더는 그대로 둔다).
        설정 값을 되살리려면 아래 줄의 주석을 풀면 된다. */
     /* ITEMSR("Bottom bar", "Signal panel mode", SH_OPT, ST_SIGVIEW, REQ_ANY), */
@@ -1422,6 +1424,7 @@ static void boot_fade(uint8_t from, uint8_t to, int ms, bool ease_out)
 void ui_boot_reveal(void)
 {
     if (!s_anim_on) {
+        s_boot_splash = false;  /* 2.2.1: page_radio 전에 스플래시 가드를 내린다 */
         page_radio();          /* 단일 flush 로 즉시 전환 (main 루프가 flush) */
         display_flush();
         return;
@@ -1430,6 +1433,10 @@ void ui_boot_reveal(void)
     if (lvl < 1) { lvl = 1; }
     if (lvl > 100) { lvl = 100; }
     boot_fade(lvl, 0, 120, false);
+    /* 2.2.1: 백라이트가 0 이 된 지금부터 스플래시 화면은 끝이다. 상단바/배지
+       가드(ui_draw_header / ui_asset_header / ui_draw_sleep_badge)가 완성
+       프레임을 막지 않도록 여기서 s_boot_splash 를 내린다. */
+    s_boot_splash = false;
     /* 어두운 동안 완성 프레임 한 장을 그리고 한 번만 전송한다 */
     page_radio();
     display_flush();

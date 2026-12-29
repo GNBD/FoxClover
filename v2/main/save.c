@@ -83,7 +83,9 @@ void snapshot_fill(void)
                        (s_auto_bright ? 0x08 : 0) |
                        ((s_theme & 0x07) << 4);
     s_cfg.deemphasis = s_deemph_75 ? 1 : 0;
-    s_cfg.sleep_min  = (uint8_t)s_sleep_min;
+    /* 2.2.1: Sleep timer 는 일회용(one-shot) — 절대 NVS 에 저장하지 않는다.
+       깨우고 나서 예전 슬립 타이머가 다시 무장되는 일이 없다. */
+    s_cfg.sleep_min  = 0;
     s_cfg.reserved[0] = s_weather_mode;
     s_cfg.reserved[1] = 1;
     for (int i = 0; i < 3; ++i) {
@@ -242,7 +244,11 @@ void restore_settings(const storage_settings_t *cfg)
     s_stereo_force = (cfg->flags & 0x02) != 0;
     s_power_save = (cfg->flags & 0x04) != 0;
     s_deemph_75 = cfg->deemphasis != 0;
-    s_sleep_min = cfg->sleep_min;
+    /* 2.2.1: Sleep timer 는 일회용. 부팅/복원 직후에는 항상 꺼진 상태다.
+       (예전 펌웨어가 NVS 에 저장해 둔 sleep_min 값도 무시한다) */
+    s_sleep_min = 0;
+    s_sleep_armed = false;
+    s_sleep_deadline = 0;
     s_ui.volume = cfg->volume;
     s_weather_mode = (cfg->reserved[0] <= 1) ? cfg->reserved[0] : 0;
 

@@ -1,26 +1,89 @@
-# FoxClover 2.2.0 — prebuilt images
+# FoxClover 2.2.1 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
-(`idf.py build` + `merge-bin`, target `esp32s3`). Nothing else is flashed: no
-eFuse, Secure Boot or Flash Encryption settings are involved.
+(`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
+no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,444,192 | `0f9c33c6c98b96903cbff52bde0ae201a61423224a685b1b73f3ac903d6cb763` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,378,656 | `16932e06ceed4b3624dd942c2c8bf8e5e2d43637ed2dfb9c7ab5b3fbb7183acd` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,433,104 | `2addccf87677ef84ea6c0c4d9d6fc6dfc8e786c34fca152adea955a702c50651` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,367,568 | `a59a0fbdca9aaeffe6a614772abc532e8ae38c0bad4dbc655e40cce0ab03ce12` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.0` (CMake project `foxclover`; app descriptor
+App version: `2.2.1` (CMake project `foxclover`; app descriptor
 `project_name = "foxclover"`). Build number embedded in this image:
-`261229211351` (shown on the splash and About pages). CPU default clock:
-160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,291,360 B
-(`0x13B460`) — 182,000 B (~178 KiB) more free than 2.1.1's 1,109,360 B**
-(the embedded legacy UI editor HTML/JS was removed). `sdkconfig` unchanged
-(`sha256 bdfe37a0…53eb71f976`); bootloader and partition table binaries
-unchanged — `foxclover-merged.bin` is assembled at `0x0` from the unchanged
-`bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
-`foxclover.bin` at `0x10000`.
+`261229222346` (shown on the splash and About pages). CPU default clock:
+160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,302,448 B
+(`0x13DFB0`) — +11,088 B more free than 2.2.0's 1,291,360 B** (legacy Hub
+and duplicate server-rendered web pages removed, one unified SPA instead).
+`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); bootloader and
+partition table binaries unchanged — `foxclover-merged.bin` is assembled at
+`0x0` from the unchanged `bootloader.bin`, `partition-table.bin`,
+`ota_data_initial.bin` and `foxclover.bin` at `0x10000`.
+`lobject.c.obj` keeps `%d` / `%.7g` (no `%lld` / `%.14g`).
+**No GitHub Release is created for 2.2.1 yet** — verify on hardware first.
+
+## FoxClover 2.2.1 changes
+
+* **Real-time RSQ for Lua add-ons**: new `addon_rsq_refresh()` (`radio.c`) reads
+  the chip (`si4732_fm_rsq` / `si4732_am_rsq`) when `s_radio_ok` with a
+  **20 ms cache** keyed on `esp_timer_get_time()` + `s_ui.freq_hz` + radio
+  func, and updates `s_ui.rsq` / `s_ui.have_rsq`. `mr.get_rssi()` /
+  `mr.get_snr()` call it in add-on context (existing scripts get live
+  values automatically); new `mr.read_rsq()` returns
+  `{ rssi, snr, valid, freq_hz }` (1 I²C transaction). `mr.set_freq()`
+  (also `set_mode` / `set_band` / `preset_recall`) calls
+  `addon_rsq_invalidate()` so a frequency change never returns a cached
+  reading — `fox_band_scan.lua` can scan with real per-frequency RSSI/SNR.
+  There is no dedicated radio mutex; the main loop skips `rsq_poll()` while
+  an add-on runs and the ESP-IDF `i2c_master` driver serializes bus
+  transactions.
+* **Add-on exit safety**: fixed a **mute polarity bug** — `mr.get_mute()`
+  returned `!s_squelch_muted` (true = sound ON) and ignored `mr.set_mute()`.
+  `mr.get_mute()` now reads the chip's `RX_HARD_MUTE` property (true =
+  muted) and `mr.set_mute(true)` mutes. `addons_enter_exclusive()` records
+  the real pre-entry mute state (`s_prev_muted`); `addons_restore_system()`
+  restores **only mute** (frequency and volume stay as the add-on left
+  them, per the settled "mute only" choice) and adds a **250 ms exit input
+  cooldown** (`s_input_lock = now_ms() + 250`) plus
+  `addons_clear_input()` ring flush so an exit tap never double-fires on
+  the radio screen.
+* **Add-on mini APIs**: `mr.get_eibi()` → `{ name, country, site, lang,
+  target }` (nil when no DB / clock unset / FM / no schedule match);
+  `mr.get_time()` → `{ set, hour, min, sec, year, mon, day, wday, utc_hour,
+  utc_min, utc_sec, epoch }`, safe with `s_clock_set == false` (`set=false`,
+  zero values).
+* **One-shot fixed Sleep timer**: `sleep_timer_set(min)` is now the only
+  setter (`0` = OFF disarms; `1..100` sets `deadline = now + min*60000`).
+  `mark_change()` no longer resets `s_sleep_deadline` — volume, tuning and
+  saves never reset the countdown. `sleep_check()` only checks expiry (no
+  re-arm). `save.c` writes `sleep_min = 0` and `restore_settings()` forces
+  `s_sleep_min = 0` / disarmed on boot, so waking from deep sleep never
+  re-arms. The timer is wired into the 3×2 menu as
+  **Display → Sleep timer** (Auto power off, 0–100 min, value `30m`).
+  Deep-sleep path (amp/backlight/SI4732/LDO off, `do_save()`,
+  `gpio_hold_en`) unchanged.
+* **Splash top-bar guards**: `if (s_boot_splash) return;` added at the top
+  of `ui_draw_header()` (`ui_core.c`), `ui_asset_header()` and
+  `ui_draw_sleep_badge()` (`ui_dx.c`). `ui_boot_reveal()` clears
+  `s_boot_splash` right after the 120 ms fade-out and **before**
+  `page_radio()`, so the finished frame keeps its top bar and the splash
+  never gets top-bar / SLEEP-badge pixels. 120 ms / 240 ms fade timings
+  unchanged.
+* **All-in-one Web UI SPA** (`web_ui.h`, `web.c`): `/`, `/app` and `/radio`
+  all serve one unified dark FoxClover SPA (same palette `#0B121C` /
+  `#142030` / `#243347`, Fox `#BAACF0`, Clover `#66C973`, Option C emblem,
+  4 accent swatches, zero external assets). Tabs: **Radio · Presets ·
+  Add-ons · Files · System** (Status, Wi-Fi, Settings, Info, Links → Docs,
+  Setup, UI Editor `https://gnbdatsmini.netlify.app/editor/`). New real
+  `/api/presets` endpoint (GET JSON list, POST rename); recall / save /
+  delete use the existing `/api/cmd?preset= / save= / del=`. Old Hub card
+  chooser and duplicate server-rendered pages removed; legacy routes
+  `/presets` `/files` `/info` `/settings` `/wifi/*` 302 to `/?tab=…`;
+  `/docs`, `/setup`, `/licenses` stay. Mobile 390 px Files rows use a 2-line
+  wrap (full file names, no `fox_…` truncation). MIT miniradio Contributors
+  credit kept.
 
 ## FoxClover 2.2.0 changes
 

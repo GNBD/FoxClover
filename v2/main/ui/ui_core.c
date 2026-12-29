@@ -950,8 +950,11 @@ void ui_draw_splash_wipe(int cx, int y, int font, uint16_t bg, int pct)
 
 void ui_draw_header(const ui_state_t *s)
 {
-    if (ui_custom_active()) {
-        return;
+    if (ui_custom_active() || s_boot_splash) {
+        return;      /* 2.2.1: 스플래시가 떠 있는 동안 상단바를 그리지 않는다.
+                        (배터리 폴링 등 부팅 중 조각 그리기가 스플래시 위에
+                        새는 것을 막는다. ui_boot_reveal 이 page_radio 전에
+                        s_boot_splash 를 내린다) */
     }
     draw_header_tabs(UI_TAB_RADIO, s);
     draw_header_msg(s);

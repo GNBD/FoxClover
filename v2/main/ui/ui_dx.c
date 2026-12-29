@@ -646,6 +646,9 @@ void ui_draw_adv_signal4b(const ui_state_t *s)
 /* Sleep 남은 시간: 상단 바 가운데 (실제 타이머 값) */
 void ui_draw_sleep_badge(void)
 {
+    if (s_boot_splash) {
+        return;      /* 2.2.1: 부팅 스플래시 위에 SLEEP 배지를 그리지 않는다 */
+    }
     if (!(s_sleep_min > 0 && s_sleep_armed)) {
         return;
     }
@@ -669,8 +672,8 @@ void ui_draw_sleep_badge(void)
 
 void ui_asset_header(const ui_state_t *s)
 {
-    if (ui_addon_busy()) {
-        return;
+    if (ui_addon_busy() || s_boot_splash) {
+        return;      /* 2.2.1: 스플래시 중 상단바(탭/슬롯) 금지 */
     }
     draw_header_tabs(UI_TAB_RADIO, s);
     draw_header_msg(s);

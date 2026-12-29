@@ -423,7 +423,6 @@ void sntp_start(void);
 esp_err_t wifi_init_once(void);
 void json_escape(char *dst, size_t n, const char *src);
 void html_escape(char *dst, size_t n, const char *src);
-int web_nav(char *dst, size_t n, int active);
 esp_err_t http_root_handler(httpd_req_t *req);
 void url_decode(char *s);
 void fmt_freq_web(uint32_t hz, radio_mode_t mode, char *buf, size_t n);
@@ -434,10 +433,7 @@ esp_err_t http_wifi_api_handler(httpd_req_t *req);
 bool web_cmd_push(const web_cmd_t *c);
 bool web_back_target(const char *back, char *out, size_t n);
 esp_err_t http_cmd_handler(httpd_req_t *req);
-esp_err_t http_info_handler(httpd_req_t *req);
-esp_err_t http_presets_handler(httpd_req_t *req);
-esp_err_t http_wifi_handler(httpd_req_t *req);
-esp_err_t http_settings_handler(httpd_req_t *req);
+esp_err_t http_presets_api_handler(httpd_req_t *req);
 void http_start(void);
 void http_stop(void);
 bool web_authorized(httpd_req_t *req);
@@ -564,6 +560,11 @@ void button_poll(uint32_t now);
 void hold_ring_init(void);
 void rsq_poll(uint32_t now);
 void rsq_prefill_boot(uint32_t max_ms);
+/* FoxClover 2.2.1: Lua 애드온 실시간 RSQ (20 ms 캐시) + 하드 뮤트 상태 */
+void addon_rsq_invalidate(void);
+bool addon_rsq_refresh(si4732_rsq_t *out);
+bool radio_mute_is_muted(void);
+void radio_restore_mute(bool muted);
 void rds_poll(uint32_t now);
 void battery_poll(uint32_t now);
 void snapshot_fill(void);
@@ -572,6 +573,8 @@ void save_flush(uint32_t now);
 void ui_refresh_top(void);
 void clock_update(void);
 void sleep_check(uint32_t now);
+/* 2.2.1: Sleep timer 는 일회용/고정 카운트다운 — 이 setter 로만 바뀐다 */
+void sleep_timer_set(uint16_t min);
 void restore_settings(const storage_settings_t *cfg);
 /* Setup 의 옛 "miniradio" → "foxclover" 가져오기(YES) 직후: 저장소의 값을
    다시 읽어 부팅 상태와 테마를 적용한다 (main.c). */

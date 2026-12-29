@@ -999,10 +999,13 @@ void opt_apply(int page, int item, int idx)
             brightness_apply();
             mark_change();
             break;
-        case ST_SLEEP:
-            s_sleep_min = (uint16_t)((idx < 0) ? 0 : (idx > 100 ? 100 : idx));
+        case ST_SLEEP: {
+            /* 2.2.1: 고정 카운트다운 / 일회용 — 값을 바꿀 때만 마감 시각 갱신 */
+            uint16_t v = (uint16_t)((idx < 0) ? 0 : (idx > 100 ? 100 : idx));
+            sleep_timer_set(v);
             mark_change();
             break;
+        }
         case ST_POWERSAVE:
             power_save_set(idx == 0);
             mark_change();

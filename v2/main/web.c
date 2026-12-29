@@ -96,7 +96,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.0"
+#define WEB_UI_VERSION "2.2.1"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -264,33 +264,6 @@ static const char WEB_STYLE[] =
     ".modal.open .sheet{transform:translate(-50%,0)}}"
     "@media(max-width:420px){.freq{font-size:38px}.card{padding:15px}.fword{font-size:21px}}";
 
-int web_nav(char *dst, size_t n, int active)
-{
-    return snprintf(dst, n,
-        "<div class='bottom'>"
-        "<a class='nav%s' href='/radio'><svg viewBox='0 0 24 24'>"
-        "<rect x='3' y='7' width='18' height='13' rx='4'/>"
-        "<path d='M7 7l10-4'/><circle cx='8' cy='13' r='2'/>"
-        "<path d='M15 12h3M15 16h3'/></svg><span>Radio</span></a>"
-        "<a class='nav%s' href='/presets'><svg viewBox='0 0 24 24'>"
-        "<path d='M12 3l2.6 5.6 6.1.8-4.5 4.3 1.1 6-5.3-2.9-5.3 2.9"
-        " 1.1-6L3.3 9.4l6.1-.8z'/></svg><span>Presets</span></a>"
-        "<a class='nav%s' data-wifi href='/?wifi=1'><svg viewBox='0 0 24 24'>"
-        "<path d='M3 9a15 15 0 0 1 18 0'/><path d='M6.5 12.5a10 10 0 0 1 11 0'/>"
-        "<path d='M10 16a4.5 4.5 0 0 1 4 0'/><circle cx='12' cy='19' r='1'/>"
-        "</svg><span>Wi-Fi</span></a>"
-        "<a class='nav%s' href='/settings'><svg viewBox='0 0 24 24'>"
-        "<path d='M4 7h9M17 7h3M4 17h3M11 17h9'/>"
-        "<circle cx='15' cy='7' r='2'/><circle cx='9' cy='17' r='2'/>"
-        "</svg><span>Settings</span></a>"
-        "<a class='nav%s' href='/info'><svg viewBox='0 0 24 24'>"
-        "<circle cx='12' cy='12' r='9'/><path d='M12 11v6M12 7.5v.5'/>"
-        "</svg><span>Info</span></a></div>",
-        active == 0 ? " on" : "", active == 1 ? " on" : "",
-        active == 2 ? " on" : "", active == 3 ? " on" : "",
-        active == 4 ? " on" : "");
-}
-
 bool web_authorized(httpd_req_t *req);
 esp_err_t web_require_auth(httpd_req_t *req);
 
@@ -319,7 +292,9 @@ static esp_err_t serve_flash_file(httpd_req_t *req, const char *rel,
     return ESP_OK;
 }
 
-esp_err_t http_root_handler(httpd_req_t *req)
+/* FoxClover 2.2.1: 하나의 통합 SPA (Radio / Presets / Add-ons / Files / System).
+   /, /app, /radio 모두 같은 페이지를 내려준다. */
+static esp_err_t serve_web_ui(httpd_req_t *req)
 {
     if (!s_setup_done) {
         httpd_resp_set_status(req, "303 See Other");
@@ -336,54 +311,55 @@ esp_err_t http_root_handler(httpd_req_t *req)
             return ESP_OK;
         }
     }
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>FoxClover Hub</title><style>%s"
-        ".choose{display:block;text-decoration:none;color:inherit}"
-        ".choose b{display:block;font-size:18px;margin-bottom:4px}"
-        ".choose span{font-size:12px;color:var(--muted)}"
-        ".hubfoot{margin:18px auto 0;padding:14px 4px 26px;text-align:center;"
-        "font-size:11px;line-height:1.7;color:var(--muted)}"
-        ".hubfoot a{color:var(--accent);text-decoration:none}"
-        ".hubtag{font-size:12px;color:var(--muted);margin-top:2px}"
-        "</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML
-        "<span class='pill'>Hub</span></div>"
-        "<main class='wrap'>"
-        "<section class='card'><a class='choose' href='/radio'>"
-        "<b>Web UI</b><span>Radio, Status, Add-ons and Files in one page</span></a>"
-        "<a class='btn primary' style='width:100%%;margin-top:12px'"
-        " href='/radio'>Open Web UI</a></section>"
-        "<section class='card'><a class='choose' href='/files'>"
-        "<b>Files</b><span>Upload, download and delete in /flash &middot; .layout in /flash/ui</span></a>"
-        "<a class='btn' style='width:100%%;margin-top:12px'"
-        " href='/files'>Open Files</a></section>"
-        "<section class='card'><a class='choose' href='/ui/'>"
-        "<b>UI Editor</b><span>Moved to the web editor &middot; .layout files via Files</span></a>"
-        "<a class='btn' style='width:100%%;margin-top:12px'"
-        " href='https://gnbdatsmini.netlify.app/' target='_blank'"
-        " rel='noopener noreferrer'>Open Web Editor</a>"
-        "<a class='btn soft' style='width:100%%;margin-top:8px'"
-        " href='/ui/'>Apply .layout guide</a></section>"
-        "<section class='card'><a class='choose'"
-        " href='https://gnbdatsmini.netlify.app/docs' target='_blank'"
-        " rel='noopener noreferrer'>"
-        "<b>Docs</b><span>Guides, firmware notes and downloads</span></a>"
-        "<a class='btn' style='width:100%%;margin-top:12px'"
-        " href='https://gnbdatsmini.netlify.app/docs' target='_blank'"
-        " rel='noopener noreferrer'>Open Docs</a></section>"
-        "<div class='hubfoot'>"
-        "Designed &amp; developed by <b>@gnbd</b><br>"
-        "<a href='https://gnbdatsmini.netlify.app/docs' target='_blank'"
-        " rel='noopener noreferrer'>gnbdatsmini.netlify.app</a><br>"
-        "FoxClover firmware &middot; MIT licensed components preserved"
-        "</div>"
-        "</main></body></html>", WEB_STYLE);
-    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n < 0 ? 0 : (size_t)n);
+    return httpd_resp_send(req, WEB_UI_HTML, sizeof(WEB_UI_HTML) - 1);
+}
+
+esp_err_t http_root_handler(httpd_req_t *req)
+{
+    return serve_web_ui(req);
+}
+
+/* 2.2.1: 옛 페이지 주소(북마크)는 통합 SPA 의 해당 탭으로 보낸다. */
+static esp_err_t legacy_redirect(httpd_req_t *req, const char *loc)
+{
+    if (!s_setup_done) {
+        httpd_resp_set_status(req, "303 See Other");
+        httpd_resp_set_hdr(req, "Location", "/setup");
+        return httpd_resp_send(req, "", 0);
+    }
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", loc);
+    return httpd_resp_send(req, "", 0);
+}
+
+static esp_err_t http_files_redirect(httpd_req_t *req)
+{
+    return legacy_redirect(req, "/?tab=files");
+}
+
+static esp_err_t http_presets_redirect(httpd_req_t *req)
+{
+    return legacy_redirect(req, "/?tab=presets");
+}
+
+static esp_err_t http_info_redirect(httpd_req_t *req)
+{
+    return legacy_redirect(req, "/?tab=system");
+}
+
+static esp_err_t http_settings_redirect(httpd_req_t *req)
+{
+    return legacy_redirect(req, "/?tab=system");
+}
+
+static esp_err_t http_wifi_redirect(httpd_req_t *req)
+{
+    return legacy_redirect(req, "/?tab=system&sub=wifi");
 }
 
 esp_err_t http_docs_handler(httpd_req_t *req)
@@ -423,7 +399,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.0 &middot; UI layouts</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.1 &middot; UI layouts</b>"
         "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
         "<section class='card'>"
@@ -434,7 +410,8 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "Always keep a <b>download</b> backup of important layouts.</p></section>"
 
         "<section class='card'><div class='sec'>QUICK START</div>"
-        "<ul><li>Hub &rarr; <b>UI Editor</b></li>"
+        "<ul><li>Open the web editor: <b>gnbdatsmini.netlify.app/editor/</b>"
+        " (or <b>System &rarr; UI Editor</b> in the Web UI)</li>"
         "<li>Choose the layout tab: <b>FM / AM / SSB</b> (each is separate)</li>"
         "<li>Drag a module from the palette onto the canvas</li>"
         "<li>Press <b>Save to radio</b> &mdash; the radio applies it instantly</li></ul>"
@@ -521,25 +498,8 @@ esp_err_t http_docs_handler(httpd_req_t *req)
 
 esp_err_t http_radio_handler(httpd_req_t *req)
 {
-    if (!s_setup_done) {
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/setup");
-        return httpd_resp_send(req, "", 0);
-    }
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    /* FoxClover 2.2.0: /radio serves the same FoxClover single-page UI as /app
-       (Radio / Status / Add-ons / Files) — the old light "Radio" page is gone. */
-    if (flashfs_ready() && flashfs_size("web/index.html") >= 0) {
-        if (serve_flash_file(req, "web/index.html",
-                             "text/html; charset=utf-8") == ESP_OK) {
-            return ESP_OK;
-        }
-    }
-    httpd_resp_set_type(req, "text/html; charset=utf-8");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, WEB_UI_HTML, sizeof(WEB_UI_HTML) - 1);
+    /* FoxClover 2.2.1: /radio is the same unified SPA as / and /app. */
+    return serve_web_ui(req);
 }
 
 void do_save(void);
@@ -928,8 +888,6 @@ esp_err_t http_licenses_handler(httpd_req_t *req)
     if (!web_authorized(req)) {
         return web_require_auth(req);
     }
-    char nav[2048];
-    web_nav(nav, sizeof(nav), -1);
     int n = snprintf(page, WEB_PAGE_MAX,
         "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
         "<meta name='viewport' content='width=device-width,initial-scale=1,"
@@ -957,8 +915,12 @@ esp_err_t http_licenses_handler(httpd_req_t *req)
         "<section class='card'><div class='sec'>SI4732 SSB PATCH</div>"
         "<div class='sub'>Pu2CLR SI4735 Arduino Library SSB patch data."
         " Silicon Laboratories AN332. Copyright respective authors.</div>"
-        "</section></main>%s</body></html>",
-        WEB_STYLE, nav);
+        "</section>"
+        "<div class='hubfoot'>AP: FoxClover &middot; "
+        "<a href='/'>Web UI</a><br>"
+        "MIT License. Copyright (c) miniradio Contributors</div>"
+        "</main></body></html>",
+        WEB_STYLE);
     if (n < 0) {
         n = 0;
     } else if (n >= (int)WEB_PAGE_MAX) {
@@ -1730,589 +1692,6 @@ esp_err_t http_cmd_handler(httpd_req_t *req)
     return err;
 }
 
-esp_err_t http_info_handler(httpd_req_t *req)
-{
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    char nav[2048];
-    web_nav(nav, sizeof(nav), 4);
-
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>Info - FoxClover</title><style>%s</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML
-        "<span class='pill'>Info</span></div>"
-        "<main class='wrap'><section class='card'>"
-        "<div class='rowline'><span class='k'>Project</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>Version</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>ESP-IDF</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>Build</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>Uptime</span>"
-        "<span class='v'>%lu s</span></div></section>"
-        "<section class='card'><div class='sec'>MEMORY</div>"
-        "<div class='rowline'><span class='k'>Free heap</span>"
-        "<span class='v'>%lu B</span></div>"
-        "<div class='rowline'><span class='k'>Minimum free heap</span>"
-        "<span class='v'>%lu B</span></div></section>"
-        "<section class='card'><a class='btn soft' style='width:100%%'"
-        " href='/licenses'>Licenses &amp; notices</a></section>"
-        "</main>%s</body></html>",
-        WEB_STYLE, app_project_name(), app_version(), app_idf_version(),
-        app_build_no(), (unsigned long)(now_ms() / 1000),
-        (unsigned long)esp_get_free_heap_size(),
-        (unsigned long)esp_get_minimum_free_heap_size(), nav);
-    if (n < 0) {
-        n = 0;
-    } else if (n >= (int)WEB_PAGE_MAX) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
-}
-
-esp_err_t http_presets_handler(httpd_req_t *req)
-{
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    if (req->method == HTTP_POST) {
-        if (!request_is_same_origin(req)) {
-            httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "forbidden");
-            return ESP_FAIL;
-        }
-        char body[192];
-        int len = httpd_req_recv(req, body, sizeof(body) - 1);
-        const char *err = NULL;
-        if (len > 0) {
-            body[len] = '\0';
-            char act[8];
-            form_get(body, "add", act, sizeof(act));
-            if (act[0] == '1') {
-                /* 수동 추가: band + mode + freq */
-                char sb[8];
-                char sm[8];
-                char sf[24];
-                form_get(body, "band", sb, sizeof(sb));
-                form_get(body, "mode", sm, sizeof(sm));
-                form_get(body, "f", sf, sizeof(sf));
-                int bi = atoi(sb);
-                char *end = NULL;
-                double fv = strtod(sf, &end);
-                if (bi < 0 || bi >= (int)band_count || end == sf || fv <= 0) {
-                    err = "bad";
-                } else {
-                    const band_desc_t *bd = &band_table[bi];
-                    bool mhz = (bd->default_mode == RADIO_MODE_FM) ||
-                               (strchr(sf, '.') != NULL);
-                    double hz = mhz ? fv * 1000000.0 : fv * 1000.0;
-                    uint32_t f = (uint32_t)(hz + 0.5);
-                    f = band_clamp_freq(bi, f);
-                    f = band_snap_freq(bi, f, bd->step_hz);
-                    int mode = (int)bd->default_mode;
-                    if (mode != RADIO_MODE_FM) {
-                        if (strcmp(sm, "LSB") == 0) {
-                            mode = RADIO_MODE_LSB;
-                        } else if (strcmp(sm, "USB") == 0) {
-                            mode = RADIO_MODE_USB;
-                        } else {
-                            mode = RADIO_MODE_AM;
-                        }
-                    }
-                    if (preset_index_for_freq(f, bi) >= 0) {
-                        err = "dup";
-                    } else if (s_presets.count >= STORAGE_PRESET_SLOTS) {
-                        err = "full";
-                    } else {
-                        web_cmd_t nc;
-                        memset(&nc, 0, sizeof(nc));
-                        nc.type = WEB_CMD_PRESET_ADD;
-                        nc.a = (int32_t)f;
-                        nc.b = ((int32_t)bi << 8) | (mode & 0xFF);
-                        if (!web_cmd_push(&nc)) {
-                            err = "busy";
-                        }
-                    }
-                }
-            } else {
-                char si[8];
-                char nm[STORAGE_NAME_LEN];
-                form_get(body, "i", si, sizeof(si));
-                form_get(body, "n", nm, sizeof(nm));
-                int idx = atoi(si);
-                if (idx >= 0 && idx < STORAGE_PRESET_SLOTS) {
-                    snprintf(s_pnames.name[idx], STORAGE_NAME_LEN, "%s", nm);
-                    storage_save_names(&s_pnames);
-                    if (s_hmi == HMI_FAV) {
-                        fav_side_draw();
-                    }
-                }
-            }
-        }
-        char loc[40];
-        if (err) {
-            snprintf(loc, sizeof(loc), "/presets?err=%s", err);
-        } else {
-            snprintf(loc, sizeof(loc), "/presets");
-        }
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", loc);
-        httpd_resp_set_type(req, "text/plain");
-        return httpd_resp_send(req, "OK", 2);
-    }
-    char q[128];
-    char val[16];
-    int edit = -1;
-    char err_key[16] = "";
-    bool save_dup = false;
-    web_cmd_t c;
-    memset(&c, 0, sizeof(c));
-
-    if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
-        if (httpd_query_key_value(q, "del", val, sizeof(val)) == ESP_OK) {
-            c.type = WEB_CMD_PRESET_DEL;
-            if (!parse_int(val, &c.a)) {
-                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad preset");
-                return ESP_FAIL;
-            }
-        } else if (httpd_query_key_value(q, "save", val, sizeof(val)) == ESP_OK) {
-            if (preset_index_for_freq(s_ui.freq_hz, s_ui.band_idx) >= 0) {
-                save_dup = true;   /* 이미 등록된 주파수 */
-            } else {
-                c.type = WEB_CMD_PRESET_SAVE;
-            }
-        } else if (httpd_query_key_value(q, "edit", val, sizeof(val)) == ESP_OK) {
-            int e = atoi(val);
-            edit = (e >= 0 && e < STORAGE_PRESET_SLOTS) ? e : -1;
-        }
-        if (httpd_query_key_value(q, "err", val, sizeof(val)) == ESP_OK) {
-            snprintf(err_key, sizeof(err_key), "%s", val);
-        }
-    }
-    if (save_dup) {
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/presets?err=dup");
-        httpd_resp_set_type(req, "text/plain");
-        return httpd_resp_send(req, "OK", 2);
-    }
-    if (c.type != WEB_CMD_NONE) {
-        if (!web_cmd_push(&c)) {
-            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "busy");
-            return ESP_FAIL;
-        }
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/presets");
-        httpd_resp_set_type(req, "text/plain");
-        return httpd_resp_send(req, "OK", 2);
-    }
-
-    char nav[2048];
-    web_nav(nav, sizeof(nav), 1);
-
-    char err_html[192] = "";
-    if (strcmp(err_key, "dup") == 0) {
-        snprintf(err_html, sizeof(err_html),
-                 "<div class='err'>Already saved: same band and "
-                 "frequency.</div>");
-    } else if (strcmp(err_key, "full") == 0) {
-        snprintf(err_html, sizeof(err_html),
-                 "<div class='err'>Preset list is full (%d).</div>",
-                 STORAGE_PRESET_SLOTS);
-    } else if (strcmp(err_key, "busy") == 0) {
-        snprintf(err_html, sizeof(err_html),
-                 "<div class='err'>Device busy. Try again.</div>");
-    } else if (err_key[0]) {
-        snprintf(err_html, sizeof(err_html),
-                 "<div class='err'>Invalid band or frequency.</div>");
-    }
-
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>Presets - FoxClover</title><style>%s</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML
-        "<span class='pill'>%d / %d</span></div>"
-        "<main class='wrap'><section class='card'>"
-        "<div class='sec'>ADD PRESET</div>%s"
-        "<form class='addp' method='post' action='/presets'>"
-        "<input type='hidden' name='add' value='1'>"
-        "<select name='band'>",
-        WEB_STYLE, s_presets.count, STORAGE_PRESET_SLOTS, err_html);
-    if (n < 0) {
-        n = 0;
-    } else if (n > (int)WEB_PAGE_MAX - 1) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-
-    for (size_t i = 0; i < band_count && n < (int)WEB_PAGE_MAX - 1; ++i) {
-        char be[48];
-        html_escape(be, sizeof(be), band_table[i].name);
-        int w = snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-                         "<option value='%u'>%s</option>", (unsigned)i, be);
-        if (w < 0) {
-            break;
-        }
-        n += w;
-    }
-    if (n > (int)WEB_PAGE_MAX - 1) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-
-    {
-        int w = snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-            "</select>"
-            "<select name='mode'><option>FM</option><option>AM</option>"
-            "<option>LSB</option><option>USB</option></select>"
-            "<input name='f' inputmode='decimal' required"
-            " placeholder='89.10 (FM MHz) / 1200 (kHz)'>"
-            "<button class='btn primary' type='submit'>+ Add</button></form>"
-            "<div class='hint'>FM bands use MHz, others use kHz. FM bands "
-            "are always saved as FM. Duplicates are rejected.</div>"
-            "</section><section class='card'>");
-        if (w > 0) {
-            n += w;
-        }
-        if (n < 0) {
-            n = 0;
-        } else if (n > (int)WEB_PAGE_MAX - 1) {
-            n = (int)WEB_PAGE_MAX - 1;
-        }
-    }
-
-    if (s_presets.count == 0) {
-        n += snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-                      "<div class='empty'>No presets saved yet.</div>");
-    }
-
-    for (int i = 0; i < s_presets.count && n > 0 && n < (int)WEB_PAGE_MAX;
-         ++i) {
-        const preset_entry_t *p = &s_presets.slot[i];
-        const char *bn = (p->band < band_count) ? band_table[p->band].name : "?";
-        char f[28];
-        fmt_freq_web(p->freq_hz, (radio_mode_t)p->mode, f, sizeof(f));
-        char bn_esc[48];
-        html_escape(bn_esc, sizeof(bn_esc), bn);
-        char nm_esc[64];
-        html_escape(nm_esc, sizeof(nm_esc), s_pnames.name[i]);
-        char small[192];
-        if (nm_esc[0]) {
-            snprintf(small, sizeof(small), "%s &middot; %s &middot; %s",
-                     nm_esc, bn_esc, mode_str((radio_mode_t)p->mode));
-        } else {
-            snprintf(small, sizeof(small), "%s &middot; %s",
-                     bn_esc, mode_str((radio_mode_t)p->mode));
-        }
-        int w = snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-                         "<div class='item'><a class='pick' href='/api/cmd?"
-                         "preset=%d&back=/presets'><span class='num'>P%02d</span>"
-                         "<span class='txt'><b>%s</b><small>%s</small>"
-                         "</span></a><a class='del' href='/presets?edit=%d'>Name</a>"
-                         "<a class='del' href='/api/cmd?del=%d"
-                         "&back=/presets'>Delete</a></div>",
-                         i, i + 1, f, small, i, i);
-        if (w < 0) {
-            break;
-        }
-        n += w;
-        if (i == edit) {
-            /* 이름 편집 중인 행에만 입력 폼을 붙인다 (페이지 크기 절약) */
-            w = snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-                         "<form class='nmf' method='post' action='/presets'>"
-                         "<input type='hidden' name='i' value='%d'>"
-                         "<input name='n' maxlength='15' value='%s'"
-                         " placeholder='station name'>"
-                         "<button class='del' type='submit'>Set</button></form>",
-                         i, nm_esc);
-            if (w < 0) {
-                break;
-            }
-            n += w;
-        }
-    }
-    if (n < 0) {
-        n = 0;
-    }
-    if (n > (int)WEB_PAGE_MAX - 1) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-    int w = snprintf(page + n, WEB_PAGE_MAX - (size_t)n,
-        "</section><div class='btns'>"
-        "<a class='btn primary' style='width:100%%'"
-        " href='/api/cmd?save=1&back=/presets'>Save current station</a>"
-        "</div></main>%s</body></html>", nav);
-    if (w > 0) {
-        n += w;
-        if (n > (int)WEB_PAGE_MAX - 1) {
-            n = (int)WEB_PAGE_MAX - 1;
-        }
-    }
-
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
-}
-
-esp_err_t http_wifi_handler(httpd_req_t *req)
-{
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    char q[256];
-    char ssid[200] = "";
-    char pass[256] = "";
-    char mode[8] = "";
-    char ssid_esc[200];
-    web_cmd_t c;
-    memset(&c, 0, sizeof(c));
-
-    if (!request_is_same_origin(req)) {
-        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "forbidden");
-        return ESP_FAIL;
-    }
-
-    if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
-        httpd_query_key_value(q, "mode", mode, sizeof(mode));
-        if (httpd_query_key_value(q, "ssid", ssid, sizeof(ssid)) == ESP_OK) {
-            url_decode(ssid);
-        }
-        if (httpd_query_key_value(q, "pass", pass, sizeof(pass)) == ESP_OK) {
-            url_decode(pass);
-        }
-    }
-
-    if (strcmp(mode, "off") == 0) {
-        c.type = WEB_CMD_WIFI_OFF;
-    } else if (strcmp(mode, "ap") == 0) {
-        c.type = WEB_CMD_WIFI_AP;
-    } else if (ssid[0]) {
-        snprintf(c.s1, sizeof(c.s1), "%s", ssid);
-        snprintf(c.s2, sizeof(c.s2), "%s", pass);
-        c.type = WEB_CMD_WIFI_STA;
-    }
-    if (c.type != WEB_CMD_NONE) {
-        if (!web_cmd_push(&c)) {
-            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "busy");
-            return ESP_FAIL;
-        }
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/wifi");
-        httpd_resp_set_type(req, "text/plain");
-        return httpd_resp_send(req, "OK", 2);
-    }
-
-    html_escape(ssid_esc, sizeof(ssid_esc), s_wifi_ssid);
-    const char *refresh = s_scan_running
-        ? "<meta http-equiv='refresh' content='3'>" : "";
-
-    static char scan_html[4096];
-    size_t so = 0;
-    scan_html[0] = '\0';
-    if (s_scan_running) {
-        snprintf(scan_html, sizeof(scan_html),
-                 "<div class='sub'>Scanning...</div>");
-    } else if (s_scan_n == 0) {
-        snprintf(scan_html, sizeof(scan_html),
-                 "<div class='sub'>No networks yet. Tap Scan.</div>");
-    } else {
-        for (uint16_t i = 0; i < s_scan_n && so < sizeof(scan_html); ++i) {
-            if (s_scan_buf[i][0] == '\0') {
-                continue;
-            }
-            char e[200];
-            html_escape(e, sizeof(e), s_scan_buf[i]);
-            int w = snprintf(scan_html + so, sizeof(scan_html) - so,
-                             "<label class='ap'><input type='radio' name='ssid'"
-                             " value='%s'><span>%s</span><span class='rssi'>"
-                             "%d dBm%s</span></label>",
-                             e, e, s_scan_rssi[i],
-                             s_scan_secure[i] ? " &#128274;" : "");
-            if (w < 0) {
-                break;
-            }
-            so += (size_t)w;
-            if (so >= sizeof(scan_html)) {
-                so = sizeof(scan_html) - 1;
-            }
-            scan_html[so] = '\0';
-        }
-    }
-
-    char nav[2048];
-    web_nav(nav, sizeof(nav), 2);
-
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>%s" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>Wi-Fi - FoxClover</title><style>%s</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML
-        "<span class='pill'>%s</span></div><main class='wrap'>"
-        "<section class='card'>"
-        "<div class='rowline'><span class='k'>State</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>IP address</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>SSID</span>"
-        "<span class='v'>%s</span></div>"
-        "<div class='rowline'><span class='k'>Signal</span>"
-        "<span class='v'>%d dBm</span></div></section>"
-        "<section class='card'><div class='sec'>MANUAL CONNECTION</div>"
-        "<form action='/api/cmd' method='get'>"
-        "<input type='hidden' name='wifi' value='sta'>"
-        "<input name='ssid' placeholder='SSID' value='%s'>"
-        "<input name='pass' type='password' placeholder='Password'>"
-        "<button class='btn primary' style='width:100%%;margin-top:8px'>"
-        "Connect</button></form></section>"
-        "<section class='card'><div class='sec'>AVAILABLE NETWORKS</div>"
-        "<form action='/api/cmd' method='get'>"
-        "<input type='hidden' name='wifi' value='sta'>%s"
-        "<input name='pass' type='password' placeholder='Password'>"
-        "<button class='btn primary' style='width:100%%;margin-top:8px'>"
-        "Connect to selected</button></form>"
-        "<div class='sub'>Network scan is available in STA mode.</div></section>"
-        "<section class='card'><div class='sec'>NETWORK SCAN</div>"
-        "<div class='btns'>"
-        "<a class='btn soft' href='/api/cmd?wifi=scan&back=/wifi'>Scan</a>"
-        "</div></section></main>%s</body></html>",
-        refresh, WEB_STYLE, wifi_state_str(), wifi_state_str(), wifi_ip_str(),
-        s_wifi_ssid[0] ? ssid_esc : "-",
-        s_ui.wifi_rssi ? s_ui.wifi_rssi : 0,
-        ssid_esc, scan_html, nav);
-    if (n < 0) {
-        n = 0;
-    } else if (n >= (int)WEB_PAGE_MAX) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
-}
-
-esp_err_t http_settings_handler(httpd_req_t *req)
-{
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    char nav[2048];
-    web_nav(nav, sizeof(nav), 3);
-    char uesc[64];
-    html_escape(uesc, sizeof(uesc), s_web_user);
-    const char *wa_checked = s_web_auth_on ? "checked" : "";
-
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>Settings - FoxClover</title><style>%s</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML
-        "<span class='pill'>Settings</span></div>"
-        "<main class='wrap'><section class='card'>"
-        "<div class='rowline'><span class='k'>Device time</span>"
-        "<span class='v' id='clock'>--</span></div>"
-        "<div class='setrow'><span class='k'>UTC offset</span>"
-        "<select id='utc' onchange='setUtc()'></select></div>"
-        "<div class='sec' style='margin-top:18px'>SET TIME</div>"
-        "<input id='time' type='datetime-local'"
-        " oninput='timeTouched=true'>"
-        "<button class='btn primary' style='width:100%%;margin-top:8px'"
-        " onclick='setTime()'>Set time</button>"
-        "<div class='setrow' style='margin-top:18px'>"
-        "<span class='k'>Follow browser time</span>"
-        "<select id='follow' onchange='setFollow()'>"
-        "<option value='0'>OFF</option><option value='1'>ON</option>"
-        "</select></div>"
-        "<div class='btns' style='margin-top:10px'>"
-        "<button class='btn soft' onclick='syncNow()'>Sync now</button></div>"
-        "<div class='hint'>When ON, the clock syncs with this browser"
-        " while this page is open.</div></section>"
-        "<section class='card'><div class='sec'>APPEARANCE</div>"
-        "<div class='setrow'><span class='k'>Accent</span>"
-        "<select id='accent' onchange='setAccent(this.value)'>"
-        "<option value='clover'>Clover</option><option value='lavender'>Lavender</option>"
-        "<option value='blue'>Blue</option><option value='amber'>Amber</option></select></div>"
-        "<div class='hint'>FoxClover web UI accent colour.</div>"
-        "</section><section class='card'><div class='sec'>UI LAYOUTS</div>"
-        "<a class='btn primary' style='width:100%%' href='/ui/'>Layout &amp; Editor</a>"
-        "<div class='hint'>Upload .layout to /flash/ui with Files, then pick it "
-        "on the radio in THEME &gt; CUSTOM LAYOUT (the editor moved to the web).</div></section>"
-        "<section class='card'><div class='sec'>WEB LOGIN</div>"
-        "<div class='setrow'><span class='k'>Require login</span>"
-        "<label class='switch'><input type='checkbox' id='wa'"
-        " onchange='setWebAuth(this.checked)' %s>"
-        "<span class='slider'></span></label></div>"
-        "<form method='post' action='/api/webauth'>"
-        "<label class='k'>ID</label><input name='u' maxlength='15'"
-        " value='%s' required>"
-        "<label class='k'>PW</label><input name='p' type='password'"
-        " maxlength='31' placeholder='blank = keep current'>"
-        "<button class='btn primary' style='width:100%%;margin-top:8px'"
-        " type='submit'>Save login</button></form>"
-        "<div class='hint'>Browser login (HTTP Basic). "
-        "Password blank keeps current. Initial: admin / 12345678</div>"
-        "</section></main>%s"
-        "<script>%s</script></body></html>",
-        WEB_STYLE, wa_checked, uesc, nav,
-        "const $=id=>document.getElementById(id);"
-        "function setWebAuth(v){fetch('/api/webauth?on='+(v?1:0),"
-        "{method:'POST'}).then(()=>location.reload());}"
-        "let followOn=false,timeTouched=false;"
-        "function setAccent(v){try{document.documentElement.dataset.accent="
-        "(v==='clover')?'':v;localStorage.setItem('fcAccent',v);}catch(e){}}"
-        "(function(){try{$('accent').value=localStorage.getItem('fcAccent')"
-        "||'clover';}catch(e){}})();"
-        "(function(){const u=$('utc');for(let h=-12;h<=14;h++){"
-        "const o=document.createElement('option');o.value=h*60;"
-        "o.textContent='UTC'+(h>=0?'+':'-')+"
-        "String(Math.abs(h)).padStart(2,'0')+':00';u.appendChild(o);}})();"
-        "function setUtc(){fetch('/api/cmd?set=utc&v='+$('utc').value,"
-        "{cache:'no-store'}).then(()=>setTimeout(loadStatus,300));}"
-        "function syncNow(){fetch('/api/cmd?set=time&v='+"
-        "Math.floor(Date.now()/1000),{cache:'no-store'}).then(()=>setTimeout(loadStatus,300));}"
-        "function setFollow(){const v=$('follow').value==='1';followOn=v;"
-        "fetch('/api/cmd?set=follow&v='+(v?1:0),{cache:'no-store'});"
-        "if(v)syncNow();}"
-        "function setTime(){const v=$('time').value;if(!v)return;"
-        "const [d,t]=v.split('T');const [y,mo,da]=d.split('-').map(Number);"
-        "const [h,mi]=t.split(':').map(Number);const off=parseInt($('utc').value)||0;"
-        "const e=Math.floor(Date.UTC(y,mo-1,da,h,mi)/1000)-off*60;"
-        "followOn=false;$('follow').value='0';"
-        "fetch('/api/cmd?set=follow&v=0',{cache:'no-store'}).then(()=>"
-        "fetch('/api/cmd?set=time&v='+e,{cache:'no-store'}))"
-        ".then(()=>{timeTouched=false;setTimeout(loadStatus,400);});}"
-        "async function loadStatus(){try{const r=await fetch('/api/status',"
-        "{cache:'no-store'});const s=await r.json();"
-        "$('clock').textContent=s.date+' '+s.clock;"
-        "if(document.activeElement!==$('utc'))$('utc').value=s.utc_min;"
-        "$('follow').value=s.follow?'1':'0';"
-        "if(!timeTouched&&document.activeElement!==$('time'))"
-        "$('time').value=s.date+'T'+s.clock;"
-        "if(s.follow&&!followOn){followOn=true;syncNow();}"
-        "else if(!s.follow)followOn=false;"
-        "}catch(e){$('clock').textContent='Offline';}}"
-        "loadStatus();setInterval(loadStatus,1000);"
-        "setInterval(()=>{if(followOn)syncNow();},60000);");
-    if (n < 0) {
-        n = 0;
-    } else if (n >= (int)WEB_PAGE_MAX) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
-}
-
-
 /* ------------------------------------------------------------ /flash 파일 */
 
 static const char *ctype_of(const char *name)
@@ -2527,24 +1906,81 @@ static esp_err_t http_files_delete_handler(httpd_req_t *req)
 /* 새 단일 페이지 웹 UI */
 esp_err_t http_home_handler(httpd_req_t *req)
 {
-    if (!s_setup_done) {
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/setup");
-        return httpd_resp_send(req, "", 0);
-    }
+    /* FoxClover 2.2.1: /app is the same unified SPA as / and /radio. */
+    return serve_web_ui(req);
+}
+
+/* GET /api/presets — JSON list for the SPA Presets tab.
+   POST /api/presets — rename (form body: i=<slot>&n=<name>).
+   Recall / save / delete use the existing /api/cmd?preset= / save= / del=. */
+esp_err_t http_presets_api_handler(httpd_req_t *req)
+{
     if (!web_authorized(req)) {
         return web_require_auth(req);
     }
-    /* 업로드한 /flash/web/index.html 이 있으면 기본 페이지 대신 서빙 */
-    if (flashfs_ready() && flashfs_size("web/index.html") >= 0) {
-        if (serve_flash_file(req, "web/index.html",
-                             "text/html; charset=utf-8") == ESP_OK) {
-            return ESP_OK;
+    if (req->method == HTTP_POST) {
+        if (!request_is_same_origin(req)) {
+            httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "forbidden");
+            return ESP_FAIL;
         }
+        char body[192];
+        int len = httpd_req_recv(req, body, sizeof(body) - 1);
+        bool ok = false;
+        if (len > 0) {
+            body[len] = '\0';
+            char si[8];
+            char nm[STORAGE_NAME_LEN];
+            form_get(body, "i", si, sizeof(si));
+            form_get(body, "n", nm, sizeof(nm));
+            int idx = atoi(si);
+            if (idx >= 0 && idx < STORAGE_PRESET_SLOTS) {
+                snprintf(s_pnames.name[idx], STORAGE_NAME_LEN, "%s", nm);
+                storage_save_names(&s_pnames);
+                if (s_hmi == HMI_FAV) {
+                    fav_side_draw();
+                }
+                ok = true;
+            }
+        }
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        return httpd_resp_sendstr(req, ok ? "{\"ok\":true}"
+                                           : "{\"ok\":false,\"error\":\"bad preset\"}");
     }
-    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    size_t o = 0;
+    o += (size_t)snprintf(page + o, WEB_PAGE_MAX - o,
+                          "{\"ok\":true,\"count\":%u,\"slots\":%d,\"active\":%d,"
+                          "\"presets\":[",
+                          (unsigned)s_presets.count, STORAGE_PRESET_SLOTS,
+                          (int)s_ui.preset_slot);
+    bool first = true;
+    for (int i = 0; i < s_presets.count && i < STORAGE_PRESET_SLOTS &&
+                    o < WEB_PAGE_MAX - 200; ++i) {
+        const preset_entry_t *p = &s_presets.slot[i];
+        if (!p->freq_hz) {
+            continue;
+        }
+        char f[28];
+        fmt_freq_web(p->freq_hz, (radio_mode_t)p->mode, f, sizeof(f));
+        char nm[48];
+        json_escape(nm, sizeof(nm), s_pnames.name[i]);
+        const char *bn = (p->band < band_count) ? band_table[p->band].name : "?";
+        char be[48];
+        json_escape(be, sizeof(be), bn);
+        o += (size_t)snprintf(page + o, WEB_PAGE_MAX - o,
+                              "%s{\"i\":%d,\"name\":\"%s\",\"freq\":\"%s\","
+                              "\"freq_hz\":%lu,\"band\":\"%s\",\"band_idx\":%u,"
+                              "\"mode\":\"%s\",\"active\":%s}",
+                              first ? "" : ",", i, nm, f,
+                              (unsigned long)p->freq_hz, be, (unsigned)p->band,
+                              mode_str((radio_mode_t)p->mode),
+                              (s_ui.preset_slot == i) ? "true" : "false");
+        first = false;
+    }
+    o += (size_t)snprintf(page + o, WEB_PAGE_MAX - o, "]}");
+    httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, WEB_UI_HTML, sizeof(WEB_UI_HTML) - 1);
+    return httpd_resp_send(req, page, o);
 }
 
 /* ------------------------------------------------------ 애드온 API ----- */
@@ -2930,86 +2366,6 @@ static esp_err_t http_flashweb_handler(httpd_req_t *req)
 }
 
 /* /files — 업로드·목록·내려받기·삭제 (LittleFS /flash) */
-static esp_err_t http_files_page_handler(httpd_req_t *req)
-{
-    if (!web_authorized(req)) {
-        return web_require_auth(req);
-    }
-    /* FoxClover 2.2.0: shared dark style + brand header (same palette as all pages) */
-    static const char files_js[] =
-        "<script>const P=new URLSearchParams(location.search);"
-        "let cur=P.get('path')||'/flash';let clip=null;const $=i=>document.getElementById(i);"
-        "async function load(){const r=await fetch('/api/files?path='+encodeURIComponent(cur));"
-        "const j=await r.json();$('cur').textContent=j.path||cur;cur=j.path||cur;"
-        "const t=$('t');t.innerHTML='';if(!j.ok){$('m').textContent=j.error||'open failed';return;}"
-        "if(cur!=='/flash'&&cur!=='/'){const tr=document.createElement('tr');"
-        "const td=document.createElement('td');const a=document.createElement('a');"
-        "a.href='?path='+encodeURIComponent(cur.replace(/\\/[^\\/]+$/,''));a.textContent='..';"
-        "td.appendChild(a);tr.appendChild(td);tr.appendChild(document.createElement('td'));"
-        "tr.appendChild(document.createElement('td'));t.appendChild(tr);}"
-        "(j.files||[]).forEach(f=>{const tr=document.createElement('tr');"
-        "const td=document.createElement('td');const full=cur.replace(/\\/$/,'')+'/'+f.name;"
-        "if(f.dir){const a=document.createElement('a');a.href='?path='+encodeURIComponent(full);"
-        "a.textContent=f.name+'/';td.appendChild(a);}else{td.textContent=f.name;}"
-        "tr.appendChild(td);const s=document.createElement('td');s.className='s';"
-        "s.textContent=f.dir?'':(f.size+' B');tr.appendChild(s);"
-        "const ac=document.createElement('td');ac.style.textAlign='right';"
-        "if(!f.dir){const g=document.createElement('a');g.className='btn';g.textContent='Get';"
-        "g.href='/api/files/download?path='+encodeURIComponent(full);ac.appendChild(g);"
-        "const c=document.createElement('button');c.className='btn soft';c.textContent='Copy';"
-        "c.onclick=()=>{clip={p:full,mode:'copy'};$('clip').textContent='Clipboard: '+full;};ac.appendChild(c);"
-        "const mv=document.createElement('button');mv.className='btn soft';mv.textContent='Cut';"
-        "mv.onclick=()=>{clip={p:full,mode:'cut'};$('clip').textContent='Clipboard: '+full;};ac.appendChild(mv);"
-        "const d=document.createElement('button');d.className='btn danger';d.textContent='Del';"
-        "d.onclick=async()=>{if(confirm('Delete?')){await fetch('/api/files?path='+encodeURIComponent(full),{method:'DELETE'});load();}};ac.appendChild(d);}"
-        "tr.appendChild(ac);t.appendChild(tr);});}"
-        "async function up(){const f=$('f').files[0];if(!f)return;const m=$('m');m.textContent='uploading...';"
-        "const dir=cur.endsWith('/')?cur:cur+'/';"
-        "const r=await fetch('/api/files/upload?path='+encodeURIComponent(dir+f.name),{method:'POST',body:f});"
-        "m.textContent=r.ok?'done':'failed';load();}"
-        "async function mk(){const n=prompt('Folder name');if(!n)return;"
-        "await fetch('/api/files/mkdir?path='+encodeURIComponent((cur==='/'?'':cur)+'/'+n),{method:'POST'});load();}"
-        "async function pst(){if(!clip)return;const u=clip.mode==='cut'?'/api/files/move':'/api/files/copy';"
-        "const r=await fetch(u+'?src='+encodeURIComponent(clip.p)+'&dst='+encodeURIComponent(cur),{method:'POST'});"
-        "if(!r.ok)$('m').textContent='paste failed';clip=null;$('clip').textContent='';load();}"
-        "load();</script>";
-    int n = snprintf(page, WEB_PAGE_MAX,
-        "<!doctype html><html><head><meta charset='utf-8'>" WEB_THEME_HEAD
-        "<meta name='viewport' content='width=device-width,initial-scale=1,"
-        "viewport-fit=cover'><meta name='theme-color' content='#0B121C'>"
-        "<title>Files - FoxClover</title><style>%s"
-        "table{width:100%%;border-collapse:collapse;font-size:14px}"
-        "td{padding:9px 4px;border-bottom:1px solid var(--line)}"
-        "tr:last-child td{border-bottom:0}"
-        "td.s{color:var(--muted);text-align:right;white-space:nowrap;font-size:12px}"
-        ".btn{padding:7px 10px;font-size:12px;border-radius:10px;margin-left:4px}"
-        ".bar{display:flex;gap:8px;align-items:center}input[type=file]{flex:1}"
-        "</style></head><body>"
-        "<div class='top'>" WEB_BRAND_HTML "<span class='pill'>Files</span></div>"
-        "<main class='wrap'>"
-        "<section class='card'><div class='sec'>UPLOAD &middot; <span id='cur'>/flash</span></div>"
-        "<div class='bar'><input type='file' id='f'>"
-        "<button class='btn primary' onclick='up()'>Upload</button></div>"
-        "<div class='field' style='margin-top:8px'>"
-        "<button class='btn' onclick='mk()'>New folder</button>"
-        "<button class='btn soft' onclick='pst()'>Paste</button></div>"
-        "<div class='hint' id='clip'></div><div class='hint' id='m'></div>"
-        "<div class='hint'>.layout files go to /flash/ui/ &mdash; Theme &rarr; Custom Layout picks them up automatically.</div>"
-        "</section>"
-        "<section class='card'><div class='sec'>FILES</div><table id='t'></table></section>"
-        "<div class='hubfoot'><a href='/'>Hub</a> &middot; <a href='/radio'>Web UI</a> &middot; "
-        "<a href='/settings'>Settings</a><br>AP: FoxClover &middot; MIT &middot; miniradio Contributors</div>"
-        "</main>%s</body></html>", WEB_STYLE, files_js);
-    if (n < 0) {
-        n = 0;
-    } else if (n >= (int)WEB_PAGE_MAX) {
-        n = (int)WEB_PAGE_MAX - 1;
-    }
-    httpd_resp_set_type(req, "text/html; charset=utf-8");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, page, n);
-}
-
 void http_start(void)
 {
     if (s_http) {
@@ -3139,31 +2495,37 @@ void http_start(void)
     httpd_uri_t info = {
         .uri = "/info",
         .method = HTTP_GET,
-        .handler = http_info_handler,
+        .handler = http_info_redirect,
         .user_ctx = NULL,
     };
     httpd_uri_t presets = {
         .uri = "/presets",
         .method = HTTP_GET,
-        .handler = http_presets_handler,
+        .handler = http_presets_redirect,
         .user_ctx = NULL,
     };
-    httpd_uri_t presets_post = {
-        .uri = "/presets",
+    httpd_uri_t presets_api = {
+        .uri = "/api/presets",
+        .method = HTTP_GET,
+        .handler = http_presets_api_handler,
+        .user_ctx = NULL,
+    };
+    httpd_uri_t presets_api_post = {
+        .uri = "/api/presets",
         .method = HTTP_POST,
-        .handler = http_presets_handler,
+        .handler = http_presets_api_handler,
         .user_ctx = NULL,
     };
     httpd_uri_t wifi = {
         .uri = "/wifi",
         .method = HTTP_GET,
-        .handler = http_wifi_handler,
+        .handler = http_wifi_redirect,
         .user_ctx = NULL,
     };
     httpd_uri_t settings = {
         .uri = "/settings",
         .method = HTTP_GET,
-        .handler = http_settings_handler,
+        .handler = http_settings_redirect,
         .user_ctx = NULL,
     };
     httpd_uri_t webauth = {
@@ -3199,7 +2561,7 @@ void http_start(void)
     httpd_uri_t files_page = {
         .uri = "/files",
         .method = HTTP_GET,
-        .handler = http_files_page_handler,
+        .handler = http_files_redirect,
         .user_ctx = NULL,
     };
     httpd_uri_t files_api = {
@@ -3262,7 +2624,8 @@ void http_start(void)
     httpd_register_uri_handler(s_http, &listen_page);
     httpd_register_uri_handler(s_http, &info);
     httpd_register_uri_handler(s_http, &presets);
-    httpd_register_uri_handler(s_http, &presets_post);
+    httpd_register_uri_handler(s_http, &presets_api);
+    httpd_register_uri_handler(s_http, &presets_api_post);
     httpd_register_uri_handler(s_http, &wifi);
     httpd_register_uri_handler(s_http, &settings);
     ui_web_register(s_http);

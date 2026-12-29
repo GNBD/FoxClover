@@ -1392,6 +1392,90 @@ void rsq_prefill_boot(uint32_t max_ms)
     } while ((uint32_t)(now_ms() - t0) < max_ms);
 }
 
+/* ------------------------------------------- 애드온 실시간 RSQ (2.2.1)
+ * Lua 애드온은 메인 루프의 rsq_poll() 이 멈춘 상태(addons_capture_input())
+ * 에서 돌기 때문에 s_ui.rsq 가 실행 전 값에 얼어붙어 있었다. 애드온이
+ * mr.get_rssi()/mr.get_snr()/mr.read_rsq() 를 부를 때만 여기서 칩을 읽는다.
+ *
+ *  - 20 ms 캐시: esp_timer_get_time() 과 (freq_hz, 수신 함수) 를 키로 쓴다.
+ *    mr.set_freq() 는 addon_rsq_invalidate() 를 불러 캐시를 즉시 버리므로
+ *    같은 20 ms 안에 주파수를 바꿔도 새 주파수의 값을 읽는다 (밴드 스캔용).
+ *  - I2C 잠금: 전용 뮤텍스는 없다. 이 함수는 애드온 태스크에서만 불리고
+ *    그동안 메인 루프는 rsq_poll() 을 건너뛴다. 개별 I2C 전송은 ESP-IDF
+ *    i2c_master 드라이버가 버스 뮤텍스로 직렬화한다. */
+static bool     s_addon_rsq_valid;
+static int64_t  s_addon_rsq_us;
+static uint32_t s_addon_rsq_freq;
+static uint8_t  s_addon_rsq_func;
+static si4732_rsq_t s_addon_rsq_val;
+
+void addon_rsq_invalidate(void)
+{
+    s_addon_rsq_valid = false;
+}
+
+bool addon_rsq_refresh(si4732_rsq_t *out)
+{
+    if (out) {
+        memset(out, 0, sizeof(*out));
+    }
+    if (!s_radio_ok) {
+        return false;
+    }
+    int64_t now_us = esp_timer_get_time();
+    uint8_t fn = (uint8_t)s_radio.func;
+    if (s_addon_rsq_valid && s_addon_rsq_freq == s_ui.freq_hz &&
+        s_addon_rsq_func == fn &&
+        (uint64_t)(now_us - s_addon_rsq_us) < 20000ull) {
+        if (out) {
+            *out = s_addon_rsq_val;
+        }
+        return true;
+    }
+    si4732_rsq_t r;
+    memset(&r, 0, sizeof(r));
+    esp_err_t err = (s_radio.func == SI4732_FUNC_FM)
+                    ? si4732_fm_rsq(&s_radio, &r)
+                    : si4732_am_rsq(&s_radio, &r);
+    if (err != ESP_OK) {
+        return false;
+    }
+    s_addon_rsq_val = r;
+    s_addon_rsq_us = now_us;
+    s_addon_rsq_freq = s_ui.freq_hz;
+    s_addon_rsq_func = fn;
+    s_addon_rsq_valid = true;
+    /* 메인 화면 상태도 함께 갱신 (애드온 종료 후 첫 프레임이 최신 값) */
+    s_ui.rsq = r;
+    s_ui.have_rsq = true;
+    s_ui.stereo = r.stereo;
+    if (out) {
+        *out = r;
+    }
+    return true;
+}
+
+/* 하드 뮤트(RX_HARD_MUTE) 실제 상태: true = 음소거 중. */
+bool radio_mute_is_muted(void)
+{
+    if (s_radio_ok) {
+        uint16_t v = 0;
+        if (si4732_get_property(&s_radio, SI4732_PROP_RX_HARD_MUTE, &v) == ESP_OK) {
+            return v != 0;
+        }
+    }
+    return s_squelch_muted;
+}
+
+/* 애드온 종료: 뮤트 상태만 되돌린다 (주파수/볼륨은 애드온이 바꾼 값을 유지). */
+void radio_restore_mute(bool muted)
+{
+    s_squelch_muted = muted;
+    if (s_radio_ok) {
+        si4732_set_mute(&s_radio, muted);
+    }
+}
+
 void rds_poll(uint32_t now)
 {
     static uint32_t last;

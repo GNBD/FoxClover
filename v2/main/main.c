@@ -199,8 +199,23 @@ void mark_change(void)
     s_ui.ats_slot = ats_index_for_freq(s_ui.freq_hz, s_ui.band_idx);
     s_dirty = true;
     s_change_ms = now_ms();
-    if (s_sleep_min > 0) {
-        s_sleep_deadline = s_change_ms + (uint32_t)s_sleep_min * 60000u;
+    /* 2.2.1: Sleep timer 는 고정 카운트다운이다. 볼륨/튜닝/저장 같은 일반
+       상호작용은 s_sleep_deadline 을 절대 건드리지 않는다. */
+}
+
+/* 2.2.1: Sleep timer 설정은 이 함수로만 바뀐다 (0 = 끄기, 1..100 분).
+   값을 바꿀 때만 마감 시각을 새로 잡는다. */
+void sleep_timer_set(uint16_t min)
+{
+    if (min > 100u) {
+        min = 100u;
+    }
+    s_sleep_min = min;
+    if (min == 0) {
+        s_sleep_armed = false;
+        s_sleep_deadline = 0;
+    } else {
+        s_sleep_deadline = now_ms() + (uint32_t)min * 60000u;
         s_sleep_armed = true;
     }
 }
@@ -437,13 +452,9 @@ int s_kp_mode;
 
 void sleep_check(uint32_t now)
 {
-    if (s_sleep_min == 0) {
-        s_sleep_armed = false;
-        return;
-    }
-    if (!s_sleep_armed) {
-        s_sleep_armed = true;
-        s_sleep_deadline = now + (uint32_t)s_sleep_min * 60000u;
+    if (s_sleep_min == 0 || !s_sleep_armed) {
+        /* 2.2.1: armed 는 sleep_timer_set() 에서만 세워진다.
+           여기서 다시 무장하지 않는다 (고정 카운트다운). */
         return;
     }
     {

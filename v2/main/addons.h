@@ -63,6 +63,8 @@ bool addons_take_done(void);
 
 /* 독점 모드: 애드온이 도는 동안 다른 기능/백그라운드 작업을 멈춘다. */
 void addons_restore_system(void);
+/* 2.2.1: 애드온 입력 링 비우기 */
+void addons_clear_input(void);
 void addons_loading_screen(const char *msg);
 void addons_stop_all(void);
 const char *addons_last_error(void);

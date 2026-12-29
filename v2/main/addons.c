@@ -42,6 +42,10 @@
 
 static const char *TAG = "addons";
 
+/* hmi.h 의 전역 입력 잠금 타임스탬프 (ms). hmi.h 는 TAG 도 extern 으로
+   선언해 이 파일의 static TAG 와 충돌하므로 필요한 것만 직접 선언한다. */
+extern uint32_t s_input_lock;
+
 #define ADDON_DIR   "addons"
 #define TRUST_FILE  "addons/.trust"
 /* Lua 태스크 스택은 내부 RAM 에서 잡는다. PSRAM 스택은 SPI 플래시 캐시를
@@ -61,7 +65,7 @@ static volatile bool s_app_exit;
 static volatile bool s_app_done;
 static volatile bool s_app_error;
 static char s_err[96];
-static SemaphoreHandle_t s_input_lock;
+static SemaphoreHandle_t s_q_lock;
 static int s_input_q[16];
 static int s_input_head;
 static int s_input_tail;
@@ -69,6 +73,10 @@ static int s_input_tail;
 /* 독점 모드에서 복원할 시스템 상태 (애드온 실행 중에만 의미가 있다) */
 static uint8_t s_prev_wifi;
 static bool    s_prev_ble;
+static bool    s_prev_muted;   /* 2.2.1: 진입 직전의 실제 하드 뮤트 상태 */
+/* 2.2.1: 애드온 종료 직후 입력 잠금(ms). 종료 버튼이 라디오 화면에서
+   다시 발동(이중 실행)하지 않도록 잠깐 무시한다. */
+#define ADDON_EXIT_COOLDOWN_MS 250u
 
 /* ------------------------------------------------------------- 예제 */
 
@@ -340,29 +348,29 @@ static void install_examples(void)
 
 static void input_push(int code)
 {
-    if (!s_input_lock) {
+    if (!s_q_lock) {
         return;
     }
-    xSemaphoreTake(s_input_lock, portMAX_DELAY);
+    xSemaphoreTake(s_q_lock, portMAX_DELAY);
     int next = (s_input_tail + 1) % 16;
     if (next != s_input_head) {
         s_input_q[s_input_tail] = code;
         s_input_tail = next;
     }
-    xSemaphoreGive(s_input_lock);
+    xSemaphoreGive(s_q_lock);
 }
 
 bool addons_take_input(int *code)
 {
     bool got = false;
-    if (s_input_lock) {
-        xSemaphoreTake(s_input_lock, portMAX_DELAY);
+    if (s_q_lock) {
+        xSemaphoreTake(s_q_lock, portMAX_DELAY);
         if (s_input_head != s_input_tail) {
             *code = s_input_q[s_input_head];
             s_input_head = (s_input_head + 1) % 16;
             got = true;
         }
-        xSemaphoreGive(s_input_lock);
+        xSemaphoreGive(s_q_lock);
     }
     return got;
 }
@@ -371,15 +379,15 @@ bool addons_take_input(int *code)
    비우지 않으면 애드온이 시작하자마자 그 입력을 받아 바로 종료/동작한다. */
 static void input_reset(void)
 {
-    if (!s_input_lock) {
+    if (!s_q_lock) {
         s_input_head = 0;
         s_input_tail = 0;
         return;
     }
-    xSemaphoreTake(s_input_lock, portMAX_DELAY);
+    xSemaphoreTake(s_q_lock, portMAX_DELAY);
     s_input_head = 0;
     s_input_tail = 0;
-    xSemaphoreGive(s_input_lock);
+    xSemaphoreGive(s_q_lock);
 }
 
 bool addons_wait_input(int *code, uint32_t timeout_ms)
@@ -584,6 +592,8 @@ static void addons_enter_exclusive(bool allow_wifi)
 {
     s_prev_wifi = s_wifi_mode;
     s_prev_ble = s_ble_on;
+    /* 2.2.1: 뮤트는 종료 때 이 값으로만 되돌린다 (주파수/볼륨은 유지) */
+    s_prev_muted = radio_mute_is_muted();
 
     seek_stop();
     ats_cancel();
@@ -639,6 +649,17 @@ void addons_restore_system(void)
     } else if (s_prev_wifi == 2) {
         wifi_sta_connect();
     }
+    /* 2.2.1: 복원은 뮤트만. 애드온이 바꾼 주파수/볼륨은 그대로 둔다. */
+    radio_restore_mute(s_prev_muted);
+    /* 종료 입력 쿨다운 + 남은 입력 비우기 (종료 직후 이중 발동 방지) */
+    addons_clear_input();
+    s_input_lock = now_ms() + ADDON_EXIT_COOLDOWN_MS;
+}
+
+/* 애드온 입력 링 비우기 (2.2.1 공개 헬퍼) */
+void addons_clear_input(void)
+{
+    input_reset();
 }
 
 /* 전환 중 최소 로딩 화면 */
@@ -833,8 +854,8 @@ void addons_stop_all(void)
 
 void addons_init(void)
 {
-    if (!s_input_lock) {
-        s_input_lock = xSemaphoreCreateMutex();
+    if (!s_q_lock) {
+        s_q_lock = xSemaphoreCreateMutex();
     }
     pref_load();
     if (!flashfs_ready()) {

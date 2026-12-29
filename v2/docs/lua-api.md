@@ -102,13 +102,16 @@ end
 | `mr.get_mode()` | 인덱스, 배지 | `0,"FM" 1,"AM" 2,"LSB" 3,"USB"` |
 | `mr.set_mode(v)` | 인덱스, 배지 | 숫자 또는 `"FM"/"AM"/"LSB"/"USB"` |
 | `mr.get_vol()` / `mr.set_vol(v)` | 0~63 | |
-| `mr.get_rssi()` / `mr.get_snr()` | dBµV / dB | 아직 측정 전이면 0 |
+| `mr.get_rssi()` / `mr.get_snr()` | dBµV / dB | 애드온 문맥에서는 실행 중 라이브 값 (20 ms 캐시). 아직 측정 전이면 0 |
+| `mr.read_rsq()` | `{rssi=, snr=, valid=, freq_hz=}` | 2.2.1: 라이브 RSQ 1회 읽기 (20 ms 캐시). 주파수를 바꾸면 캐시가 즉시 비워져 새 주파수 값을 돌려준다 |
+| `mr.get_eibi()` | `{name=, country=, site=, lang=, target=}` 또는 `nil` | 2.2.1: 현재 주파수·모드·시각의 EiBi 방송 정보. DB 없음 / 시계 미설정 / FM / 일치 없음이면 `nil` |
+| `mr.get_time()` | `{set=, hour=, min=, sec=, year=, mon=, day=, wday=, utc_hour=, utc_min=, utc_sec=, epoch=}` | 2.2.1: 로컬·UTC 시각. 시계가 맞춰지지 않았으면 `set=false` 와 0 값 |
 | `mr.seek(dir)` | Hz | `true` 다음, `false` 이전. 탐색 중이면 `nil, "seek busy"` |
 | `mr.get_step()` / `mr.set_step(v)` | Hz | Hz 값 또는 표 인덱스 |
 | `mr.get_bw()` / `mr.set_bw(idx)` | 인덱스 | 모드별 대역폭 표 |
 | `mr.get_bfo()` / `mr.set_bfo(hz)` | ±5000 Hz | SSB 에서만 적용 |
 | `mr.scan_ats()` | 저장 개수 | FM 대역 자동 저장(끝날 때까지 블록). FM 이 아니면 `nil, "FM only"`, 시간 초과면 `nil, "timeout"` |
-| `mr.get_mute()` / `mr.set_mute(b)` | bool | |
+| `mr.get_mute()` / `mr.set_mute(b)` | bool | 2.2.1: `true` = 음소거. `get_mute()` 는 칩의 RX_HARD_MUTE 실제 값(좌극성 수정) |
 | `mr.get_agc()` / `mr.set_agc(idx)` | −1 = AUTO, 0~26 (FM) / 0~37 (AM·SSB) | 고정 이득 (AGC OFF) |
 | `mr.get_avc()` / `mr.set_avc(db)` | 12~90 | |
 | `mr.get_softmute()` / `mr.set_softmute(db)` | 0~63 | |

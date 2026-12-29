@@ -112,7 +112,9 @@ typedef enum {
     /* Extras > Where? (수신지·방송국·회색선 지도) */
     HMI_WHERE,
     /* Settings > Display > Quick items ON/OFF 편집기 */
-    HMI_QUICKCFG
+    HMI_QUICKCFG,
+    /* Settings > Display > Theme: 2x2 시각 테마 카드 선택기 */
+    HMI_THEME
 } hmi_t;
 
 /* 퀵 메뉴 동작 */
@@ -173,6 +175,7 @@ extern rds_info_t         s_rds;
 extern battery_state_t    s_batt;
 
 extern hmi_t s_hmi;
+extern bool s_boot_splash;
 
 extern int     s_step_idx[3];
 extern int8_t  s_band_step[STORAGE_BAND_MEM];
@@ -555,6 +558,7 @@ void on_button(bool long_press);
 void button_poll(uint32_t now);
 void hold_ring_init(void);
 void rsq_poll(uint32_t now);
+void rsq_prefill_boot(uint32_t max_ms);
 void rds_poll(uint32_t now);
 void battery_poll(uint32_t now);
 void snapshot_fill(void);

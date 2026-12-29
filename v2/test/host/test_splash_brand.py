@@ -17,7 +17,7 @@ Checks:
      right colours; splash.c uses it and keeps the minimal layout (4 px bar,
      build number at the bottom only, no Loading / GNBD / version text).
   5. Setup welcome and About keep the fixed two-colour ui_draw_brand.
-  6. App version is 2.0.0 (PROJECT_VER in v2/CMakeLists.txt).
+  6. App version is 2.0.1 (PROJECT_VER in v2/CMakeLists.txt).
 
 Run:  python3 test/host/test_splash_brand.py
 """
@@ -244,10 +244,10 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.0.0")
+    print("[6] version 2.0.1")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.0.0")' in cm, 'PROJECT_VER is "2.0.0"')
-    check("project(miniradio VERSION 2.0.0)" in cm, "project version is 2.0.0")
+    check('set(PROJECT_VER "2.0.1")' in cm, 'PROJECT_VER is "2.0.1"')
+    check("project(miniradio VERSION 2.0.1)" in cm, "project version is 2.0.1")
 
 
 def main():

@@ -410,19 +410,16 @@ void quick_cfg_draw(void)
         }
         char lbl[24];
         fit_text(lbl, sizeof(lbl), tr(s_items[idx].label), DISPLAY_FONT_SMALL,
-                 CFG_W - 92);
+                 CFG_W - 64);
         display_draw_text(CFG_X + 12, (int16_t)(y + 1), lbl, DISPLAY_FONT_SMALL,
                           cur ? UI_ACC_HI : UI_FG, fill, DISPLAY_DATUM_TL);
-        /* 스위치 모양 */
-        int sw_x = CFG_X + CFG_W - 46;
+        /* 스위치만 (ON/OFF 문자 없음) — 오른쪽에 가지런히 */
+        int sw_x = CFG_X + CFG_W - 12 - 30;
         display_fill_round_rect((int16_t)sw_x, (int16_t)(y + 3), 30, 12, 6,
                                 on ? UI_OK : UI_TRACK);
         display_fill_round_rect((int16_t)(on ? sw_x + 18 : sw_x + 2),
                                 (int16_t)(y + 5), 8, 8, 4,
                                 on ? UI_FG : UI_MUTED);
-        display_draw_text(CFG_X + CFG_W - 12, (int16_t)(y + 4),
-                          on ? "ON" : "OFF", DISPLAY_FONT_TINY,
-                          on ? UI_ACC_HI : UI_MUTED, fill, DISPLAY_DATUM_TR);
     }
     display_draw_text(UI_W / 2, UI_H - 10,
                       "turn: move   press: on/off   hold: back",

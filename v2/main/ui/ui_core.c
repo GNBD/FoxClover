@@ -467,6 +467,28 @@ const char *ui_theme_def_name(int idx)
     return s_themes[idx].name;
 }
 
+/* 테마 카드 미리보기용: idx 테마가 가진 실제 색 하나를 돌려준다.
+   (전역 ui_pal 을 건드리지 않는다 — 카드마다 자기 테마 색으로 그린다) */
+uint16_t ui_theme_pal(int theme, int slot)
+{
+    if (theme < 0 || theme >= UI_THEME_COUNT) {
+        theme = 0;
+    }
+    const ui_theme_def_t *t = &s_themes[theme];
+    switch (slot) {
+    case UI_TS_ACC:    return t->acc;
+    case UI_TS_ACC_HI: return t->acc_hi;
+    case UI_TS_FG:     return t->fg;
+    case UI_TS_MUTED:  return t->muted;
+    case UI_TS_PANEL:  return t->panel;
+    case UI_TS_HSEL:   return t->hsel;
+    case UI_TS_LINE:   return t->line;
+    case UI_TS_BG:     return t->bg;
+    case UI_TS_ALT:    return t->alt;
+    default:           return t->bg;
+    }
+}
+
 void ui_theme_set(int theme)
 {
     if (theme < 0 || theme >= UI_THEME_COUNT) {

@@ -1297,8 +1297,14 @@ void app_main(void)
     s_ui.wifi_state = s_wifi_mode;
     splash_progress("NETWORK", 78);
     clock_update();
-    splash_progress("UI", 90);
+    /* 스플래시는 화면 준비가 100% 끝날 때까지 유지한다:
+       초기 EiBi 방송국 조회 + 첫 RSQ 샘플(라디오가 있으면 최대 120 ms,
+       없으면 즉시 통과)까지 채운 뒤 완성된 메인 프레임으로 교체한다. */
+    eibi_prefill_boot();
+    rsq_prefill_boot(120);
+    splash_progress("UI", 100);
     ui_boot_reveal();
+    s_boot_splash = false;
     mod_runtime_init();
 
     if (s_ble_on) {
@@ -1672,6 +1678,8 @@ void app_main(void)
                 quick_draw();
             } else if (s_hmi == HMI_QUICKCFG) {
                 quick_cfg_draw();
+            } else if (s_hmi == HMI_THEME) {
+                theme_pick_draw();
             } else if (s_hmi == HMI_WHERE) {
                 where_redraw();
             } else if (s_hmi == HMI_FILES_ACTION) {

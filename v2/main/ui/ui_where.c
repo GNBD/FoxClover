@@ -290,10 +290,16 @@ void ui_draw_where(int cursor, int count, const char *name, int matched,
                               DISPLAY_DATUM_TL);
         }
     } else {
-        fit_text(line, sizeof(line), tr("No station match"), DISPLAY_FONT_SMALL,
-                 maxw);
-        display_draw_text((int16_t)rx0, 22, line, DISPLAY_FONT_SMALL, UI_MUTED,
-                          UI_BG, DISPLAY_DATUM_TL);
+        /* 구버전 EiBi DB(v2 형식 등)는 읽지 않는다: "No station match" 로
+           오해하게 두지 말고 재다운로드를 안내한다. */
+        bool old_db = eibi_db_old();
+        fit_text(line, sizeof(line),
+                 old_db ? tr("OLD DB - DOWNLOAD AGAIN")
+                        : tr("No station match"),
+                 DISPLAY_FONT_SMALL, maxw);
+        display_draw_text((int16_t)rx0, 22, line, DISPLAY_FONT_SMALL,
+                          old_db ? UI_WARN : UI_MUTED, UI_BG,
+                          DISPLAY_DATUM_TL);
         snprintf(line, sizeof(line), "%u kHz", (unsigned)(s_ui.freq_hz / 1000));
         display_draw_text((int16_t)rx0, 40, line, DISPLAY_FONT_TINY, UI_MUTED,
                           UI_BG, DISPLAY_DATUM_TL);

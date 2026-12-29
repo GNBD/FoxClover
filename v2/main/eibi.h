@@ -22,6 +22,7 @@ int eibi_lookup(uint16_t freq, int64_t utc, char *out, size_t n);
 int eibi_lookup_entries(uint16_t freq, int64_t utc, eibi_entry_t *out, int max);
 int64_t eibi_utc_now(void);
 void eibi_refresh(void);
+void eibi_prefill_boot(void);
 int eibi_record_count(void);
 bool eibi_read_record(int idx, eibi_rec_t *out);
 void open_eibi_app(void);

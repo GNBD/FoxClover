@@ -1009,6 +1009,17 @@ esp_err_t display_read_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
     return ESP_OK;
 }
 
+/* 스프라이트 원시 픽셀 버퍼(swap565 단어) 포인터. 화면 전환 애니메이션이
+   한 번 찍어 둔 스냅샷을 memcpy 로 합성할 때만 쓴다. */
+uint16_t *display_sprite_words(void)
+{
+    if (!s_inited || !s_use_sprite || !s_pixbuf ||
+        !display_owner_is_current()) {
+        return nullptr;
+    }
+    return s_pixbuf;
+}
+
 
 /* --------------------------------------------------------------------------
  * 4bpp anti-aliased text (Liberation Sans Bold glyph tables, aafont.c)
@@ -1138,12 +1149,26 @@ static void aa_draw_cell(int x, int y, int cell, uint32_t cp,
             int b10 = (r0 >> (15 - x1)) & 1;
             int b01 = (r1 >> (15 - x0)) & 1;
             int b11 = (r1 >> (15 - x1)) & 1;
-            int v = (b00 * (256 - wx) * (256 - wy) +
-                     b10 * wx * (256 - wy) +
-                     b01 * (256 - wx) * wy +
-                     b11 * wx * wy) >> 16;
-            unsigned a = (unsigned)((v * 15 + 127) / 255);
-            aa_putpixel(x + dx, y + dy, blend565(bg, fg, a));
+            /* Bilinear coverage in 0..65536 (Q16), then round to 4-bit alpha
+               with shift-only math (no /255: the old (v>>16)*15/255 form
+               evaluated to 0 for every pixel and made CJK/Cyrillic vanish). */
+            int acc = b00 * (256 - wx) * (256 - wy) +
+                      b10 * wx * (256 - wy) +
+                      b01 * (256 - wx) * wy +
+                      b11 * wx * wy;              /* 0..65536 */
+            unsigned a = (unsigned)((acc * 15 + 32768) >> 16);
+            if (a > 15) {
+                a = 15;
+            }
+            uint16_t col;
+            if (a == 0) {
+                col = bg;
+            } else if (a == 15) {
+                col = fg;
+            } else {
+                col = blend565(bg, fg, a);
+            }
+            aa_putpixel(x + dx, y + dy, col);
         }
     }
 }

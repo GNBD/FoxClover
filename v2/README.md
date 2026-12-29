@@ -1,8 +1,29 @@
-# FoxClover 2.0.0 (`v2/`)
+# FoxClover 2.0.1 (`v2/`)
 
 ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware source. See the repository root
 [README](../README.md) for the project direction, highlights, branch layout
 and flashing instructions.
+
+## 2.0.1 fixes (since 2.0.0)
+
+* **Hangul / Cyrillic AA text**: `aa_draw_cell()` alpha is now
+  `(acc * 15 + 32768) >> 16` (0..15) instead of the old `>> 16` then `/255`
+  form that evaluated to 0 for every pixel (all wide glyphs were invisible).
+* **AFC pill**: `ui_dx_afc_poll()` is called from `rsq_poll()` (HMI_TUNE).
+* **2×2 visual Theme Picker** (`HMI_THEME`): four cards each painted in its
+  own palette (wordmark, mini AFC pill, theme name, 4 colour swatches); turn
+  moves, press applies live with a toast, hold returns to Display.
+* **Quick items editor**: toggle switches only — no ON/OFF text.
+* **Splash → Main**: splash stays until 100% loaded (radio init, first
+  battery poll, bounded first RSQ sample, initial EiBi lookup, bar at 100%),
+  then fade-out 120 ms → atomic finished `page_radio()` frame → 8 ms pause →
+  ease-out fade-in 240 ms.
+* **Transition lag root cause**: `ANIM_TO_RADIO` / `ANIM_FORWARD` /
+  `ANIM_BACK` render source and destination once into PSRAM snapshots and
+  only `memcpy` slices per frame (one flush per frame, 11 frames kept).
+* **EiBi**: live-line regression test (`9580 kHz` @ 05:51 UTC Tue → KBS World
+  Radio); old-format DB shows `OLD DB - DOWNLOAD AGAIN` in `Where?` and in
+  the Main station line instead of `No station match` / silence.
 
 ## What this build is
 
@@ -16,7 +37,8 @@ and flashing instructions.
   the `miniradio-last` branch.
 * **4 dark themes** — `Clover` (default: `#0C141F` base, `#152130` cards,
   `#E4ECF5` text, `#66C973` primary accent, `#BAACF0` secondary accent),
-  `Lavender`, `Blue`, `Amber` (Settings > Display > Theme).
+  `Lavender`, `Blue`, `Amber` (Settings > Display > Theme — 2×2 visual card
+  picker, each card previews its own palette).
 * **Theme-reactive splash wordmark** — `Clover` → “Clover” in clover green
   (`#66C973`), `Lavender` → “Fox” in lavender (`#BAACF0`), `Blue` / `Amber` →
   two-tone “FoxClover” (Fox lavender + the theme's accent for Clover). Custom
@@ -35,7 +57,7 @@ and flashing instructions.
   reasons (`NO NET`, `LOW MEM`, `TASK ERR`, `FS ERR`, `HTTP xxx`, `TIMEOUT`,
   `WRITE ERR`, `PARSE 0`, `RENAME ERR`).
 * **QUICK** — vertical quick list on long press, `Hi-Cut` included, and an
-  ON/OFF editor under Settings > Display > Quick items.
+  toggle-switch editor (switches only) under Settings > Display > Quick items.
 * **Language** — English / 한국어 / Русский compiled in, plus `.lua` language
   packs in `/flash/lang` with English fallback for missing keys.
 * **Lua 5.4.7 add-ons** — execution-only apps (`-- @name`, optional

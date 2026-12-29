@@ -1,6 +1,6 @@
 # FoxClover
 
-**FoxClover 2.0.0** — ATS-Mini (ESP32-S3 N16R8 + SI4732) 포켓 라디오 펌웨어.
+**FoxClover 2.0.1** — ATS-Mini (ESP32-S3 N16R8 + SI4732) 포켓 라디오 펌웨어.
 
 수신, 편의, 디자인, 매일 쓰는 재미. 포켓 라디오가 잘해야 할 것에 집중합니다.
 
@@ -12,11 +12,35 @@
 디자인, 일상적인 사용성**에 집중합니다. 예전 디코더 라인(miniradio 1.2.33)은
 `miniradio-last` 브랜치에 그대로 보존해 두었습니다.
 
+## FoxClover 2.0.1 수정 사항 (2.0.0 이후)
+
+- **한국어 · 러시아어 글자 안 보이던 버그 수정** — `aa_draw_cell()` 의 안티앨리어싱
+  알파가 항상 0 으로 계산돼 한글 · 키릴 글자가 배경색으로만 그려지던 문제를
+  고쳤습니다 (`(acc * 15 + 32768) >> 16`, 0..15).
+- **AFC 알약 실시간 갱신** — `rsq_poll()` 에서 `ui_dx_afc_poll()` 을 불러 신호
+  주기 갱신 때마다 초록(락) ↔ 앰버(레일) 점이 바뀝니다.
+- **2×2 시각 테마 선택기** — 설정 > Display > Theme 을 누르면 4개 테마가 각자
+  자기 색으로 그린 카드(워드마크 · 미니 AFC 알약 · 이름 · 색 4칸)로 2×2
+  배열되어 보입니다. 돌리면 이동, 누르면 바로 적용 + 짧은 토스트, 길게
+  누르면 Display 로 복귀.
+- **Quick items 편집기** — 켬/끔 스위치만 남기고 `ON`/`OFF` 글자를 뺐습니다.
+- **부팅 스플래시 → 메인** — 라디오 초기화 · 첫 배터리 · 첫 RSQ(최대 120 ms) ·
+  EiBi 방송국 조회 · 진행 바 100% 가 끝난 뒤에만 넘어가고, 120 ms 페이드아웃 →
+  어두운 상태에서 완성 프레임 한 번에 전송 → 8 ms 대기 → 240 ms ease-out
+  페이드인으로 이어집니다.
+- **전환 끊김 원인 수정(프레임 수 줄임 없음)** — 메뉴 → 메인 · 메뉴 열기/닫기
+  애니메이션이 매 프레임 화면 전체를 두 번 다시 그리던 것을, 전환 시작 때
+  PSRAM 스냅샷 두 장을 한 번만 찍고 프레임마다 가로 조각만 `memcpy` + 1회
+  전송으로 바꿨습니다 (11프레임 유지).
+- **EiBi** — `9580 kHz` 05:51 UTC 화요일(KBS World Radio) 실황 회귀 테스트 추가.
+  구버전 DB 가 남아 있으면 `Where?` 와 메인 방송국 줄에 `OLD DB - DOWNLOAD AGAIN`
+  안내를 띄웁니다 (`No station match` / 빈 줄 대신).
+
 ## FoxClover 2.0.0 주요 내용
 
 - **4가지 다크 테마** — `Clover`(기본: `#0C141F` 바탕 · `#152130` 카드 ·
   `#E4ECF5` 글자 · `#66C973` 초록 + `#BAACF0` 라벤더), `Lavender`, `Blue`,
-  `Amber`. 설정 > Display > Theme에서 바꿉니다.
+  `Amber`. 설정 > Display > Theme의 2×2 카드 선택기에서 바꿉니다.
   - 스플래시 워드마크도 테마를 따라갑니다. `Clover` → **Clover**(초록),
     `Lavender` → **Fox**(라벤더), `Blue` / `Amber` → 두 가지 색 **FoxClover**.
   - 스플래시는 워드마크 + 4 px ease-out 진행 바 + 맨 아래 빌드 번호만
@@ -35,7 +59,7 @@
   `NO NET` · `LOW MEM` · `TASK ERR` · `FS ERR` · `HTTP xxx` · `TIMEOUT` ·
   `WRITE ERR` · `PARSE 0` · `RENAME ERR` 사유 코드로 보여 줍니다.
 - **QUICK** — 길게 눌러 여는 세로 퀵 리스트에 `Hi-Cut`을 넣었고,
-  설정 > Display > Quick items에서 표시 항목을 ON/OFF 편집합니다(마지막
+  설정 > Display > Quick items의 스위치로 표시 항목을 켜고 끕니다(마지막
   한 항목은 끌 수 없음).
 - **언어** — English / 한국어 / Русский 내장, `/flash/lang/*.lua` 언어팩
   추가 로드, 빠진 키는 English 폴백.
@@ -55,11 +79,11 @@
 
 ## 저장소 구성
 
-- `v2/` — **FoxClover 2.0.0** ESP-IDF 프로젝트(빌드 대상)
+- `v2/` — **FoxClover 2.0.1** ESP-IDF 프로젝트(빌드 대상)
 - 루트의 `main/` · `components/` · `docs/` · `nuttx/` — 예전 miniradio 1.x
   소스 라인
 - 브랜치
-  - `main` — FoxClover 2.0.0
+  - `main` — FoxClover 2.0.1
   - `miniradio-last` — 이전 `main`(miniradio 1.2.33, 디코더 라인) 보존
   - `v2-renewal` — 개발 브랜치
 
@@ -109,7 +133,7 @@ esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 miniradio-v2.b
 
 ### English summary
 
-**FoxClover 2.0.0** is the ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware in
+**FoxClover 2.0.1** is the ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware in
 `v2/`. Earlier attempts at all-in-one digital text decoders hit hard limits and
 rough edges, so they were dropped instead of shipping half-working; the
 firmware now focuses on reception, convenience, design and everyday

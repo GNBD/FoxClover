@@ -1,4 +1,4 @@
-# FoxClover 2.0.0 — prebuilt images
+# FoxClover 2.0.1 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build`, target `esp32s3`). Nothing else is flashed: no eFuse,
@@ -6,22 +6,61 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,611,024 | `b21c260c948f57d45714619a1bbf3ba46dff596988cdbdc34ad274d42d197546` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,545,488 | `8ecc8211e6fe95ad9b4351988c50bb4e48cbe7deff7459df3af040c0ecc1b713` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,613,616 | `2716558d3b7afecf0bc42afa678cf98d71363a43405937d9142e6bf419adbff8` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,548,080 | `1ffcfb8bb3c23952a29cf4004212f1150fd6d45dc04f488dfdd2e19d8a63522b` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.0.0`. Build number embedded in this image: `261229143546`
+App version: `2.0.1`. Build number embedded in this image: `261229150040`
 (shown on the splash and About pages). CPU default clock: 160 MHz (80 / 160 /
-240 selectable).
+240 selectable). app0 remaining space: 1,121,936 B (`0x111E90`).
 
-## FoxClover 2.0.0 changes (radio-side; Web UI overhaul still in progress)
+## FoxClover 2.0.1 changes
+
+* **Hangul / Cyrillic AA text fixed**: `aa_draw_cell()` computed
+  `a = (v * 15 + 127) / 255` after `v = acc >> 16` (v ∈ {0,1}), which was 0
+  for every pixel, so Korean and Russian glyphs were drawn as background.
+  Now `a = (acc * 15 + 32768) >> 16` (0..15, `acc` 0..65536) with shift-only
+  math; `a == 0`/`15` skip blending. EN / 한국어 / Русский are all visible.
+* **AFC pill live update**: `ui_dx_afc_poll()` is now called from
+  `rsq_poll()` (Main / HMI_TUNE only), so the AFC dot switches green (locked)
+  ↔ amber (rail/pulling) during periodic RSQ refresh.
+* **Quick items editor**: toggle switches only — the redundant `ON`/`OFF`
+  text is gone; the switch sits right-aligned with a wider label box.
+* **2×2 visual Theme Picker** (Settings > Display > Theme, `HMI_THEME`):
+  four cards (`Clover`, `Lavender`, `Blue`, `Amber`), each painted in its own
+  palette — rounded panel + border, cursor accent ring, mini two-tone
+  `FoxClover` wordmark, mini `AFC` pill, theme name and 4 swatches
+  (`accent`, `alt`, `fg`, `muted`). Turn moves (wraps, redraws 2 cards),
+  press applies live (`ui_theme_set` + `mark_change`) with a short toast,
+  hold returns to Display. Custom `.layout` index 6 is preserved until a
+  card is chosen.
+* **Boot splash → Main**: the splash stays until load is 100% done (radio
+  init/tune, first battery poll, initial RSQ sample ≤ 120 ms, initial EiBi
+  station lookup, progress bar 100%), then backlight fade-out (120 ms) →
+  finished `page_radio()` frame in one atomic flush while dark → 8 ms latch
+  pause → ease-out backlight fade-in (240 ms). Animations OFF = instant
+  single-flush swap.
+* **Transition lag root-cause fix (no frames cut)**: `ANIM_TO_RADIO` used to
+  redraw BOTH full screens + a 108 KB flush every frame. Now the source and
+  destination frames are rendered once at transition start into two PSRAM
+  snapshots (108,800 B each); each frame only `memcpy`s two horizontal slices
+  into the sprite and flushes once. `ANIM_FORWARD` / `ANIM_BACK` use the same
+  snapshot compose path (legacy redraw only as a fallback when no sprite).
+* **EiBi**: live-line regression test added
+  (`9580 kHz 0500-0600 KOR KBS World Radio` @ 05:51 UTC Tue → matched);
+  name field zero-padded; when an old-format DB is on `/flash`, `Where?`
+  shows `OLD DB - DOWNLOAD AGAIN` instead of `No station match`, and the
+  Main station line shows the same hint instead of staying silent.
+
+## FoxClover 2.0.0 changes (previous)
 
 * **Language switching fixed**: English / 한국어 / Русский are compiled in
   (fast lookup, no `/flash/lang/*.lua` needed); other languages stay loadable
   as `.lua` packs from `/flash/lang`. Opening Language rescans packs.
 * **4 dark themes** (Clover / Lavender / Blue / Amber) in Settings > Display >
-  Theme. Clover is the default (`#66C973` + lavender `#BAACF0`).
+  Theme — 2×2 visual card picker (2.0.1), each card drawn in its own palette
+  with wordmark, AFC pill, name and swatches. Clover is the default (`#66C973` + lavender `#BAACF0`).
 * **Theme-reactive splash wordmark** — Clover → “Clover” (#66C973),
   Lavender → “Fox” (#BAACF0), Blue / Amber → two-tone “FoxClover” (Fox
   lavender + theme accent for Clover); custom `.layout` palettes use the
@@ -61,8 +100,8 @@ App version: `2.0.0`. Build number embedded in this image: `261229143546`
   mode and step; each mode (FM / AM / LSB / USB) remembers BW, AGC, RF gain,
   SoftMute, AVC, Squelch, BFO and Hi-Cut. New NVS keys (`bandmem`, `modemem`)
   with magics; existing settings/presets/Wi-Fi are migrated in place.
-* **Quick**: `Hi-Cut` item added; Settings > Display > Quick items edits the
-  ON/OFF list (saved in NVS; the last remaining item cannot be turned off).
+* **Quick**: `Hi-Cut` item added; Settings > Display > Quick items uses toggle
+  switches only (2.0.1; saved in NVS; the last remaining item cannot be turned off).
 * **About > Status**: `INT free / largest block` line
   (`heap_caps_get_free_size/largest_free_block(MALLOC_CAP_INTERNAL)`).
 

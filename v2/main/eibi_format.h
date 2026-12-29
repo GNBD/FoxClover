@@ -285,6 +285,9 @@ static inline bool eibi_parse_line_p(char *line, eibi_rec_t *out)
     out->eh = (uint8_t)(eh > 24 ? 24 : eh);
     out->em = (uint8_t)(em > 59 ? 59 : em);
     eibi_parse_days_p(ds, out);
+    /* 이름 필드 뒤쪽의 안 쓰는 바이트를 0 으로: eibi_lookup_entries 가
+       레코드를 32바이트 고정 폭(name+lang+target)으로 다시 읽는다. */
+    memset(out->name, 0, sizeof(out->name));
     snprintf(out->name, sizeof(out->name), "%s", p);
 
     /* ITU country code */

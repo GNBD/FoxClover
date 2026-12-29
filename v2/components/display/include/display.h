@@ -157,6 +157,14 @@ esp_err_t display_read_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
                             uint16_t *out);
 
 /**
+ * @brief 스프라이트 원시 픽셀 버퍼 포인터 (swap565 단어, width*height 개).
+ * 화면 전환 애니메이션이 스냅샷을 memcpy 로 합성할 때만 쓴다.
+ * 스프라이트가 없거나 소유 태스크가 아니면 NULL.
+ * 버퍼를 직접 바꾼 뒤에는 display_invalidate_all() + display_flush() 를 부른다.
+ */
+uint16_t *display_sprite_words(void);
+
+/**
  * @brief 텍스트 출력 (불투명 bg, datum 기준 정렬)
  * @return 실제 그려진 폭(px)
  */

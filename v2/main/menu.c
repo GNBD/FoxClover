@@ -81,6 +81,8 @@ void theme_apply_index(int idx)
     if (idx < 0 || idx >= THEME_COUNT) {
         idx = 0;
     }
+    /* 커스텀 .layout 테마가 활성 상태면 해제하고 기본 4테마 중 하나로 */
+    ui_runtime_disable();
     s_theme = THEME_IDS[idx];
     ui_theme_set(s_theme);
     mark_change();

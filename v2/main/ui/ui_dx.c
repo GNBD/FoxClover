@@ -32,6 +32,7 @@
 #include "ui_int.h"
 #include "ui_asset.h"
 #include "app.h"
+#include "lang.h"
 
 #define ADV_HIST 64
 static uint8_t s_hist_rssi[ADV_HIST];
@@ -263,6 +264,15 @@ static void station_line(const ui_state_t *s)
             }
             stn_draw_entry(x, RDS_Y, maxw, &s_stn_e[s_stn_idx], s_stn_idx,
                            s_stn_n, UI_MUTED);
+            return;
+        }
+        /* 구버전 EiBi DB(레코드 형식이 다름)는 읽지 않는다: 방송국 줄이
+           그냥 비어 있으면 고장으로 보이므로 재다운로드 안내를 띄운다. */
+        if (eibi_db_old()) {
+            fit_text(line, sizeof(line), tr("OLD DB - DOWNLOAD AGAIN"),
+                     DISPLAY_FONT_TINY, maxw);
+            display_draw_text(x, RDS_Y, line, DISPLAY_FONT_TINY, UI_WARN,
+                              UI_BG, DISPLAY_DATUM_TL);
             return;
         }
         /* EiBi DB 없음/시각 미설정: 활동 정보(FT8 등)만 */

@@ -192,6 +192,19 @@ void ui_notif_push(const char *text, uint16_t fg, uint16_t bg, uint16_t ms,
 bool ui_notif_tick(uint32_t now);
 bool ui_notif_active(void);
 void ui_theme_set(int theme);
+/* 테마 미리보기용 팔레트 조회: idx 테마의 UI_TS_* 색 (RGB565). */
+enum {
+    UI_TS_ACC = 0, UI_TS_ACC_HI, UI_TS_FG, UI_TS_MUTED,
+    UI_TS_PANEL, UI_TS_HSEL, UI_TS_LINE, UI_TS_BG, UI_TS_ALT
+};
+uint16_t ui_theme_pal(int theme, int slot);
+
+/* Settings > Display > Theme — 2x2 시각 카드 선택기 (HMI_THEME) */
+void theme_pick_open(void);
+void theme_pick_draw(void);
+void theme_pick_move(int d);
+void theme_pick_press(void);
+void theme_pick_back(void);
 void ui_draw_all(const ui_state_t *s);
 void ui_draw_sleep_badge(void);        /* RADIO 페이지 전체 */
 void ui_draw_radio_freq(const ui_state_t *s); /* 모드별 주파수 갱신 */

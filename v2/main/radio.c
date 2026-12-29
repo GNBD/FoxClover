@@ -22,8 +22,13 @@
 #include "battery.h"
 #include "rds.h"
 #include "app.h"
+#include "addons.h"
 
 static const char *TAG = "radio";
+
+/* RSQ EMA 상태: rsq_poll 과 부팅 사전 샘플(rsq_prefill_boot)이 함께 쓴다. */
+static float s_ema_rssi = -1.0f;
+static float s_ema_snr = -1.0f;
 
 /* AMPLFLT: AM power-line noise rejection filter (AM_CHANNEL_FILTER bit8).
    ATS-mini enables it for AM; kept runtime-switchable for A/B tests. */
@@ -1290,36 +1295,34 @@ void rsq_poll(uint32_t now)
     }
 
     /* EMA (시크 중에는 원시값을 그대로 표시) */
-    static float ema_rssi = -1.0f;
-    static float ema_snr = -1.0f;
     if (s_seeking) {
-        ema_rssi = (float)r.rssi;
-        ema_snr = (float)r.snr;
+        s_ema_rssi = (float)r.rssi;
+        s_ema_snr = (float)r.snr;
         s_ui.rsq = r;
         s_ui.have_rsq = true;
         s_ui.stereo = r.stereo;
         ui_draw_adv_signal4b(&s_ui);
         return;
     }
-    if (ema_rssi < 0.0f) {
-        ema_rssi = (float)r.rssi;
-        ema_snr = (float)r.snr;
+    if (s_ema_rssi < 0.0f) {
+        s_ema_rssi = (float)r.rssi;
+        s_ema_snr = (float)r.snr;
     }
     {
         float a = 0.25f;
-        float dr = ((float)r.rssi - ema_rssi) * a;
+        float dr = ((float)r.rssi - s_ema_rssi) * a;
         if (dr > 2.0f) { dr = 2.0f; }
         if (dr < -2.0f) { dr = -2.0f; }
-        ema_rssi += dr;
-        float dn = ((float)r.snr - ema_snr) * a;
+        s_ema_rssi += dr;
+        float dn = ((float)r.snr - s_ema_snr) * a;
         if (dn > 2.0f) { dn = 2.0f; }
         if (dn < -2.0f) { dn = -2.0f; }
-        ema_snr += dn;
+        s_ema_snr += dn;
     }
 
     si4732_rsq_t d = r;
-    d.rssi = (uint8_t)(ema_rssi + 0.5f);
-    d.snr = (uint8_t)(ema_snr + 0.5f);
+    d.rssi = (uint8_t)(s_ema_rssi + 0.5f);
+    d.snr = (uint8_t)(s_ema_snr + 0.5f);
     s_ui.rsq = d;
     s_ui.have_rsq = true;
     bool stereo_changed = (s_ui.stereo != r.stereo);
@@ -1348,6 +1351,45 @@ void rsq_poll(uint32_t now)
             ui_draw_adv_signal4b(&s_ui);
         }
     }
+    /* Main 화면: RSQ 주기 갱신에서 AFC 락/레일 상태가 바뀐 때만 알약(64x20)을
+       다시 그린다. (이전에는 호출부가 없어 알약이 첫 프레임에 굳어 있었다) */
+    if (s_hmi == HMI_TUNE && !addons_capture_input()) {
+        ui_dx_afc_poll(&s_ui);
+    }
+}
+
+/* 부팅 마지막(스플래시가 떠 있는 동안) 메인 화면의 첫 RSQ/S-meter 값을
+   미리 채워 둔다. 그리기는 하지 않는다. 라디오가 없거나 응답하지 않으면
+   max_ms 안에 조용히 끝난다 (무한 대기 없음). */
+void rsq_prefill_boot(uint32_t max_ms)
+{
+    if (!s_radio_ok) {
+        return;
+    }
+    uint32_t t0 = now_ms();
+    do {
+        si4732_rsq_t r;
+        esp_err_t err = (s_radio.func == SI4732_FUNC_FM)
+                        ? si4732_fm_rsq(&s_radio, &r)
+                        : si4732_am_rsq(&s_radio, &r);
+        if (err == ESP_OK) {
+            s_ema_rssi = (float)r.rssi;
+            s_ema_snr = (float)r.snr;
+            si4732_rsq_t d = r;
+            d.rssi = (uint8_t)(s_ema_rssi + 0.5f);
+            d.snr = (uint8_t)(s_ema_snr + 0.5f);
+            s_ui.rsq = d;
+            s_ui.have_rsq = true;
+            s_ui.stereo = r.stereo;
+            int sq = mode_dsp_slot(s_ui.mode);
+            if (s_squelch_on) {
+                int level = (s_squelch_type[sq] == 0) ? r.rssi : r.snr;
+                s_squelch_muted = (level < s_squelch_thr[sq]);
+            }
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    } while ((uint32_t)(now_ms() - t0) < max_ms);
 }
 
 void rds_poll(uint32_t now)

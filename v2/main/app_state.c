@@ -24,6 +24,9 @@ rds_info_t         s_rds;
 battery_state_t    s_batt;
 
 hmi_t s_hmi = HMI_TUNE;
+/* 부팅 스플래시가 화면을 소유하는 동안 true: 다른 갱신이 스플래시 위에
+   그리지 않도록 ui_refresh_top() 을 막는다 (ui_boot_reveal 뒤 false). */
+bool s_boot_splash = true;
 
 int     s_step_idx[3] = {-1, -1, -1};
 int8_t  s_band_step[STORAGE_BAND_MEM];   /* 밴드별 스텝, -1=대역 기본 */

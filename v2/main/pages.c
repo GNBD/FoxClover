@@ -167,6 +167,9 @@ void page_restore(void)
     case HMI_QUICKCFG:
         quick_cfg_draw();
         break;
+    case HMI_THEME:
+        theme_pick_draw();
+        break;
     case HMI_WHERE:
         where_redraw();
         break;
@@ -272,6 +275,9 @@ void scan_list_draw(void);
 
 void ui_refresh_top(void)
 {
+    if (s_boot_splash) {
+        return;             /* 스플래시 화면 위에 메인 조각을 그리지 않는다 */
+    }
     if (!display_owner_is_current()) {
         ui_req_push(UI_REQ_REDRAW_TOP, 0, NULL);
         return;
@@ -338,6 +344,9 @@ void ui_refresh_top(void)
         break;
     case HMI_QUICKCFG:
         quick_cfg_draw();
+        break;
+    case HMI_THEME:
+        theme_pick_draw();
         break;
     case HMI_WHERE:
         where_redraw();

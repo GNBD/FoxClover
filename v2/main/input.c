@@ -315,6 +315,10 @@ void on_encoder(int d)
         s_nav_ms = now;
         quick_cfg_move(d);
         break;
+    case HMI_THEME:
+        s_nav_ms = now;
+        theme_pick_move(d);
+        break;
     case HMI_LUA:
         break;
     case HMI_SET:
@@ -473,6 +477,14 @@ void on_button(bool long_press)
             quick_cfg_back();
         } else {
             quick_cfg_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_THEME) {
+        if (long_press) {
+            theme_pick_back();
+        } else {
+            theme_pick_press();
         }
         return;
     }
@@ -787,6 +799,7 @@ void on_button(bool long_press)
     case HMI_QUICK:
     case HMI_WHERE:
     case HMI_QUICKCFG:
+    case HMI_THEME:
         break;
     }
 }

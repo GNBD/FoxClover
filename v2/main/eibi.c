@@ -658,7 +658,7 @@ int eibi_lookup_entries(uint16_t freq, int64_t utc, eibi_entry_t *out, int max)
     return count;
 }
 
-void eibi_refresh(void)
+static void eibi_refresh_impl(bool draw)
 {
     if (s_hold_ring) {
         return;
@@ -693,10 +693,22 @@ void eibi_refresh(void)
     snprintf(s_station, sizeof(s_station), "%s", name);
     s_ui.station = s_station[0] ? s_station : NULL;
 
-    if (s_hmi == HMI_TUNE) {
+    if (draw && s_hmi == HMI_TUNE) {
         /* 방송국 줄은 히어로 영역에만 있다: 부분 갱신 */
         ui_asset_freq(&s_ui);
     }
+}
+
+void eibi_refresh(void)
+{
+    eibi_refresh_impl(true);
+}
+
+/* 부팅 스플래시가 떠 있는 동안: 그리기 없이 방송국 이름/캐시만 미리 채운다.
+   (스플래시 픽셀 위에 메인 화면 조각이 그려지는 것을 막는다) */
+void eibi_prefill_boot(void)
+{
+    eibi_refresh_impl(false);
 }
 
 int eibi_record_count(void)

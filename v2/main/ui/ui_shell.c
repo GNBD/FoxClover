@@ -23,6 +23,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_heap_caps.h"
 #include "display.h"
 #include "ui.h"
 #include "ui_asset.h"
@@ -57,6 +58,7 @@ enum {
     SH_STORE,     /* 현재 주파수를 프리셋에 저장 */
     SH_BACK,      /* 목록 맨 위: 한 단계 위로 */
     SH_RADIO,     /* 목록 맨 아래: 라디오 화면으로 */
+    SH_THEME,     /* Theme: 2x2 시각 테마 선택기 (HMI_THEME) */
 };
 
 enum { REQ_ANY = 0, REQ_FM, REQ_AM, REQ_SSB, REQ_AMSSB };
@@ -129,7 +131,7 @@ static const sh_entry_t R_AUDIO[] = {
 static const sh_entry_t R_DISPLAY[] = {
     ITEM("Brightness", "Backlight level", SH_BRT, 0),
     ITEMSR("Auto brightness", "Follow local time", SH_TGL, TG_AUTOBRT, REQ_ANY),
-    ITEMSR("Theme", "Clover / Lavender / Blue / Amber", SH_OPT, ST_THEME, REQ_ANY),
+    ITEMSR("Theme", "Clover / Lavender / Blue / Amber", SH_THEME, 0, REQ_ANY),
     ITEMSR("Quick items", "Choose items shown in Quick", SH_PAGE, PG_QUICKCFG, REQ_ANY),
     ITEMR("Animations", "Menu motion", SH_ANIM, 0, REQ_ANY),
     ITEMSR("Screen off", "Idle display timeout", SH_OPT, ST_SCREEN, REQ_ANY),
@@ -251,6 +253,42 @@ static uint32_t s_anim_t0;
 
 static int s_shift_y;   /* 세로 슬라이드 오프셋 (애니메이션) */
 
+/* ---- 전환 스냅샷 (PSRAM) -------------------------------------------------
+ * 끊김의 원인: ANIM_TO_RADIO 는 프레임마다 메인 화면 전체 + 메뉴 화면 전체를
+ * 다시 그리고 108 KB 를 SPI 로 보냈다 (160 MHz 에서 두 번의 풀 재드로우).
+ * 이제 전환을 시작할 때 출발/도착 프레임을 각각 한 번만 그려 PSRAM 에 복사해
+ * 두고, 프레임마다 바뀌는 가로 조각만 memcpy 로 합성해 flush 한 번만 한다. */
+#define ANIM_SNAP_BYTES ((size_t)UI_W * UI_H * sizeof(uint16_t))
+
+static uint16_t *s_snap_src;    /* 출발 프레임 (메뉴/이전 화면) */
+static uint16_t *s_snap_dst;    /* 도착 프레임 (메인/새 화면) */
+static bool     s_anim_armed;   /* 이번 애니메이션의 스냅샷을 이미 찍었는가 */
+
+static uint16_t *anim_snap_buf(uint16_t **p)
+{
+    if (!*p) {
+        *p = (uint16_t *)heap_caps_malloc(ANIM_SNAP_BYTES,
+                                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+    return *p;
+}
+
+/* 스프라이트는 swap565(바이트 교환) 단어를 저장한다: 배경도 같은 형식으로
+ * 채워야 한다. (uint32 두 단어씩 채워 memcpy 수준 속도를 유지) */
+static inline void anim_fill_bg_rows(uint16_t *dst, int y, int rows)
+{
+    if (rows <= 0) {
+        return;
+    }
+    uint16_t raw = (uint16_t)__builtin_bswap16(UI_BG);
+    uint32_t pat = (uint32_t)raw | ((uint32_t)raw << 16);
+    uint32_t *p = (uint32_t *)(dst + (size_t)y * UI_W);
+    size_t n = (size_t)rows * UI_W / 2;
+    for (size_t i = 0; i < n; ++i) {
+        p[i] = pat;
+    }
+}
+
 void anim_begin(int kind)
 {
     if (!s_anim_on) {
@@ -259,6 +297,7 @@ void anim_begin(int kind)
     }
     s_anim_kind = (uint8_t)kind;
     s_anim_step = 0;
+    s_anim_armed = false;
     /* 첫 프레임은 다음 틱에 바로 그린다 */
     s_anim_t0 = now_ms() - ANIM_FRAME_MS;
 }
@@ -272,6 +311,7 @@ void anim_cancel(void)
 {
     s_anim_kind = ANIM_NONE;
     s_anim_step = 0;
+    s_anim_armed = false;
     /* 중간 프레임에서 멈췄을 수 있으므로 슬라이드 오프셋을 반드시 되돌린다
        (안 그러면 이후 모든 그리기가 아래로 밀린다) */
     s_shift_y = 0;
@@ -292,6 +332,73 @@ static void shell_draw_body(bool clear_bg, int dx);
 static void shell_draw_radio_body(void)
 {
     ui_asset_draw(&s_ui, UI_ASSET_ALL);
+}
+
+/* 스냅샷을 못 쓸 때(스프라이트/PSRAM 없음)만 쓰는 예전 경로:
+   프레임마다 화면을 다시 그린다. */
+static void anim_draw_legacy(int p, bool last)
+{
+    if (s_anim_kind == ANIM_TO_RADIO) {
+        int dy = (UI_H * p) / 1000;
+        display_clear_clip();
+        if (dy >= UI_H) {
+            s_shift_y = 0;
+            display_fill_screen(UI_BG);
+            shell_draw_radio_body();
+            display_flush();
+            s_anim_kind = ANIM_NONE;
+            s_anim_armed = false;
+            radio_enter_state();
+            return;
+        }
+        display_fill_screen(UI_BG);
+        shell_draw_radio_body();
+        display_set_clip(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy));
+        display_fill_rect(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy), UI_BG);
+        s_shift_y = dy;
+        shell_draw_body(false, 0);
+        s_shift_y = 0;
+        display_clear_clip();
+        display_flush();
+        return;
+    }
+
+    int dy = UI_H - (UI_H * p) / 1000;
+    if (s_anim_kind == ANIM_BACK) {
+        dy = -dy;
+    }
+    int y0 = (dy > 0) ? dy : 0;
+    int h = UI_H - y0;
+    if (h < 1) {
+        h = 1;
+    }
+    s_shift_y = dy;
+    display_set_clip(0, (int16_t)y0, UI_W, (uint16_t)h);
+    display_fill_rect(0, (int16_t)y0, UI_W, (uint16_t)h, UI_BG);
+    shell_draw_body(false, 0);
+    display_clear_clip();
+    s_shift_y = 0;
+    display_flush();
+    if (last) {
+        s_anim_kind = ANIM_NONE;
+        s_anim_armed = false;
+    }
+}
+
+/* 전환 시작: 출발/도착 프레임을 한 장씩만 완성해 스냅샷으로 복사한다. */
+static void anim_snap_arm(uint16_t *sprite)
+{
+    /* 1) 지금 스프라이트 = 출발 프레임 (메뉴/이전 화면) */
+    memcpy(s_snap_src, sprite, ANIM_SNAP_BYTES);
+    /* 2) 도착 프레임을 한 번만 완전히 그려 복사 */
+    if (s_anim_kind == ANIM_TO_RADIO) {
+        display_fill_screen(UI_BG);
+        shell_draw_radio_body();
+    } else {
+        shell_draw_body(true, 0);
+    }
+    memcpy(s_snap_dst, sprite, ANIM_SNAP_BYTES);
+    s_anim_armed = true;
 }
 
 void anim_tick(uint32_t now)
@@ -319,55 +426,79 @@ void anim_tick(uint32_t now)
     }
     int p = anim_ease(t);
 
+    uint16_t *sprite = display_sprite_words();
+    if (!sprite || !anim_snap_buf(&s_snap_src) || !anim_snap_buf(&s_snap_dst)) {
+        anim_draw_legacy(p, last);
+        return;
+    }
+    if (!s_anim_armed) {
+        anim_snap_arm(sprite);
+    }
+
     if (s_anim_kind == ANIM_TO_RADIO) {
-        /* 메뉴 화면 전체를 아래로 dy 만큼 내리고, dy 위에는 메인 화면을 그린다.
-           dy = 0(시작) → UI_H(완전히 내려감). 프레임마다 완성 화면을 한 번에 보낸다. */
+        /* 메뉴가 아래로 dy 만큼 내려가고 위쪽에 메인이 드러난다.
+           sprite [0,dy)   = 메인 스냅샷 [0,dy)        (위: 메인)
+           sprite [dy,UI_H)= 메뉴 스냅샷 [0,UI_H-dy)  (아래: 내려간 메뉴) */
         int dy = (UI_H * p) / 1000;
-        display_clear_clip();
-        if (dy >= UI_H) {
-            s_shift_y = 0;
-            display_fill_screen(UI_BG);
-            shell_draw_radio_body();
-            display_flush();
-            s_anim_kind = ANIM_NONE;
-            radio_enter_state();
-            return;
+        if (dy < 0) { dy = 0; }
+        if (dy > UI_H) { dy = UI_H; }
+        if (dy > 0) {
+            memcpy(sprite, s_snap_dst, (size_t)dy * UI_W * sizeof(uint16_t));
         }
-        display_fill_screen(UI_BG);
-        shell_draw_radio_body();
-        display_set_clip(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy));
-        display_fill_rect(0, (int16_t)dy, UI_W, (uint16_t)(UI_H - dy), UI_BG);
-        s_shift_y = dy;
-        shell_draw_body(false, 0);
-        s_shift_y = 0;
-        display_clear_clip();
+        if (dy < UI_H) {
+            memcpy(sprite + (size_t)dy * UI_W, s_snap_src,
+                   (size_t)(UI_H - dy) * UI_W * sizeof(uint16_t));
+        }
+        display_invalidate_all();
         display_flush();
+        if (dy >= UI_H) {
+            /* 마지막 프레임 = 완성된 메인 화면 */
+            s_anim_kind = ANIM_NONE;
+            s_anim_armed = false;
+            radio_enter_state();
+        }
         return;
     }
 
-    /* 세로 슬라이드: 열 때 아래→위, 닫을 때 위→아래 */
-    int dy = UI_H - (UI_H * p) / 1000;
-    if (s_anim_kind == ANIM_BACK) {
-        dy = -dy;
+    if (s_anim_kind == ANIM_FORWARD) {
+        /* 카테고리 페이지가 아래→위로 올라와 이전 화면을 덮는다.
+           sprite [0,dy)   = 이전 화면 스냅샷 [0,dy)   (위: 남아 있는 옛 화면)
+           sprite [dy,UI_H)= 새 화면 스냅샷 [0,UI_H-dy) (아래: 올라오는 새 화면) */
+        int dy = UI_H - (UI_H * p) / 1000;
+        if (dy < 0) { dy = 0; }
+        if (dy > UI_H) { dy = UI_H; }
+        if (dy > 0) {
+            memcpy(sprite, s_snap_src, (size_t)dy * UI_W * sizeof(uint16_t));
+        }
+        if (dy < UI_H) {
+            memcpy(sprite + (size_t)dy * UI_W, s_snap_dst,
+                   (size_t)(UI_H - dy) * UI_W * sizeof(uint16_t));
+        }
+        display_invalidate_all();
+        display_flush();
+        if (last) {
+            s_anim_kind = ANIM_NONE;
+            s_anim_armed = false;
+        }
+        return;
     }
 
-    /* 스프라이트 안에서 배경 + 이동한 프레임을 완성한 뒤 한 번만 전송 */
-    int y0 = (dy > 0) ? dy : 0;
-    int h = UI_H - y0;
-    if (h < 1) {
-        h = 1;
+    /* ANIM_BACK: 도착 화면이 위로 빠지며 아래가 배경으로 드러난다.
+       sprite [0,UI_H-sh) = 도착 스냅샷 [sh,UI_H)
+       sprite [UI_H-sh,UI_H) = 배경 */
+    int sh = UI_H - (UI_H * p) / 1000;
+    if (sh < 0) { sh = 0; }
+    if (sh > UI_H) { sh = UI_H; }
+    if (sh < UI_H) {
+        memcpy(sprite, s_snap_dst + (size_t)sh * UI_W,
+               (size_t)(UI_H - sh) * UI_W * sizeof(uint16_t));
     }
-    s_shift_y = dy;
-    display_set_clip(0, (int16_t)y0, UI_W, (uint16_t)h);
-    display_fill_rect(0, (int16_t)y0, UI_W, (uint16_t)h, UI_BG);
-    shell_draw_body(false, 0);
-    display_clear_clip();
-    s_shift_y = 0;
+    anim_fill_bg_rows(sprite, UI_H - sh, sh);
+    display_invalidate_all();
     display_flush();
-
     if (last) {
-        /* 마지막 프레임은 이미 dx=0 의 최종 화면이다: 다시 그리지 않는다 */
         s_anim_kind = ANIM_NONE;
+        s_anim_armed = false;
     }
 }
 
@@ -488,7 +619,9 @@ static const char *entry_value(const sh_entry_t *e, char *buf, size_t n)
     case SH_VOL:
         snprintf(buf, n, "%u", (unsigned)audio_get_volume());
         break;
-    case SH_BRT:
+    case SH_THEME:
+        snprintf(buf, n, "%s", ui_theme_def_name(s_theme));
+        break;    case SH_BRT:
         if (s_auto_bright) {
             snprintf(buf, n, "AUTO");
         } else {
@@ -755,7 +888,8 @@ static void cat_draw(bool clear_bg, int dx)
                               fill, DISPLAY_DATUM_TR);
         } else if (e->kind == SH_ACT) {
             /* 동작 실행: 화살표 없이 값만 */
-        } else if (e->kind == SH_PAGE || e->kind == SH_STORE) {
+        } else if (e->kind == SH_PAGE || e->kind == SH_STORE ||
+                   e->kind == SH_THEME) {
             char v[24];
             entry_value(e, v, sizeof(v));
             if (v[0]) {
@@ -988,6 +1122,10 @@ static void entry_activate(const sh_entry_t *e)
     case SH_PAGE:
         shell_page_open(e->arg);
         break;
+    case SH_THEME:
+        anim_cancel();
+        theme_pick_open();
+        break;
     default:
         break;
     }
@@ -1183,38 +1321,48 @@ void shell_return(void)
 }
 
 /* 부팅 마지막: 스플래시에서 메인 화면으로.
-   백라이트 페이드아웃(약 120 ms) → 완성된 메인 화면을 한 프레임에 atomic 으로
-   그려 flush → 페이드인(약 180 ms). 중간 스트립 슬라이드가 없어 찢김/번쩍임이
-   없다. Animations 꺼짐이면 즉시 단일 flush 전환. */
-static void boot_fade_to(uint8_t from, uint8_t to, int ms)
+   스플래시는 라디오 초기화·첫 RSQ 샘플·EiBi 방송국 조회까지 100% 끝난 뒤에만
+   넘어간다. 백라이트 페이드아웃(~120 ms) → 어두운 상태에서 완성된 page_radio()
+   프레임을 한 프레임에 atomic 으로 그려 flush (중간 빈-flush 없음) → 패널 래치
+   여유 8 ms → ease-out 백라이트 페이드인(~240 ms). Animations 꺼짐이면 즉시
+   단일 flush 전환. */
+static void boot_fade(uint8_t from, uint8_t to, int ms, bool ease_out)
 {
     if (ms <= 0) {
         display_set_backlight_level(to);
         return;
     }
-    for (int i = 1; i <= 12; ++i) {
-        int v = (int)from + ((int)to - (int)from) * i / 12;
+    const int steps = 16;
+    for (int i = 1; i <= steps; ++i) {
+        int num = i * 1000 / steps;
+        if (ease_out) {
+            int u = 1000 - num;
+            num = 1000 - (u * u) / 1000;   /* ease-out quad */
+        }
+        int v = (int)from + ((int)to - (int)from) * num / 1000;
         if (v < 0) v = 0;
         if (v > 100) v = 100;
         display_set_backlight_level((uint8_t)v);
-        vTaskDelay(pdMS_TO_TICKS(ms / 12 > 0 ? ms / 12 : 1));
+        int d = ms / steps;
+        vTaskDelay(pdMS_TO_TICKS(d > 0 ? d : 1));
     }
+    display_set_backlight_level(to);
 }
 
 void ui_boot_reveal(void)
 {
     if (!s_anim_on) {
-        page_radio();
+        page_radio();          /* 단일 flush 로 즉시 전환 (main 루프가 flush) */
+        display_flush();
         return;
     }
     uint8_t lvl = s_brightness;
     if (lvl < 1) { lvl = 1; }
     if (lvl > 100) { lvl = 100; }
-    boot_fade_to(lvl, 0, 120);
-    /* 한 프레임에 완성: 스프라이트 전체를 그리고 한 번만 전송 */
-    radio_enter_state();
-    ui_invalidate_noflush();
-    ui_asset_draw(&s_ui, UI_ASSET_ALL);
+    boot_fade(lvl, 0, 120, false);
+    /* 어두운 동안 완성 프레임 한 장을 그리고 한 번만 전송한다 */
+    page_radio();
     display_flush();
-    boot_fade_to(0, lvl, 180);
+    vTaskDelay(pdMS_TO_TICKS(8));   /* 패널이 프레임을 래치할 잠깐 여유 */
+    boot_fade(0, lvl, 240, true);   /* ease-out 페이드인 */
 }

@@ -18,7 +18,8 @@ All four are dark, eye-safe palettes selected under Settings > Display > Theme
 Tokens live in `main/ui/ui_tokens.h` (Clover values) and `s_themes[]` in
 `main/ui/ui_core.c` (all four).
 
-**Splash wordmark by theme** (`main/splash_brand.h` + `ui_draw_splash_brand`):
+**Splash wordmark by theme** (`main/splash_brand.h` + `ui_draw_splash_wipe`
+since 2.1.0; `ui_draw_splash_brand` draws the same wordmark in full colour):
 
 | Theme | Wordmark | Colour |
 |---|---|---|
@@ -249,11 +250,44 @@ input is never held back.
 
 ## Boot
 
-The splash shows the theme-reactive wordmark, a thin 4 px ease-out progress
-bar following the real boot stages (`STORAGE`, `BATTERY`, `RADIO`, `NETWORK`,
-`UI`) and the tiny build number at the bottom. Leaving the splash: backlight
-fade-out → one atomic frame → fade-in (Animations OFF = instant single
-flush). Holding the button during the splash still opens the recovery menu.
+The splash (FoxClover 2.1.0) shows the theme-reactive wordmark with a
+left-to-right colour wipe and the tiny build number at the bottom — there is
+no loading bar. The wordmark is first painted in muted grey (`UI_MUTED`), then
+the vivid theme wordmark is drawn on top inside a clip rectangle whose width
+grows with progress: `clip x = word_x .. word_x + word_w * pct / 100`
+(`splash_wipe_clip_w()` in `splash_brand.h`, `ui_draw_splash_wipe()` in
+`ui_core.c`). Progress follows the real boot stages (`STORAGE`, `BATTERY`,
+`RADIO`, `NETWORK`, `UI`) in 6 ease-out steps per call; only the wordmark band
+is redrawn. Leaving the splash: backlight fade-out 120 ms → one atomic frame
+→ 8 ms → ease-out fade-in 240 ms (Animations OFF = instant single flush).
+Holding the button during the splash still opens the recovery menu.
+
+## Extras > Bands (2.1.0)
+
+`Extras` lists Clock, Weather, Where? and Bands. `Bands` (`ui/ui_bands.c`,
+pure model `bands_model.h`) is a propagation & band condition board:
+
+  y 19..33  `B26 WINTER · SFI 105 · Kp 2 · R0` + pills [R2!/G1!/S1!] [DAY/
+            TWILIGHT/NIGHT] [GOOD/GREAT/FAIR/POOR/STORM]
+  y 36..55  `[ BC | HAM ]` toggle (cursor slot 0) + weather line
+            `5C  CLEAR · PM2.5 12` when weather.c data is fresh (10 min)
+  y 58..152 9 band rows, zero scrolling: left column 5 (x 6), right column 4
+            (x 163), w 151 h 18 — band name + 46x14 rating badge
+            (BEST accent, GOOD alt accent, FAIR FG, POOR gold, BAD red)
+  turn: toggle -> rows (wrap) · press: toggle switches BC/HAM; band row opens
+  the confirm sheet `Jump to 31m?` / `9580 kHz  AM` with default **NO** ·
+  hold: back to Extras. Only YES tunes (freq + mode + band + save pending)
+  and returns to the radio screen; NO returns to Bands untouched.
+
+Season: `Bxx WINTER` from the last Sunday of October, `Axx SUMMER` from the
+last Sunday of March. Phase from the solar elevation at the Weather location
+(DAY >= 6°, NIGHT <= -6°). Ratings: low bands fade in daylight and shine at
+night; mid bands follow SFI/Kp; high bands need SFI + daylight (opening
+threshold 19m ~100 … 10m ~125). Kp >= 6 or G >= 2 = STORM; R >= 2 peels
+daytime HF and shows `R2!`. Offline inputs use neutral defaults (SFI 100,
+Kp 2, R0, G0) and show `--`. SFI/Kp/R/S/G come from `solar.c`
+(`noaa-scales.json` added to the same background fetch and `/flash/prop.txt`
+cache).
 
 ## Keypad
 

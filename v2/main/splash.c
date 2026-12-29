@@ -36,33 +36,22 @@
 
 static uint32_t s_last_progress_ms;
 
-/* 미니멀 스플래시: 테마 반응형 워드마크(Clover→"Clover", Lavender→"Fox",
-   Blue/Amber→두 가지 색 "FoxClover") + 4px 진행 바 + 맨 아래 빌드 번호만.
-   "Loading...", "GNBD", 버전 문구는 넣지 않는다. */
-#define SP_BAR_X   60
-#define SP_BAR_Y   118
-#define SP_BAR_W   (UI_W - 120)
-#define SP_BAR_H   4
+/* 미니멀 스플래시 (FoxClover 2.1.0): 테마 반응형 워드마크(Clover→"Clover",
+   Lavender→"Fox", Blue/Amber→두 가지 색 "FoxClover") 왼→오른쪽 색 채우기
+   + 맨 아래 빌드 번호만. 로딩 바는 없다. "Loading...", "GNBD", 버전
+   문구는 넣지 않는다.
+   부팅 마지막 페이드 전환(ui_boot_reveal 의 120/240 ms)은 그대로 둔다. */
+#define SP_WORD_Y   60
 
 static int s_sp_target;      /* 목표 퍼센트 */
-static int s_sp_shown;       /* 지금까지 그려진 진행 (부드러운 보간) */
+static int s_sp_shown;       /* 지금까지 칠한 진행 (부드러운 보간) */
 
-static void splash_bar_draw(int pct)
+/* 워드마크 밴드만 다시 그린다 — 회색 바탕 위에 pct 만큼 왼쪽부터 테마 색.
+   (ui_core.c: ui_draw_splash_wipe → 가로 클립으로 색 채우기) */
+static void splash_word_draw(int pct)
 {
-    if (pct < 0) { pct = 0; }
-    if (pct > 100) { pct = 100; }
-    /* 바 영역(60..260, 118..122)만 지우고 다시 그린다 — 이 영역만 dirty 가 된다. */
-    display_fill_rect(SP_BAR_X - 1, SP_BAR_Y - 1, SP_BAR_W + 2, SP_BAR_H + 2,
-                      UI_BG);
-    display_fill_round_rect((int16_t)SP_BAR_X, (int16_t)SP_BAR_Y,
-                            (uint16_t)SP_BAR_W, (uint16_t)SP_BAR_H, 2,
-                            UI_TRACK);
-    int fw = (SP_BAR_W - 2) * pct / 100;
-    if (fw > 0) {
-        display_fill_round_rect((int16_t)(SP_BAR_X + 1), (int16_t)(SP_BAR_Y + 1),
-                                (uint16_t)fw, (uint16_t)(SP_BAR_H - 2), 1,
-                                UI_ACC);
-    }
+    ui_draw_splash_wipe(UI_W / 2, SP_WORD_Y, (int)DISPLAY_FONT_LARGE, UI_BG,
+                        pct);
 }
 
 static void splash_draw(int reveal)
@@ -70,10 +59,8 @@ static void splash_draw(int reveal)
     (void)reveal;
     display_fill_screen(UI_BG);
 
-    /* 테마 반응형 워드마크를 가운데 정렬 (ui_core.c: ui_draw_splash_brand) */
-    ui_draw_splash_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG);
-
-    splash_bar_draw(s_sp_shown);
+    /* 테마 반응형 워드마크를 가운데 정렬 (회색 + 진행만큼 테마 색) */
+    splash_word_draw(s_sp_shown);
 
     /* 맨 아래: 작고 차분한 빌드 번호만 */
     display_draw_text(UI_W / 2, 154, app_build_no(), DISPLAY_FONT_TINY,
@@ -88,8 +75,8 @@ void splash_show(void)
     display_flush();
 }
 
-/* 진행 막대: 목표값까지 ease-out 으로 부드럽게 채우고, 중간 프레임에서는
-   바 사각형만 flush 한다 (화면 전체 재전송 없음). */
+/* 진행: 목표값까지 ease-out 으로 부드럽게 채우고, 중간 프레임에서는
+   워드마크 밴드만 flush 한다 (화면 전체 재전송 없음). */
 void splash_progress(const char *label, int pct)
 {
     (void)label;
@@ -117,8 +104,8 @@ void splash_progress(const char *label, int pct)
             }
             s_last_progress_ms = now_ms();
             s_sp_shown = v;
-            splash_bar_draw(v);
-            display_flush();          /* dirty = 바 영역만 */
+            splash_word_draw(v);
+            display_flush();          /* dirty = 워드마크 밴드만 */
             vTaskDelay(pdMS_TO_TICKS(10));
         }
     }

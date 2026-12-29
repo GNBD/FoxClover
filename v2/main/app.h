@@ -114,7 +114,10 @@ typedef enum {
     /* Settings > Display > Quick items ON/OFF 편집기 */
     HMI_QUICKCFG,
     /* Settings > Display > Theme: 2x2 시각 테마 카드 선택기 */
-    HMI_THEME
+    HMI_THEME,
+    /* Extras > Bands (전파·밴드 상태판) + 안전 이동 확인 시트 */
+    HMI_BANDS,
+    HMI_BANDS_CONFIRM
 } hmi_t;
 
 /* 퀵 메뉴 동작 */

@@ -72,7 +72,7 @@ enum {
     PG_WIFI = 0, PG_TIME, PG_FAV, PG_ATS, PG_EIBI, PG_SPLASH,
     PG_ABOUT, PG_CLOCK, PG_WEATHER, PG_BLERST,
     PG_FILES, PG_FILES_NEW, PG_FILES_REN, PG_FILES_DEL,
-    PG_ADDON_SET, PG_LANG, PG_WHERE, PG_QUICKCFG,
+    PG_ADDON_SET, PG_LANG, PG_WHERE, PG_QUICKCFG, PG_BANDS,
 };
 
 typedef struct {
@@ -192,11 +192,12 @@ static const sh_entry_t R_SYSTEM[] = {
     ITEM("Power save", "Lower clock and light", SH_TGL, TG_PSAVE),
 };
 
-/* Extras: Clock / Weather / Where? — 시계와 분리된 추가 기능 묶음 */
+/* Extras: Clock / Weather / Where? / Bands — 시계와 분리된 추가 기능 묶음 */
 static const sh_entry_t R_EXTRAS[] = {
     ITEM("Clock",     "Large clock display", SH_PAGE, PG_CLOCK),
     ITEM("Weather",   "Forecast for your place", SH_PAGE, PG_WEATHER),
     ITEM("Where?",    "Receiver, station and grey line", SH_PAGE, PG_WHERE),
+    ITEM("Bands",     "Propagation and band conditions", SH_PAGE, PG_BANDS),
 };
 
 #define CAT(l, ic, arr) { l, NULL, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
@@ -1046,6 +1047,7 @@ static void shell_page_open(int page)
     case PG_ADDON_SET: addons_settings_open(); break;
     case PG_LANG:    lang_open(); break;
     case PG_WHERE:   where_open(); break;
+    case PG_BANDS:   bands_open(); break;
     case PG_QUICKCFG: quick_cfg_open(); break;
     default: break;
     }

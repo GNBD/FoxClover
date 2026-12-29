@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host check: theme-reactive splash wordmark (FoxClover 2.0.0).
+"""Host check: theme-reactive splash wordmark (FoxClover 2.0.0; wipe in 2.1.0).
 
 Rule (main/splash_brand.h + main/ui/ui_core.c):
   theme 0 Clover   -> "Clover"   single colour, clover green #66C973
@@ -17,7 +17,9 @@ Checks:
      right colours; splash.c uses it and keeps the minimal layout (4 px bar,
      build number at the bottom only, no Loading / GNBD / version text).
   5. Setup welcome and About keep the fixed two-colour ui_draw_brand.
-  6. App version is 2.0.1 (PROJECT_VER in v2/CMakeLists.txt).
+  6. App version is 2.1.0 (PROJECT_VER in v2/CMakeLists.txt).
+  7. FoxClover 2.1.0: the 4 px loading bar is replaced by a left-to-right
+     colour wipe over the muted-grey wordmark (clip x = word_x .. +word_w*pct/100).
 
 Run:  python3 test/host/test_splash_brand.py
 """
@@ -213,22 +215,62 @@ def test_draw(tokens, accs):
     check(accs[2] == rgb565_from_hex(0x5FA8E8) and accs[3] == rgb565_from_hex(0xE8B04C),
           "Blue #5FA8E8 and Amber #E8B04C are the theme accents used via UI_ACC")
 
+    # FoxClover 2.1.0: the 4 px loading bar is gone; the wordmark itself is
+    # brushed in muted grey and colour-wiped left to right with a clip rect.
     splash = read(os.path.join(MAIN, "splash.c"))
     code = strip_comments(splash)
     draw = func_body(splash, "splash_draw(int reveal)")
-    check("ui_draw_splash_brand(UI_W / 2, 60, (int)DISPLAY_FONT_LARGE, UI_BG)" in draw,
-          "splash_draw() calls ui_draw_splash_brand(center, y 60, LARGE, UI_BG)")
-    check("ui_draw_brand(" not in code, "splash.c no longer calls the fixed ui_draw_brand()")
-    check("splash_bar_draw(s_sp_shown)" in draw, "splash_draw() draws the thin progress bar")
+    word = func_body(splash, "splash_word_draw(int pct)")
+    check("SP_BAR" not in code and "splash_bar_draw" not in code,
+          "loading bar removed from splash.c (no SP_BAR / splash_bar_draw)")
+    check("display_fill_round_rect" not in draw and "UI_TRACK" not in code,
+          "no bar rectangles left in splash_draw / splash.c")
+    check("ui_draw_splash_wipe(UI_W / 2, SP_WORD_Y, (int)DISPLAY_FONT_LARGE, UI_BG" in word.replace("\n", " ") or
+          re.search(r"ui_draw_splash_wipe\(UI_W / 2, SP_WORD_Y, \(int\)DISPLAY_FONT_LARGE, UI_BG,\s+pct\)", word) is not None,
+          "splash_word_draw() calls ui_draw_splash_wipe(center, y, LARGE, UI_BG, pct)")
+    check("splash_word_draw(s_sp_shown)" in draw,
+          "splash_draw() paints the grey/colour wipe wordmark at the current progress")
+    check("ui_draw_brand(" not in code and "ui_draw_splash_brand(" not in code,
+          "splash.c uses only the wipe call (no fixed ui_draw_brand / old full wordmark)")
     check("app_build_no()" in draw and "154" in draw,
           "splash_draw() draws the tiny build number at the bottom (y 154)")
-    check(re.search(r"#define SP_BAR_H\s+4\b", code) is not None, "progress bar height is 4 px")
+    check("#define SP_WORD_Y   60" in code, "wordmark y = 60")
+    prog = func_body(splash, "splash_progress(const char *label, int pct)")
+    check("splash_word_draw(v)" in prog and "display_flush()" in prog,
+          "splash_progress() redraws the wordmark band and flushes per step")
     check("e = 1000 - (u * u) / 1000" in code and "1000 - t" in code,
-          "progress bar uses ease-out quad interpolation")
+          "progress wipe uses ease-out quad interpolation")
     check("Loading" not in code, "splash has no 'Loading...' text")
     check("GNBD" not in code, "splash has no 'GNBD' text")
     check("app_version" not in code, "splash has no version text")
     check("app_project_name" not in code, "splash has no project-name text")
+
+    # ui_draw_splash_wipe: grey base + clip rect x = word_x .. word_x + word_w*pct/100
+    wipe = func_body(core, "void ui_draw_splash_wipe(int cx, int y, int font, uint16_t bg, int pct)")
+    check(wipe != "", "ui_draw_splash_wipe() defined in ui_core.c")
+    check("splash_brand_paint(cx, y, f, bg, true, UI_MUTED)" in wipe,
+          "wipe paints the whole wordmark in muted grey first")
+    check("splash_wipe_clip_w(w, pct)" in wipe, "wipe width uses splash_wipe_clip_w(word_w, pct)")
+    check(re.search(r"display_set_clip\(\(int16_t\)x, .*?\(uint16_t\)cw", wipe, re.S) is not None,
+          "clip starts at word_x with width cw")
+    check("display_clear_clip()" in wipe, "clip cleared after the colour pass")
+    check("splash_brand_paint(cx, y, f, bg, false, 0)" in wipe,
+          "theme colour wordmark painted on top inside the clip")
+    sbh = read(os.path.join(MAIN, "splash_brand.h"))
+    clipfn = func_body(sbh, "splash_wipe_clip_w(int word_w, int pct)")
+    check("(word_w * pct) / 100" in clipfn and "pct >= 100" in clipfn and "pct <= 0" in clipfn,
+          "splash_wipe_clip_w: 0 at pct<=0, word_w at pct>=100, word_w*pct/100 between")
+    # Monotonic for Fox (3), Clover (6) and FoxClover (9) style widths
+    for word_w in (70, 130, 196):
+        vals = [max(0, min(word_w, 0 if p <= 0 else (word_w if p >= 100 else word_w * p // 100)))
+                for p in range(0, 101)]
+        check(all(vals[i] <= vals[i + 1] for i in range(100)) and vals[0] == 0 and vals[100] == word_w,
+              f"wipe width monotonic 0..word_w for word_w={word_w}")
+    # Reveal timing untouched: 120 ms fade-out, atomic flush, 240 ms fade-in.
+    shell = read(os.path.join(MAIN, "ui", "ui_shell.c"))
+    rev = func_body(strip_comments(shell), "void ui_boot_reveal(void)")
+    check("boot_fade(lvl, 0, 120, false)" in rev and "boot_fade(0, lvl, 240, true)" in rev,
+          "ui_boot_reveal() fade timing (120 ms out / 240 ms in) unchanged")
 
 
 # ------------------------------------------------------------ 5. setup / About
@@ -244,10 +286,10 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.0.1")
+    print("[6] version 2.1.0")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.0.1")' in cm, 'PROJECT_VER is "2.0.1"')
-    check("project(miniradio VERSION 2.0.1)" in cm, "project version is 2.0.1")
+    check('set(PROJECT_VER "2.1.0")' in cm, 'PROJECT_VER is "2.1.0"')
+    check("project(miniradio VERSION 2.1.0)" in cm, "project version is 2.1.0")
 
 
 def main():

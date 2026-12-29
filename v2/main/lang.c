@@ -185,6 +185,14 @@ static const kv_t KR[] = {
     {"NO SCHEDULE", "일정 없음"},
     {"FM HI-CUT", "FM 하이컷"},
     {"SECONDARY", "보조"},
+    /* FoxClover 2.1.0: Extras > Bands */
+    {"Bands", "밴드"}, {"Propagation and band conditions", "전파·밴드 상태"},
+    {"WINTER", "겨울"}, {"SUMMER", "여름"},
+    {"BEST", "최고"}, {"GOOD", "좋음"}, {"FAIR", "보통"},
+    {"POOR", "약함"}, {"BAD", "나쁨"},
+    {"GREAT", "최상"}, {"STORM", "폭풍"},
+    {"DAY", "주간"}, {"TWILIGHT", "박명"}, {"NIGHT", "야간"},
+    {"Jump to", "이동:"}, {"Refresh", "새로고침"},
 };
 
 #define KR_N ((int)(sizeof(KR) / sizeof(KR[0])))
@@ -283,6 +291,14 @@ static const kv_t RU[] = {
     {"boot.loading", "Загрузка..."},
     {"No station match", "Нет совпадений станции"},
     {"World map", "Карта мира"},
+    /* FoxClover 2.1.0: Extras > Bands */
+    {"Bands", "Диапазоны"}, {"Propagation and band conditions", "Прохождение и диапазоны"},
+    {"WINTER", "ЗИМА"}, {"SUMMER", "ЛЕТО"},
+    {"BEST", "ОТЛ"}, {"GOOD", "ХОР"}, {"FAIR", "СРЕД"},
+    {"POOR", "СЛАБ"}, {"BAD", "ПЛОХ"},
+    {"GREAT", "ОТЛ"}, {"STORM", "БУРЯ"},
+    {"DAY", "ДЕНЬ"}, {"TWILIGHT", "СУМЕРКИ"}, {"NIGHT", "НОЧЬ"},
+    {"Jump to", "Перейти"}, {"Refresh", "Обновить"},
 };
 #define RU_N ((int)(sizeof(RU) / sizeof(RU[0])))
 

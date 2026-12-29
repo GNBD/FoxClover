@@ -1,6 +1,6 @@
 # FoxClover
 
-**FoxClover 2.0.1** — ATS-Mini (ESP32-S3 N16R8 + SI4732) 포켓 라디오 펌웨어.
+**FoxClover 2.1.0** — ATS-Mini (ESP32-S3 N16R8 + SI4732) 포켓 라디오 펌웨어.
 
 수신, 편의, 디자인, 매일 쓰는 재미. 포켓 라디오가 잘해야 할 것에 집중합니다.
 
@@ -11,6 +11,58 @@
 얹어 두기보다 손을 떼는 쪽을 택했습니다. 지금은 **수신, 조작 편의, 화면
 디자인, 일상적인 사용성**에 집중합니다. 예전 디코더 라인(miniradio 1.2.33)은
 `miniradio-last` 브랜치에 그대로 보존해 두었습니다.
+
+## FoxClover 2.1.0 변경 사항 (2.0.1 이후)
+
+- **스플래시 색 채우기 (로딩 바 제거)** — 4 px 진행 바를 없앴습니다. 워드마크
+  전체를 차분한 회색(`UI_MUTED`)으로 먼저 그리고, 진행률 0→100% 만큼
+  왼쪽에서 오른쪽으로 늘어나는 가로 클립(`clip x = word_x .. word_x +
+  word_w * pct / 100`) 안에만 테마 색 워드마크를 덧그립니다. `Fox`(3자),
+  `Clover`(6자), `FoxClover`(9자) 모두 같은 규칙으로 매끄럽게 채워지고,
+  워드마크 밴드만 다시 그려 추가 RAM 없이 부분 전송합니다. 부팅 마지막
+  페이드 전환(`ui_boot_reveal`, 120 ms / 240 ms)은 그대로입니다.
+- **Extras > Bands (전파 · 밴드 상태판)** — `Extras` 에 `Bands` 화면이
+  추가되었습니다 (Clock / Weather / Where? 옆).
+  - 데이터: 기존 `solar.c` 의 SFI · Kp · PM2.5 에 더해 NOAA
+    `noaa-scales.json` 의 현재 R / S / G 척도를 같은 백그라운드 작업 ·
+    45분 캐시(`/flash/prop.txt`) · 실패 시 무시로 가져옵니다. 날짜는
+    기기 시계(`eibi_utc_now` + 현지 시간), 좌표는 Weather 위치를 씁니다.
+  - 방송 시즌: 10월 마지막 일요일부터 `Bxx WINTER`, 3월 마지막 일요일부터
+    `Axx SUMMER` (예: 2026-12-29 → `B26 WINTER`).
+  - 태양 고도로 `DAY` / `TWILIGHT` / `NIGHT` 와 흡수 계수(dayness)를 계산하고,
+    순수 모델 `main/bands_model.h` 이 18개 밴드(BC 9 · HAM 9)를
+    `BEST` / `GOOD` / `FAIR` / `POOR` / `BAD` 로 평가합니다.
+    저대역(80/60/49/41/40m)은 낮에 D층 흡수로 약하고 밤 · 회색선에 강하며,
+    중대역(31/30/25/22/20m)은 SFI · Kp 를 따르고, 고대역(19/17/16/15/13/12/10m)
+    은 SFI 와 낮 시간에 크게 의존합니다(19m 문턱 SFI ~100, 10m ~125).
+    Kp ≥ 6 또는 G ≥ 2 는 `STORM`, R ≥ 2 는 낮 시간 HF 를 크게 깎고 `R2!` 경고
+    알약을 띄웁니다. 여름은 80m/60m 낮 흡수를 조금 더하고 고대역을 살짝
+    올리며, 겨울은 저 · 중대역을 살짝 올립니다. 오프라인이면 SFI/Kp/R 은
+    중립 기본값(SFI 100, Kp 2, R0)으로 계산하고 화면에는 `--` 로 표시합니다.
+  - 화면: 상단바 + 요약 줄(`B26 WINTER · SFI 105 · Kp 2 · R0`, `DAY`,
+    `GOOD`/`STORM` 종합 배지, `R2!` 경고) + `[ BC | HAM ]` 토글(커서 0번,
+    날씨가 신선하면 `5C  CLEAR · PM2.5 12` 한 줄) + 9개 밴드가 한 화면에
+    스크롤 없이(왼쪽 5 · 오른쪽 4) 밴드 이름 + 색 배지로 보입니다.
+  - 안전 이동: 밴드 행에서 누르면 바로 튜닝하지 않고 확인 시트
+    (`Jump to 31m?` / `9580 kHz  AM`)를 열며 **기본 선택은 NO** 입니다.
+    YES 를 눌러야만 주파수 · 모드 · 밴드를 맞추고 저장 대기 후 라디오
+    화면으로 돌아갑니다. NO 또는 길게 누르면 라디오를 건드리지 않고
+    Bands 로 돌아옵니다. 길게 누르기는 Extras 로 복귀.
+  - 안전한 점프 주파수 (모두 해당 미터 밴드 및 라디오 SW/햄 대역 안):
+    BC 60m 4900 · 49m 6055 · 41m 7405 · 31m 9580 · 25m 11800 · 22m 13700 ·
+    19m 15195 · 16m 17800 · 13m 21500 kHz (AM);
+    HAM 80m 3700 LSB · 60m 5357 USB · 40m 7050 LSB · 30m 10136 USB ·
+    20m 14074 USB · 17m 18100 USB · 15m 21074 USB · 12m 24915 USB ·
+    10m 28074 USB. (41m 은 40m 햄 대역 끝 7300 kHz 와 겹치지 않도록 7405 kHz.)
+- **번역** — `Bands`, `WINTER`, `SUMMER`, `BEST`, `GOOD`, `FAIR`, `POOR`,
+  `BAD`, `Jump to`, `Refresh`, `DAY`/`TWILIGHT`/`NIGHT`, `GREAT`/`STORM` 의
+  한국어 · 러시아어 번역을 추가했습니다.
+- **호스트 테스트** — `test/host/test_v210_bands.py` (시즌 경계 · 전파 모델 ·
+  파서 · 확인 시트 기본 NO · 스플래시 클립 채우기, 호스트 C 컴파일러가 있으면
+  `bands_model.h` 를 실제로 컴파일해 파이썬 미러와 대조), `test_splash_brand.py`
+  를 2.1.0 · 색 채우기 기준으로 갱신.
+- **버전** — `PROJECT_VER` 2.1.0, 빌드 번호 `261229153510`, `prebuilt/` ·
+  README 갱신. Web UI (`web.c` / `web_ui.h`) 와 `miniradio-last` 는 그대로.
 
 ## FoxClover 2.0.1 수정 사항 (2.0.0 이후)
 
@@ -44,7 +96,7 @@
   - 스플래시 워드마크도 테마를 따라갑니다. `Clover` → **Clover**(초록),
     `Lavender` → **Fox**(라벤더), `Blue` / `Amber` → 두 가지 색 **FoxClover**.
   - 스플래시는 워드마크 + 4 px ease-out 진행 바 + 맨 아래 빌드 번호만
-    표시합니다.
+    표시했습니다 (2.1.0에서 진행 바를 없애고 왼→오른쪽 색 채우기로 바꿈).
 - **밴드별 · 모드별 기억** — 밴드마다 마지막 주파수 · 모드 · 스텝을,
   모드(FM / AM / LSB / USB)마다 대역폭 · AGC · RF gain · SoftMute · AVC ·
   Squelch · BFO · Hi-Cut을 기억합니다.
@@ -79,11 +131,11 @@
 
 ## 저장소 구성
 
-- `v2/` — **FoxClover 2.0.1** ESP-IDF 프로젝트(빌드 대상)
+- `v2/` — **FoxClover 2.1.0** ESP-IDF 프로젝트(빌드 대상)
 - 루트의 `main/` · `components/` · `docs/` · `nuttx/` — 예전 miniradio 1.x
   소스 라인
 - 브랜치
-  - `main` — FoxClover 2.0.1
+  - `main` — FoxClover 2.1.0
   - `miniradio-last` — 이전 `main`(miniradio 1.2.33, 디코더 라인) 보존
   - `v2-renewal` — 개발 브랜치
 
@@ -133,15 +185,22 @@ esptool.py --chip esp32s3 -p <port> -b 460800 write_flash 0x10000 miniradio-v2.b
 
 ### English summary
 
-**FoxClover 2.0.1** is the ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware in
+**FoxClover 2.1.0** is the ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware in
 `v2/`. Earlier attempts at all-in-one digital text decoders hit hard limits and
 rough edges, so they were dropped instead of shipping half-working; the
 firmware now focuses on reception, convenience, design and everyday
 usability. The legacy decoder line is preserved on the `miniradio-last`
-branch. Highlights: four dark themes (Clover, Lavender, Blue, Amber) with a
-theme-reactive splash wordmark, per-band and per-mode memory, Extras (Clock,
-Weather, Where? with great-circle arc, grey line and SFI/Kp), EiBi v3 with
-5 s station rotation and explicit failure reasons, QUICK with Hi-Cut and an
-ON/OFF editor, built-in EN / KO / RU plus `.lua` language packs, and Lua
-5.4.7 add-ons with error isolation and BLE/Wi-Fi restore. The Web UI overhaul
-is still in progress. Binary names stay `miniradio-v2*.bin`. MIT licensed.
+branch. 2.1.0 adds a left-to-right colour wipe on the splash wordmark (the
+4 px loading bar is gone; muted grey wordmark with a theme-coloured clip
+reveal, boot fade timing unchanged) and **Extras > Bands**: a propagation
+and band condition board (BC + HAM meter bands, BEST/GOOD/FAIR/POOR/BAD
+ratings from solar elevation, season B/A, SFI, Kp, NOAA R/S/G scales;
+Kp >= 6 STORM, R >= 2 blackout alert; offline-safe with "--"), with safe
+jump confirmation defaulting to NO. Also included since earlier builds: four
+dark themes (Clover, Lavender, Blue, Amber) with a theme-reactive splash
+wordmark, per-band and per-mode memory, Extras (Clock, Weather, Where? with
+great-circle arc, grey line and SFI/Kp), EiBi v3 with 5 s station rotation
+and explicit failure reasons, QUICK with Hi-Cut, built-in EN / KO / RU plus
+`.lua` language packs, and Lua 5.4.7 add-ons with error isolation and
+BLE/Wi-Fi restore. The Web UI overhaul is still in progress. Binary names
+stay `miniradio-v2*.bin`. MIT licensed.

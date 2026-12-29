@@ -48,3 +48,28 @@ static inline bool splash_theme_two_tone(int theme)
 {
     return theme == SPLASH_THEME_BLUE || theme == SPLASH_THEME_AMBER;
 }
+
+/* FoxClover 2.1.0 — left-to-right colour wipe replacing the old loading bar.
+   The wordmark is brushed in muted grey across its whole width, then the
+   theme colours are painted on top inside a clip rectangle whose width grows
+   with pct (0..100):
+       clip x = word_x .. word_x + word_w * pct / 100
+   Monotonic, works for 3-letter "Fox", 6-letter "Clover" and 9-letter
+   "FoxClover" alike. Returns the clip width in pixels (0..word_w). */
+static inline int splash_wipe_clip_w(int word_w, int pct)
+{
+    if (word_w <= 0 || pct <= 0) {
+        return 0;
+    }
+    if (pct >= 100) {
+        return word_w;
+    }
+    int w = (word_w * pct) / 100;
+    if (w < 0) {
+        w = 0;
+    }
+    if (w > word_w) {
+        w = word_w;
+    }
+    return w;
+}

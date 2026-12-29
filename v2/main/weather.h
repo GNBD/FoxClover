@@ -7,6 +7,9 @@
  */
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -22,6 +25,10 @@ void weather_set_mode(int mode);
 /* Setting coordinates (the place the weather app uses). */
 float weather_lat(void);
 float weather_lon(void);
+
+/* Compact current line for other screens ("5C  CLEAR").  True only while
+   the last successful fetch is fresh (10 min); never starts a fetch. */
+bool weather_now_line(char *out, size_t n);
 
 #ifdef __cplusplus
 }

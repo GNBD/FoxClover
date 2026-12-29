@@ -6,6 +6,7 @@
  * Space weather + air quality background cache (keyless endpoints).
  *   SFI : https://services.swpc.noaa.gov/products/summary/10cm-flux.json
  *   Kp  : https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json
+ *   R/S/G: https://services.swpc.noaa.gov/products/noaa-scales.json
  *   AQ  : https://air-quality-api.open-meteo.com/v1/air-quality?...
  *
  * Fetches only when Wi-Fi STA/AP+STA is connected (or a BLE bridge is up),
@@ -34,6 +35,14 @@ float solar_kp(void);
 bool  solar_have_pm(void);
 float solar_pm10(void);
 float solar_pm25(void);
+
+/* NOAA R / S / G scales (noaa-scales.json, current "0" object) */
+bool solar_have_r(void);
+int  solar_r(void);
+bool solar_have_s(void);
+int  solar_s(void);
+bool solar_have_g(void);
+int  solar_g(void);
 
 /* "PM10 17  PM2.5 12" (or "PM10 --  PM2.5 --"); compact, ASCII. */
 void solar_pm_line(char *out, size_t n);

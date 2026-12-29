@@ -664,6 +664,25 @@ float weather_lat(void) { return s_lat; }
 
 float weather_lon(void) { return s_lon; }
 
+bool weather_now_line(char *out, size_t n)
+{
+    if (out && n > 0) {
+        out[0] = '\0';
+    }
+    if (!out || n == 0 || s_wx_state != 1 || s_wx_ms == 0 || !s_temp[0]) {
+        return false;
+    }
+    if ((uint32_t)(now_ms() - s_wx_ms) >= WX_STALE_MS) {
+        return false;
+    }
+    if (s_cond[0]) {
+        snprintf(out, n, "%s  %s", s_temp, s_cond);
+    } else {
+        snprintf(out, n, "%s", s_temp);
+    }
+    return true;
+}
+
 void weather_poll(void)
 {
     if (s_hmi == HMI_WEATHER && !s_wx_running && s_wx_state == 0) {

@@ -1,4 +1,4 @@
-# FoxClover 2.0.1 — prebuilt images
+# FoxClover 2.1.0 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build`, target `esp32s3`). Nothing else is flashed: no eFuse,
@@ -6,16 +6,82 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,613,616 | `2716558d3b7afecf0bc42afa678cf98d71363a43405937d9142e6bf419adbff8` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,548,080 | `1ffcfb8bb3c23952a29cf4004212f1150fd6d45dc04f488dfdd2e19d8a63522b` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,621,840 | `d241ddac070ecb0634942f9b20a3b8e314953e83fe4bb55d35eb65f714e2ac32` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,556,304 | `61daf5eeec4521017c303ead2bc01c1b0324233883a9c9c92bf1fa38da66b4eb` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.0.1`. Build number embedded in this image: `261229150040`
+App version: `2.1.0`. Build number embedded in this image: `261229153510`
 (shown on the splash and About pages). CPU default clock: 160 MHz (80 / 160 /
-240 selectable). app0 remaining space: 1,121,936 B (`0x111E90`).
+240 selectable). app0 remaining space: 1,113,712 B (`0x10FE70`).
+`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); bootloader and partition
+table binaries unchanged. `web.c` / `web_ui.h` untouched.
 
-## FoxClover 2.0.1 changes
+## FoxClover 2.1.0 changes
+
+* **Splash colour wipe (NO loading bar)**: the 4 px loading bar is removed
+  from `splash.c`. `ui_draw_splash_wipe()` (ui_core.c) paints the full
+  wordmark in muted grey (`UI_MUTED`) and then draws the vivid theme wordmark
+  on top inside a tight clip rectangle growing left to right with progress:
+  `clip x = word_x .. word_x + word_w * pct / 100` (`splash_wipe_clip_w()` in
+  `splash_brand.h`). `Fox` (Lavender, `#BAACF0`), `Clover` (Clover,
+  `#66C973`) and `FoxClover` (Blue/Amber/custom, two-tone) all wipe cleanly;
+  smooth monotonic ease-out steps from `splash_progress()`, only the wordmark
+  band redraws (zero extra RAM). Build number stays at the bottom (y 154), no
+  LOADING / GNBD text. `ui_boot_reveal()` fade-out 120 ms / atomic flush /
+  fade-in 240 ms is unchanged.
+* **Extras > Bands — propagation & band condition board** (`HMI_BANDS`,
+  `HMI_BANDS_CONFIRM`; pure model in `main/bands_model.h`, screen in
+  `main/ui/ui_bands.c`):
+  - Summary line `B26 WINTER · SFI 105 · Kp 2 · R0` (season from the device
+    date: `Bxx WINTER` from the last Sunday of October, `Axx SUMMER` from
+    the last Sunday of March) plus pill badges: `R2!`/`G1!`/`S1!` alert when
+    active, `DAY`/`TWILIGHT`/`NIGHT` from the solar elevation at the Weather
+    location, and overall `GREAT/GOOD/FAIR/POOR/STORM` (second-best band;
+    Kp >= 6 or G >= 2 = `STORM`).
+  - `[ BC | HAM ]` toggle is cursor slot 0 (press switches instantly); a
+    compact weather line (`5C  CLEAR · PM2.5 12`) sits right-aligned while
+    weather.c data is fresh (10 min).
+  - 9 band rows fit one screen with zero scrolling (left column 5, right
+    column 4; y 58..152): band name + rating badge `BEST` (accent), `GOOD`
+    (secondary accent), `FAIR` (FG), `POOR` (gold), `BAD` (red).
+  - BC: 60m 4900, 49m 6055, 41m 7405, 31m 9580, 25m 11800, 22m 13700,
+    19m 15195, 16m 17800, 13m 21500 kHz — AM. HAM: 80m 3700 LSB, 60m 5357
+    USB, 40m 7050 LSB, 30m 10136 USB, 20m 14074 USB, 17m 18100 USB,
+    15m 21074 USB, 12m 24915 USB, 10m 28074 USB. All were verified inside
+    their meter band and inside the radio's SW (2300–26100 kHz) / amateur
+    limits.
+  - **Safe jump**: pressing a band row never tunes directly — it opens
+    `ui_draw_confirm()` (`Jump to 31m?` / `9580 kHz  AM`) with the default
+    button **NO**. Only YES applies (frequency + mode + band sync + save
+    pending) and returns to the radio screen (HMI_TUNE); NO or hold returns
+    to Bands without touching the radio; hold on Bands returns to Extras.
+  - **Data**: `solar.c` additionally fetches
+    `https://services.swpc.noaa.gov/products/noaa-scales.json` in the same
+    background task (45 min TTL, cached `r= s= g=` in `/flash/prop.txt`,
+    failure ignored, only over Wi-Fi STA / BLE bridge). The parser reads the
+    current `"0"` object and falls back to forecast objects `"1".."3"` when a
+    `Scale` is null (NOAA currently sends `null` for G in `"0"`).
+    Unparseable input leaves `--`. Offline the model uses neutral defaults
+    (SFI 100, Kp 2, R0, G0) and the screen shows `--` for every missing live
+    value — it never fakes SFI/Kp/R.
+  - Model: low bands fade in daylight (D-layer absorption) and shine at night
+    with quiet Kp; mid bands follow SFI/Kp; high bands need SFI and daylight
+    with per-meter opening thresholds (19m ~100 … 10m ~125). Kp 4/6/7 degrades
+    progressively, R 2/3/4/5 peels daytime HF (no effect at night), SFI 150+
+    lifts high bands to BEST, summer adds the 80m/60m daytime penalty and a
+    small high-band lift, winter nudges low/mid up.
+  - KO / RU translations added: `Bands`, `WINTER`, `SUMMER`, `BEST`, `GOOD`,
+    `FAIR`, `POOR`, `BAD`, `Jump to`, `Refresh` (+ `DAY`/`TWILIGHT`/`NIGHT`,
+    `GREAT`/`STORM`).
+* **Host tests**: `test/host/test_v210_bands.py` (266 checks; season
+  boundaries, model flips/storms/blackouts/SFI/season/offline, real NOAA
+  fixture parser, confirm-default-NO, splash wipe, wiring, translations; when
+  zig cc is available it also compiles `bands_model.h` into a host harness and
+  compares every result with the Python mirror). `test_splash_brand.py`
+  updated for 2.1.0 and the wipe.
+
+## FoxClover 2.0.1 changes (previous)
 
 * **Hangul / Cyrillic AA text fixed**: `aa_draw_cell()` computed
   `a = (v * 15 + 127) / 255` after `v = acc >> 16` (v ∈ {0,1}), which was 0
@@ -65,7 +131,8 @@ App version: `2.0.1`. Build number embedded in this image: `261229150040`
   Lavender → “Fox” (#BAACF0), Blue / Amber → two-tone “FoxClover” (Fox
   lavender + theme accent for Clover); custom `.layout` palettes use the
   fixed two-tone. Setup welcome and About keep the two-tone FoxClover.
-  Minimal splash: wordmark + 4 px ease-out bar + build number only.
+  Minimal splash: wordmark + build number only (2.1.0: left-to-right colour
+  wipe over the grey wordmark; the old 4 px bar is gone).
 * **Setup wizard runs without reboot** — Wi-Fi / language / time zone /
   theme / battery view apply live and boot continues straight to the radio.
 * **Add-on hardening**: 16 KB → 12 KB → 10 KB stack fallback, on-screen
@@ -90,7 +157,9 @@ App version: `2.0.1`. Build number embedded in this image: `261229150040`
   day/night grey line, great-circle arc to the matched EiBi transmitter
   (built-in ~110 site table keyed by ITU + site code), distance (km) and
   bearing, and a NOAA SFI / Kp strip. Without a match/number it still draws
-  the map, grey line and cached SFI/Kp.
+  the map, grey line and cached SFI/Kp. 2.1.0 adds **Bands** (propagation &
+  band condition board: BC / HAM bands rated BEST..BAD, NOAA R/S/G, season
+  B/A, safe jump confirmation defaulting to NO).
 * **EiBi**: direct Wi-Fi STA download preferred, works in AP+STA
   (`s_wifi_mode == 3`), retries, 30 s timeout; errors are specific (`NO NET`,
   `LOW MEM`, `TASK ERR`, `FS ERR`, `HTTP xxx`, `TIMEOUT`, `WRITE ERR`,

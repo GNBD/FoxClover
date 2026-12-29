@@ -177,6 +177,10 @@ void ui_draw_brand(int cx, int y, int font, uint16_t bg);
  *   커스텀 .layout -> 고정 두 가지 색 "FoxClover" */
 const char *ui_splash_word(int theme);
 void ui_draw_splash_brand(int cx, int y, int font, uint16_t bg);
+/* FoxClover 2.1.0 — 스플래시 워드마크 왼→오른쪽 색 채우기 (로딩 바 대체):
+ * 회색 워드마크 위에 pct(0..100) 만큼의 가로 클립 안에 테마 색을 덧그린다. */
+void ui_splash_brand_rect(int cx, int y, int font, int *x, int *w, int *h);
+void ui_draw_splash_wipe(int cx, int y, int font, uint16_t bg, int pct);
 /* 배터리 저전압 문자 슬롯 2초 교대(문자 슬롯만 부분 갱신) */
 void ui_battery_text_tick(uint32_t now);
 void ui_batt_low_text(bool alt, uint16_t millivolt, char *out, size_t n);
@@ -290,6 +294,17 @@ void where_redraw(void);
 void where_move(int d);
 void where_press(void);
 void where_back(void);
+
+/* Extras > Bands — propagation & band condition board (HMI_BANDS) */
+void bands_open(void);
+void bands_redraw(void);
+void bands_move(int d);
+void bands_press(void);
+void bands_back(void);
+void bands_confirm_redraw(void);
+void bands_confirm_move(int d);
+void bands_confirm_press(void);
+void bands_confirm_back(void);
 
 #ifdef __cplusplus
 }

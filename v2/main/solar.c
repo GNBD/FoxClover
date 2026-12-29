@@ -23,11 +23,12 @@
 #include "flashfs.h"
 #include "weather.h"
 #include "solar.h"
+#include "bands_model.h"
 
 static const char *TAG = "solar";
 
 #define SOLAR_TTL_MS   (45u * 60u * 1000u)
-#define SOLAR_BUF      3072
+#define SOLAR_BUF      4096
 #define SOLAR_CACHE    "prop.txt"
 
 static bool  s_inited;
@@ -43,11 +44,15 @@ static float s_sol_kp;
 static bool  s_sol_have_pm;
 static float s_sol_pm10;
 static float s_sol_pm25;
+static bool  s_sol_have_r, s_sol_have_s, s_sol_have_g;
+static int   s_sol_r, s_sol_s, s_sol_g;
 
 static const char *URL_SFI =
     "https://services.swpc.noaa.gov/products/summary/10cm-flux.json";
 static const char *URL_KP =
     "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
+static const char *URL_SCALES =
+    "https://services.swpc.noaa.gov/products/noaa-scales.json";
 
 /* ------------------------------------------------------------- 파싱 */
 
@@ -128,6 +133,32 @@ static bool parse_pm(const char *json)
     return ok;
 }
 
+/* R/S/G scales: pure parser lives in bands_model.h (host-tested). */
+static bool parse_scales(const char *json)
+{
+    bands_scales_t sc;
+    if (!bands_parse_scales(json, &sc)) {
+        return false;
+    }
+    bool ok = false;
+    if (sc.r >= 0 && sc.r <= 5) {
+        s_sol_r = sc.r;
+        s_sol_have_r = true;
+        ok = true;
+    }
+    if (sc.s >= 0 && sc.s <= 5) {
+        s_sol_s = sc.s;
+        s_sol_have_s = true;
+        ok = true;
+    }
+    if (sc.g >= 0 && sc.g <= 5) {
+        s_sol_g = sc.g;
+        s_sol_have_g = true;
+        ok = true;
+    }
+    return ok;
+}
+
 /* ------------------------------------------------------------- 캐시 */
 
 static void solar_cache_load(void)
@@ -135,7 +166,7 @@ static void solar_cache_load(void)
     if (!flashfs_ready()) {
         return;
     }
-    char buf[192];
+    char buf[256];
     size_t len = 0;
     if (!flashfs_read_file(SOLAR_CACHE, buf, sizeof(buf), &len) || len == 0) {
         return;
@@ -150,6 +181,7 @@ static void solar_cache_load(void)
             line[n] = '\0';
             float v = 0;
             unsigned long ms = 0;
+            int iv = -1;
             if (sscanf(line, "sfi=%f", &v) == 1 && v >= 50 && v <= 400) {
                 s_sol_sfi = (int)lroundf(v);
                 s_sol_have_sfi = true;
@@ -164,6 +196,15 @@ static void solar_cache_load(void)
                 s_sol_have_pm = true;
             } else if (sscanf(line, "ms=%lu", &ms) == 1) {
                 s_last_ms = (uint32_t)ms;
+            } else if (sscanf(line, "r=%d", &iv) == 1 && iv >= 0 && iv <= 5) {
+                s_sol_r = iv;
+                s_sol_have_r = true;
+            } else if (sscanf(line, "s=%d", &iv) == 1 && iv >= 0 && iv <= 5) {
+                s_sol_s = iv;
+                s_sol_have_s = true;
+            } else if (sscanf(line, "g=%d", &iv) == 1 && iv >= 0 && iv <= 5) {
+                s_sol_g = iv;
+                s_sol_have_g = true;
             }
         }
         if (!e) {
@@ -178,11 +219,15 @@ static void solar_cache_save(void)
     if (!flashfs_ready()) {
         return;
     }
-    char buf[192];
+    char buf[256];
     int n = snprintf(buf, sizeof(buf),
-                     "sfi=%d\nkp=%.2f\npm10=%.1f\npm25=%.1f\nms=%lu\n",
+                     "sfi=%d\nkp=%.2f\npm10=%.1f\npm25=%.1f\nms=%lu\n"
+                     "r=%d\ns=%d\ng=%d\n",
                      s_sol_sfi, (double)s_sol_kp, (double)s_sol_pm10, (double)s_sol_pm25,
-                     (unsigned long)s_last_ms);
+                     (unsigned long)s_last_ms,
+                     s_sol_have_r ? s_sol_r : -1,
+                     s_sol_have_s ? s_sol_s : -1,
+                     s_sol_have_g ? s_sol_g : -1);
     if (n > 0) {
         flashfs_write_file(SOLAR_CACHE, buf, (size_t)n, false);
     }
@@ -279,6 +324,9 @@ static void solar_task(void *arg)
         if (solar_get(URL_KP, buf, SOLAR_BUF) > 0 && parse_kp(buf)) {
             got_any = true;
         }
+        if (solar_get(URL_SCALES, buf, SOLAR_BUF) > 0 && parse_scales(buf)) {
+            got_any = true;
+        }
         char aq[240];
         snprintf(aq, sizeof(aq),
                  "https://air-quality-api.open-meteo.com/v1/air-quality?"
@@ -295,8 +343,9 @@ static void solar_task(void *arg)
         s_last_ms = now_ms();
         solar_cache_save();
         s_sol_dirty = true;
-        ESP_LOGI(TAG, "SFI %d Kp %.2f PM10 %.1f PM2.5 %.1f",
-                 s_sol_sfi, (double)s_sol_kp, (double)s_sol_pm10, (double)s_sol_pm25);
+        ESP_LOGI(TAG, "SFI %d Kp %.2f R%d S%d G%d PM10 %.1f PM2.5 %.1f",
+                 s_sol_sfi, (double)s_sol_kp, s_sol_r, s_sol_s, s_sol_g,
+                 (double)s_sol_pm10, (double)s_sol_pm25);
     } else {
         ESP_LOGW(TAG, "solar/aq fetch failed (net=%d)", (int)net);
     }
@@ -362,6 +411,12 @@ float solar_kp(void)      { solar_ensure_init(); return s_sol_kp; }
 bool solar_have_pm(void)  { solar_ensure_init(); return s_sol_have_pm; }
 float solar_pm10(void)    { solar_ensure_init(); return s_sol_pm10; }
 float solar_pm25(void)    { solar_ensure_init(); return s_sol_pm25; }
+bool solar_have_r(void)   { solar_ensure_init(); return s_sol_have_r; }
+int  solar_r(void)        { solar_ensure_init(); return s_sol_r; }
+bool solar_have_s(void)   { solar_ensure_init(); return s_sol_have_s; }
+int  solar_s(void)        { solar_ensure_init(); return s_sol_s; }
+bool solar_have_g(void)   { solar_ensure_init(); return s_sol_have_g; }
+int  solar_g(void)        { solar_ensure_init(); return s_sol_g; }
 
 void solar_pm_line(char *out, size_t n)
 {

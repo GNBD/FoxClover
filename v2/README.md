@@ -1,8 +1,68 @@
-# FoxClover 2.0.1 (`v2/`)
+# FoxClover 2.1.0 (`v2/`)
 
 ATS-Mini (ESP32-S3 N16R8 + SI4732) firmware source. See the repository root
 [README](../README.md) for the project direction, highlights, branch layout
 and flashing instructions.
+
+## 2.1.0 changes (since 2.0.1)
+
+* **Splash colour wipe — loading bar removed**: the 4 px bar is gone. The
+  splash now paints the whole wordmark in muted grey (`UI_MUTED`) and then
+  draws the vivid theme wordmark on top inside a tight clip rectangle whose
+  width grows with progress: `clip x = word_x .. word_x + word_w * pct / 100`
+  (`ui_draw_splash_wipe()` in `ui_core.c`, `splash_wipe_clip_w()` in
+  `splash_brand.h`). Works for `Fox` (3), `Clover` (6) and `FoxClover` (9);
+  smooth monotonic ease-out steps from `splash_progress()`, only the wordmark
+  band is redrawn (zero extra RAM). `ui_boot_reveal()` fade-out 120 ms /
+  atomic flush / fade-in 240 ms is untouched.
+* **Extras > Bands (propagation & band condition board, `HMI_BANDS`)**:
+  - New pure header `main/bands_model.h` (no ESP-IDF headers; host-tested):
+    ITU HF season (`Bxx WINTER` from the last Sunday of October, `Axx SUMMER`
+    from the last Sunday of March), solar elevation at the receiver via
+    `dx_math.h` (`DAY` / `TWILIGHT` / `NIGHT` + 0..1 dayness), rating
+    `BEST/GOOD/FAIR/POOR/BAD` for 18 bands — BC `60m 49m 41m 31m 25m 22m 19m
+    16m 13m` and HAM `80m 60m 40m 30m 20m 17m 15m 12m 10m` — overall summary
+    `GREAT/GOOD/FAIR/POOR/STORM`, and the `noaa-scales.json` R/S/G parser.
+    Low bands fade in daylight (D-layer) and shine at night while Kp is
+    quiet; mid bands follow SFI/Kp; high bands need SFI + daylight (per-meter
+    opening threshold: 19m ~100, 10m ~125). Kp >= 6 or G >= 2 -> STORM;
+    R >= 2 peels daytime HF and raises an `R2!` alert pill; summer adds the
+    80m/60m daytime penalty and a small high-band lift; winter nudges
+    low/mid up. Offline uses neutral defaults (SFI 100, Kp 2, R0, G0) and
+    the screen shows `--` for every missing live value.
+  - `solar.c` fetches `https://services.swpc.noaa.gov/products/noaa-scales.json`
+    in the same background `solar_task` (Wi-Fi STA / BLE bridge only, 45 min
+    TTL, cached in `/flash/prop.txt` as `r= s= g=`, failure ignored, never
+    blocks the UI). New accessors `solar_have_r/s/g()`, `solar_r/s/g()`.
+  - `ui_bands.c`: 320x170, zero scrolling — summary line
+    `B26 WINTER · SFI 105 · Kp 2 · R0` + `[R2!/G1!/S1!] [DAY] [GOOD]` pills;
+    `[ BC | HAM ]` toggle as cursor slot 0 plus a compact weather line
+    (`5C  CLEAR · PM2.5 12`, only while weather.c data is fresh); 9 rows in
+    two columns (left 5, right 4) with band name + colour badge
+    (BEST=accent, GOOD=alt accent, FAIR=FG, POOR=gold, BAD=red).
+  - Safe navigation: turn wraps toggle + 9 rows; press on the toggle switches
+    BC/HAM instantly; press on a band row opens `ui_draw_confirm()`
+    (`Jump to 31m?` / `9580 kHz  AM`) with the default button **NO** — only
+    YES tunes (freq + mode + `band_index_for_freq` + `band_clamp_freq` +
+    `sync_step` + `radio_apply` + `mark_change`, save pending, `page_radio()`
+    to HMI_TUNE). NO or hold returns to Bands untouched; hold on Bands returns
+    to Extras.
+  - Jump frequencies (verified inside meter band and radio SW / amateur
+    limits): BC 4900 6055 7405 9580 11800 13700 15195 17800 21500 kHz AM;
+    HAM 3700 LSB, 5357 USB, 7050 LSB, 10136 / 14074 / 18100 / 21074 / 24915 /
+    28074 kHz USB. 41m uses 7405 kHz so it does not land on the 40m amateur
+    band edge (7300 kHz) that `band_index_for_freq()` would pick.
+  - KO + RU translations added for `Bands`, `WINTER`, `SUMMER`, `BEST`,
+    `GOOD`, `FAIR`, `POOR`, `BAD`, `Jump to`, `Refresh` (plus
+    `DAY`/`TWILIGHT`/`NIGHT`, `GREAT`/`STORM`, `Propagation and band
+    conditions`).
+* **Host tests**: new `test/host/test_v210_bands.py` (season boundaries,
+  propagation model, parser with the real NOAA fixture shape, confirm default
+  NO, splash clip wipe; mirrors the C header and, when zig cc is present,
+  compiles a harness against `bands_model.h` and compares every result).
+  `test_splash_brand.py` updated for 2.1.0 + wipe.
+* **Version**: `PROJECT_VER` 2.1.0, build `261229153510`. `web.c` /
+  `web_ui.h` untouched; no eFuse / Secure Boot / Flash Encryption.
 
 ## 2.0.1 fixes (since 2.0.0)
 
@@ -43,15 +103,18 @@ and flashing instructions.
   (`#66C973`), `Lavender` → “Fox” in lavender (`#BAACF0`), `Blue` / `Amber` →
   two-tone “FoxClover” (Fox lavender + the theme's accent for Clover). Custom
   `.layout` palettes fall back to the fixed two-tone wordmark. The splash
-  stays minimal: wordmark + 4 px ease-out bar + build number at the bottom.
-  Setup welcome and About keep the fixed two-tone **FoxClover**.
+  stays minimal: wordmark + build number at the bottom (2.1.0 replaced the old
+  4 px bar with the left-to-right colour wipe). Setup welcome and About keep
+  the fixed two-tone **FoxClover**.
 * **Per-band / per-mode memory** — each band remembers its last frequency,
   mode and step; each mode (FM / AM / LSB / USB) remembers BW, AGC, RF gain,
   SoftMute, AVC, Squelch, BFO and Hi-Cut.
 * **Extras** — Clock, Weather (Open-Meteo current, hourly, 3-day, PM10 /
-  PM2.5, cached last answer) and **Where?** (offline world map outline,
+  PM2.5, cached last answer), **Where?** (offline world map outline,
   day/night grey line, great-circle arc / distance / bearing to the matched
-  EiBi transmitter, NOAA SFI / Kp strip).
+  EiBi transmitter, NOAA SFI / Kp strip) and **Bands** (2.1.0 propagation &
+  band condition board: BC / HAM meter bands rated BEST..BAD with safe jump
+  confirmation defaulting to NO).
 * **EiBi v3** — ITU country code + transmitter site code, same-channel
   station rotation every 5 s with `1/N`, and specific download failure
   reasons (`NO NET`, `LOW MEM`, `TASK ERR`, `FS ERR`, `HTTP xxx`, `TIMEOUT`,
@@ -97,14 +160,16 @@ for offsets, sizes and SHA-256).
 v2/
   CMakeLists.txt  sdkconfig.defaults  partitions.csv
   main/            radio/UI sources, splash.c + splash_brand.h,
-                   ui/ui_shell.c (menu shell), ui/ui_tokens.h (theme tokens)
+                   bands_model.h (pure Bands model + noaa-scales parser),
+                   ui/ui_shell.c (menu shell), ui/ui_tokens.h (theme tokens),
+                   ui/ui_bands.c (Extras > Bands), ui/ui_where.c (Where?)
   components/      drivers (si4732, display, encoder, audio, band, battery,
                    rds, storage, lua, lovyan_gfx) + display/fonts/kr16.bin
                    (16x16 Hangul bitmap font, NanumGothic OFL)
   docs/            ui.md, known-issues.md, lua-api.md, screenshots/
   prebuilt/        flashable images
   test/host/       host checks (swap565, hero size, Phase 3 pure logic,
-                   theme-reactive splash wordmark)
+                   theme-reactive splash wordmark, 2.0.1 fixes, 2.1.0 Bands)
 ```
 
 ## Notes
@@ -118,4 +183,5 @@ v2/
   ST7789 8-bit 8080, EC11 on PCNT, battery ADC. Backlight is 20 kHz LEDC PWM,
   LCD write clock 20 MHz, dirty-rectangle-only flushes.
 * Host tests: `python3 test/host/test_swap565.py`,
-  `test_hero_size.py`, `test_phase3_pure.py`, `test_splash_brand.py`.
+  `test_hero_size.py`, `test_phase3_pure.py`, `test_splash_brand.py`,
+  `test_v201_fixes.py`, `test_v210_bands.py`.

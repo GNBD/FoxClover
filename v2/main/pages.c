@@ -170,6 +170,12 @@ void page_restore(void)
     case HMI_THEME:
         theme_pick_draw();
         break;
+    case HMI_BANDS:
+        bands_redraw();
+        break;
+    case HMI_BANDS_CONFIRM:
+        bands_confirm_redraw();
+        break;
     case HMI_WHERE:
         where_redraw();
         break;
@@ -347,6 +353,12 @@ void ui_refresh_top(void)
         break;
     case HMI_THEME:
         theme_pick_draw();
+        break;
+    case HMI_BANDS:
+        bands_redraw();
+        break;
+    case HMI_BANDS_CONFIRM:
+        bands_confirm_redraw();
         break;
     case HMI_WHERE:
         where_redraw();

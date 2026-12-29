@@ -1475,6 +1475,8 @@ void app_main(void)
                 weather_redraw();
             } else if (s_hmi == HMI_WHERE) {
                 where_redraw();
+            } else if (s_hmi == HMI_BANDS) {
+                bands_redraw();
             }
         }
         if (s_vol_osd &&
@@ -1680,6 +1682,10 @@ void app_main(void)
                 quick_cfg_draw();
             } else if (s_hmi == HMI_THEME) {
                 theme_pick_draw();
+            } else if (s_hmi == HMI_BANDS) {
+                bands_redraw();
+            } else if (s_hmi == HMI_BANDS_CONFIRM) {
+                bands_confirm_redraw();
             } else if (s_hmi == HMI_WHERE) {
                 where_redraw();
             } else if (s_hmi == HMI_FILES_ACTION) {

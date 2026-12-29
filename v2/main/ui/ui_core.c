@@ -852,6 +852,95 @@ void ui_draw_splash_brand(int cx, int y, int font, uint16_t bg)
     ui_draw_brand(cx, y, font, bg);   /* custom palette: fixed two-tone */
 }
 
+/* ------------------------------------------------------- 스플래시 색 채우기 (2.1.0)
+ * 로딩 바 대신 워드마크 자체를 왼쪽에서 오른쪽으로 칠한다.
+ *   1) 전체 폭을 회색(UI_MUTED) 워드마크로 먼저 그린다.
+ *   2) pct(0..100) 만큼의 가로 클립 안에만 테마 색 워드마크를 덧그린다.
+ *   워드마크 밴드만 건드리고(추가 RAM 0), 진행 값이 커지기만 하므로
+ *   이전에 칠한 색 위로 더 넓은 색이 덮여 잔상 없이 매끄럽게 채워진다. */
+
+/* 현재 테마 워드마크의 가로 위치·폭·높이 (글자 박스 기준). */
+void ui_splash_brand_rect(int cx, int y, int font, int *x, int *w, int *h)
+{
+    (void)y;
+    display_font_t f = (display_font_t)font;
+    int theme = (int)s_theme;
+    int wa, wb = 0;
+    if (theme == SPLASH_THEME_CLOVER) {
+        wa = (int)display_text_width(UI_BRAND_CLOVER, f);
+    } else if (theme == SPLASH_THEME_LAVENDER) {
+        wa = (int)display_text_width(UI_BRAND_FOX, f);
+    } else {
+        wa = (int)display_text_width(UI_BRAND_FOX, f);
+        wb = (int)display_text_width(UI_BRAND_CLOVER, f);
+    }
+    int total = wa + wb;
+    if (x) {
+        *x = cx - total / 2;
+    }
+    if (w) {
+        *w = total;
+    }
+    if (h) {
+        *h = (int)display_font_height(f);
+    }
+}
+
+/* muted=true: 한 가지 회색(mono), muted=false: 테마 색 워드마크 */
+static void splash_brand_paint(int cx, int y, display_font_t f, uint16_t bg,
+                               bool muted, uint16_t mono)
+{
+    int theme = (int)s_theme;
+    if (theme == SPLASH_THEME_CLOVER) {
+        int w = (int)display_text_width(UI_BRAND_CLOVER, f);
+        display_draw_text((int16_t)(cx - w / 2), (int16_t)y, UI_BRAND_CLOVER,
+                          f, muted ? mono : UI_BRAND_CLOVER_COL, bg,
+                          DISPLAY_DATUM_TL);
+        return;
+    }
+    if (theme == SPLASH_THEME_LAVENDER) {
+        int w = (int)display_text_width(UI_BRAND_FOX, f);
+        display_draw_text((int16_t)(cx - w / 2), (int16_t)y, UI_BRAND_FOX,
+                          f, muted ? mono : UI_BRAND_FOX_COL, bg,
+                          DISPLAY_DATUM_TL);
+        return;
+    }
+    int wa = (int)display_text_width(UI_BRAND_FOX, f);
+    int wb = (int)display_text_width(UI_BRAND_CLOVER, f);
+    int x = cx - (wa + wb) / 2;
+    display_draw_text((int16_t)x, (int16_t)y, UI_BRAND_FOX, f,
+                      muted ? mono : UI_BRAND_FOX_COL, bg, DISPLAY_DATUM_TL);
+    if (muted) {
+        display_draw_text((int16_t)(x + wa), (int16_t)y, UI_BRAND_CLOVER, f,
+                          mono, bg, DISPLAY_DATUM_TL);
+    } else if (splash_theme_two_tone(theme)) {
+        display_draw_text((int16_t)(x + wa), (int16_t)y, UI_BRAND_CLOVER, f,
+                          UI_ACC, bg, DISPLAY_DATUM_TL);
+    } else {
+        display_draw_text((int16_t)(x + wa), (int16_t)y, UI_BRAND_CLOVER, f,
+                          UI_BRAND_CLOVER_COL, bg, DISPLAY_DATUM_TL);
+    }
+}
+
+void ui_draw_splash_wipe(int cx, int y, int font, uint16_t bg, int pct)
+{
+    display_font_t f = (display_font_t)font;
+    int x = 0, w = 0, h = 0;
+    ui_splash_brand_rect(cx, y, font, &x, &w, &h);
+
+    /* 1) 회색 바탕 워드마크 (전체 폭) */
+    splash_brand_paint(cx, y, f, bg, true, UI_MUTED);
+
+    /* 2) pct 만큼만 가로 클립 안에 테마 색 워드마크를 덧그린다 */
+    int cw = splash_wipe_clip_w(w, pct);
+    if (cw > 0) {
+        display_set_clip((int16_t)x, (int16_t)(y - 4), (uint16_t)cw,
+                         (uint16_t)(h + 8));
+        splash_brand_paint(cx, y, f, bg, false, 0);
+        display_clear_clip();
+    }
+}
+
 void ui_draw_header(const ui_state_t *s)
 {
     if (ui_custom_active()) {

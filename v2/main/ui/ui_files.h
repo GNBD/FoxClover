@@ -26,6 +26,12 @@ void files_view_draw(void);
 void files_view_move(int d);
 void files_view_back(void);
 
+/* 항목 동작 시트 (실행/적용 + 이름 변경 + 삭제 + 뒤로) */
+void files_action_move(int d);
+void files_action_ok(void);
+void files_action_back(void);
+void files_action_draw(void);
+
 /* .lua 선택 시트: 실행 / 언어팩 / 뒤로 */
 void files_lua_open(const char *path);
 void files_lua_move(int d);

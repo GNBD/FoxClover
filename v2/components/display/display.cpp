@@ -35,6 +35,7 @@
 
 #include "display.h"
 #include "krfont.h"
+#include "aafont.h"
 #include "lgfx/utility/lgfx_qrcode.h"
 
 static const char *TAG = "display";
@@ -248,6 +249,9 @@ static lgfx::LGFX_Sprite *s_sprite;
 static bool      s_use_sprite;
 static int16_t   s_dx0, s_dy0, s_dx1, s_dy1;   /* [x0, x1) [y0, y1) */
 static int16_t   s_w, s_h;
+/* clip rectangle for direct sprite writes (mirrors canvas()->setClipRect) */
+static int16_t   s_clip_l = 0, s_clip_t = 0, s_clip_r = 0, s_clip_b = 0;
+static uint16_t *s_pixbuf = nullptr;   /* sprite pixel buffer fast path */
 
 /* --------------------------------------------------------------------------
  * 소유 태스크 + 지연 그리기 큐
@@ -653,6 +657,8 @@ esp_err_t display_init(const display_config_t *cfg)
         s_sprite->setPsram(cfg->use_psram);
         if (s_sprite->createSprite(cfg->width, cfg->height)) {
             s_use_sprite = true;
+            s_pixbuf = (uint16_t *)s_sprite->getBuffer();
+            s_clip_l = 0; s_clip_t = 0; s_clip_r = (int16_t)cfg->width; s_clip_b = (int16_t)cfg->height;
             /* 그리기는 항상 패널 안으로 클립한다 (음수/초과 좌표 차단) */
             s_sprite->setClipRect(0, 0, cfg->width, cfg->height);
             s_sprite->fillScreen(0);
@@ -785,6 +791,15 @@ esp_err_t display_set_clip(int16_t x, int16_t y, uint16_t w, uint16_t h)
         return ESP_OK;
     }
     canvas()->setClipRect(x, y, w, h);
+    {
+        int32_t x0 = x, y0 = y, x1 = (int32_t)x + w, y1 = (int32_t)y + h;
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > s_w) x1 = s_w;
+        if (y1 > s_h) y1 = s_h;
+        s_clip_l = (int16_t)x0; s_clip_t = (int16_t)y0;
+        s_clip_r = (int16_t)x1; s_clip_b = (int16_t)y1;
+    }
     return ESP_OK;
 }
 
@@ -797,6 +812,7 @@ void display_clear_clip(void)
     if (s_inited) {
         canvas()->clearClipRect();
     }
+    s_clip_l = 0; s_clip_t = 0; s_clip_r = s_w; s_clip_b = s_h;
 }
 
 esp_err_t display_draw_rgb565(int16_t x, int16_t y, uint16_t w, uint16_t h,
@@ -981,39 +997,232 @@ esp_err_t display_read_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
 }
 
 
-static const lgfx::IFont *font_of(display_font_t font)
+/* --------------------------------------------------------------------------
+ * 4bpp anti-aliased text (Liberation Sans Bold glyph tables, aafont.c)
+ *
+ * Every pixel is blended between the foreground and the caller's exact
+ * RGB565 background colour, so glyph edges never pick up a halo from a
+ * different surface colour. Wide code points (Hangul, Cyrillic) are drawn
+ * from the 16x16 cells resampled to the same line box, sharing one baseline
+ * and one optical size with the Latin glyphs.
+ * ------------------------------------------------------------------------ */
+
+static const aafont_t *aa_font_of(display_font_t font)
 {
     switch (font) {
-    case DISPLAY_FONT_TINY:  return &lgfx::fonts::Font0;
-    case DISPLAY_FONT_SMALL: return &lgfx::fonts::Font2;
-    case DISPLAY_FONT_LARGE: return &lgfx::fonts::Font4;
-    case DISPLAY_FONT_DIGIT: return &lgfx::fonts::Font7;
-    case DISPLAY_FONT_HERO:  return &lgfx::fonts::Font6;
-    case DISPLAY_FONT_TEXT48: return &lgfx::fonts::AsciiFont24x48;
+    case DISPLAY_FONT_TINY:   return &aa_font_tiny;
+    case DISPLAY_FONT_SMALL:  return &aa_font_small;
+    case DISPLAY_FONT_LARGE:  return &aa_font_large;
+    case DISPLAY_FONT_DIGIT:  return &aa_font_hero;
+    case DISPLAY_FONT_HERO:   return &aa_font_hero;
+    case DISPLAY_FONT_TEXT48: return &aa_font_large;
     }
-    return &lgfx::fonts::Font0;
+    return &aa_font_tiny;
 }
 
-static lgfx::textdatum_t datum_of(display_datum_t datum)
+static inline uint16_t blend565(uint16_t bg, uint16_t fg, unsigned a)
 {
-    switch (datum) {
-    case DISPLAY_DATUM_TC: return lgfx::TC_DATUM;
-    case DISPLAY_DATUM_TR: return lgfx::TR_DATUM;
-    case DISPLAY_DATUM_ML: return lgfx::ML_DATUM;
-    case DISPLAY_DATUM_MC: return lgfx::MC_DATUM;
-    case DISPLAY_DATUM_MR: return lgfx::MR_DATUM;
-    case DISPLAY_DATUM_BL: return lgfx::BL_DATUM;
-    case DISPLAY_DATUM_BC: return lgfx::BC_DATUM;
-    case DISPLAY_DATUM_BR: return lgfx::BR_DATUM;
-    case DISPLAY_DATUM_TL: break;
+    if (a == 0) {
+        return bg;
     }
-    return lgfx::TL_DATUM;
+    if (a >= 15) {
+        return fg;
+    }
+    int br = (bg >> 11) & 0x1F, bgc = (bg >> 5) & 0x3F, bb = bg & 0x1F;
+    int fr = (fg >> 11) & 0x1F, fgc = (fg >> 5) & 0x3F, fb = fg & 0x1F;
+    int r = br + ((fr - br) * (int)a) / 15;
+    int g = bgc + ((fgc - bgc) * (int)a) / 15;
+    int b = bb + ((fb - bb) * (int)a) / 15;
+    return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
-/* 퍼센트 배율 → 정수 배율.
-   비트맵 폰트를 분수 배율로 늘리면 열/행이 1px 씩 복제되어 획이 울퉁불퉁해지고
-   안티에일리어싱된 것처럼 번져 보인다. 그래서 100% 미만은 1x, 150% 이상은 2x 로
-   반올림하고 그 사이는 1x 로 그린다. */
+static inline void aa_putpixel(int x, int y, uint16_t color)
+{
+    if (x < s_clip_l || x >= s_clip_r || y < s_clip_t || y >= s_clip_b) {
+        return;
+    }
+    if (s_pixbuf) {
+        s_pixbuf[y * s_w + x] = color;
+    } else {
+        canvas()->drawPixel(x, y, color);
+    }
+}
+
+static uint16_t aa_glyph_adv(const aafont_t *f, uint32_t cp)
+{
+    const aaglyph_t *g = aa_lookup(f, cp);
+    if (g) {
+        return g->adv;
+    }
+    return f->line_h;          /* CJK / Cyrillic cell is one line box wide */
+}
+
+static uint16_t aa_text_width(const aafont_t *f, const char *text)
+{
+    uint16_t w = 0;
+    const char *p = text;
+    while (*p) {
+        int len = 1;
+        uint32_t cp = krfont_utf8_next(p, &len);
+        w = (uint16_t)(w + aa_glyph_adv(f, cp));
+        p += len;
+    }
+    return w;
+}
+
+/* 16x16 1bpp wide cell resampled (bilinear) to cell x cell, alpha blended */
+static void aa_draw_cell(int x, int y, int cell, uint32_t cp,
+                         uint16_t fg, uint16_t bg)
+{
+    if (cell <= 0) {
+        return;
+    }
+    const uint8_t *g = krfont16_glyph(cp);
+    if (!g) {
+        g = cyrfont16_glyph(cp);
+    }
+    if (!g) {
+        /* unknown glyph: hollow box of the line box size */
+        for (int dy = 0; dy < cell; ++dy) {
+            for (int dx = 0; dx < cell; ++dx) {
+                bool on = (dx == 0 || dy == 0 ||
+                           dx == cell - 1 || dy == cell - 1);
+                aa_putpixel(x + dx, y + dy, on ? fg : bg);
+            }
+        }
+        return;
+    }
+    for (int dy = 0; dy < cell; ++dy) {
+        int fy = ((dy * 2 + 1) * 16 * 256) / (cell * 2) - 128;
+        int y0 = fy >> 8;
+        int wy = fy & 255;
+        if (y0 < 0) { y0 = 0; wy = 0; }
+        if (y0 > 15) { y0 = 15; wy = 0; }
+        int y1 = (y0 < 15) ? y0 + 1 : 15;
+        uint16_t r0 = (uint16_t)((g[y0 * 2] << 8) | g[y0 * 2 + 1]);
+        uint16_t r1 = (uint16_t)((g[y1 * 2] << 8) | g[y1 * 2 + 1]);
+        for (int dx = 0; dx < cell; ++dx) {
+            int fx = ((dx * 2 + 1) * 16 * 256) / (cell * 2) - 128;
+            int x0 = fx >> 8;
+            int wx = fx & 255;
+            if (x0 < 0) { x0 = 0; wx = 0; }
+            if (x0 > 15) { x0 = 15; wx = 0; }
+            int x1 = (x0 < 15) ? x0 + 1 : 15;
+            int b00 = (r0 >> (15 - x0)) & 1;
+            int b10 = (r0 >> (15 - x1)) & 1;
+            int b01 = (r1 >> (15 - x0)) & 1;
+            int b11 = (r1 >> (15 - x1)) & 1;
+            int v = (b00 * (256 - wx) * (256 - wy) +
+                     b10 * wx * (256 - wy) +
+                     b01 * (256 - wx) * wy +
+                     b11 * wx * wy) >> 16;
+            unsigned a = (unsigned)((v * 15 + 127) / 255);
+            aa_putpixel(x + dx, y + dy, blend565(bg, fg, a));
+        }
+    }
+}
+
+static void aa_draw_glyph(const aafont_t *f, int pen, int ty, int baseline,
+                          const aaglyph_t *g, uint16_t fg, uint16_t bg,
+                          int scale)
+{
+    if (!g || g->w == 0 || g->h == 0) {
+        return;
+    }
+    const uint8_t *src = f->data + g->off;
+    const int rowbytes = ((int)g->w + 1) >> 1;
+    const int left = pen + (int)g->left * scale;
+    const int top = baseline + (int)g->top * scale;
+    const int adv_end = pen + (int)g->adv * scale;
+    const int line_bot = ty + (int)f->line_h * scale;
+
+    for (int gy = 0; gy < g->h; ++gy) {
+        const uint8_t *row = src + gy * rowbytes;
+        const int py = top + gy * scale;
+        for (int gx = 0; gx < g->w; ++gx) {
+            uint8_t byte = row[gx >> 1];
+            unsigned a = (gx & 1) ? (byte & 0x0F) : (byte >> 4);
+            int px = left + gx * scale;
+            if (scale == 1) {
+                bool in_box = (px >= pen && px < adv_end &&
+                               py >= ty && py < line_bot);
+                if (a == 0) {
+                    if (in_box) {
+                        aa_putpixel(px, py, bg);
+                    }
+                } else if (a == 15) {
+                    /* opaque ink (even when it overhangs the advance box) */
+                    aa_putpixel(px, py, fg);
+                } else {
+                    aa_putpixel(px, py, blend565(bg, fg, a));
+                }
+            } else {
+                for (int sy = 0; sy < scale; ++sy) {
+                    for (int sx = 0; sx < scale; ++sx) {
+                        int qx = px + sx;
+                        int qy = py + sy;
+                        bool in_box = (qx >= pen && qx < adv_end &&
+                                       qy >= ty && qy < line_bot);
+                        if (a == 0) {
+                            if (in_box) {
+                                aa_putpixel(qx, qy, bg);
+                            }
+                        } else if (a == 15) {
+                            aa_putpixel(qx, qy, fg);
+                        } else {
+                            aa_putpixel(qx, qy, blend565(bg, fg, a));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static void aa_draw_run(int tx, int ty, const char *text, const aafont_t *f,
+                        uint16_t fg, uint16_t bg, int scale)
+{
+    const int baseline = ty + (int)f->ascent * scale;
+    int pen = tx;
+    const char *p = text;
+    while (*p) {
+        int len = 1;
+        uint32_t cp = krfont_utf8_next(p, &len);
+        const aaglyph_t *g = aa_lookup(f, cp);
+        if (g) {
+            aa_draw_glyph(f, pen, ty, baseline, g, fg, bg, scale);
+            pen += (int)g->adv * scale;
+        } else {
+            int cell = (int)f->line_h * scale;
+            aa_draw_cell(pen, ty, cell, cp, fg, bg);
+            pen += cell;
+        }
+        p += len;
+    }
+}
+
+static void aa_datum_box(int16_t x, int16_t y, int w, int fh,
+                         display_datum_t datum, int *tx, int *ty)
+{
+    int px = x, py = y;
+    switch (datum) {
+    case DISPLAY_DATUM_TC: px = x - w / 2; py = y; break;
+    case DISPLAY_DATUM_TR: px = x - w;     py = y; break;
+    case DISPLAY_DATUM_ML: px = x;         py = y - fh / 2; break;
+    case DISPLAY_DATUM_MC: px = x - w / 2; py = y - fh / 2; break;
+    case DISPLAY_DATUM_MR: px = x - w;     py = y - fh / 2; break;
+    case DISPLAY_DATUM_BL: px = x;         py = y - fh; break;
+    case DISPLAY_DATUM_BC: px = x - w / 2; py = y - fh; break;
+    case DISPLAY_DATUM_BR: px = x - w;     py = y - fh; break;
+    case DISPLAY_DATUM_TL:
+    default: break;
+    }
+    *tx = px;
+    *ty = py;
+}
+
+/* Percent scale -> integer scale (fractional scaling of a bitmap looks
+   fuzzy, so 100% stays 1x, >=150% is 2x, >=250% is 3x). */
 static uint8_t pct_scale(uint16_t pct)
 {
     if (pct >= 250) {
@@ -1025,163 +1234,26 @@ static uint8_t pct_scale(uint16_t pct)
     return 1;
 }
 
-/* UTF-8 mixed text: ASCII keeps the device font, Hangul uses the 16x16
-   bitmap cells, anything else becomes a hollow box. */
-static bool text_has_wide(const char *text)
-{
-    for (const unsigned char *p = (const unsigned char *)text; *p; ++p) {
-        if (*p >= 0x80) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static uint16_t mixed_width(lgfx::LovyanGFX *c, const char *text)
-{
-    uint16_t w = 0;
-    char one[2] = {0, 0};
-    while (*text) {
-        int len = 1;
-        uint32_t cp = krfont_utf8_next(text, &len);
-        if (cp < 0x80) {
-            one[0] = (char)cp;
-            w = (uint16_t)(w + c->textWidth(one));
-        } else {
-            w = (uint16_t)(w + KRFONT_W);
-        }
-        text += len;
-    }
-    return w;
-}
-
-static uint16_t draw_mixed(int16_t x, int16_t y, const char *text,
-                           display_font_t font, uint16_t fg, uint16_t bg,
-                           display_datum_t datum)
-{
-    lgfx::LovyanGFX *c = canvas();
-    c->setFont(font_of(font));
-    uint16_t w = mixed_width(c, text);
-    int16_t fh = (int16_t)c->fontHeight();
-    int16_t th = (fh > KRFONT_H) ? fh : KRFONT_H;
-
-    int16_t tx = x, ty = y;
-    switch (datum) {
-    case DISPLAY_DATUM_TC: tx = (int16_t)(x - w / 2); ty = y; break;
-    case DISPLAY_DATUM_TR: tx = (int16_t)(x - w);     ty = y; break;
-    case DISPLAY_DATUM_ML: tx = x;          ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_BL: tx = x;          ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_TL: break;
-    }
-
-    c->setTextDatum(lgfx::TL_DATUM);
-    c->setTextColor(fg, bg);
-    int16_t cx = tx;
-    int16_t gy = (int16_t)(ty + (th - KRFONT_H) / 2);
-    char one[2] = {0, 0};
-    while (*text) {
-        int len = 1;
-        uint32_t cp = krfont_utf8_next(text, &len);
-        if (cp < 0x80) {
-            one[0] = (char)cp;
-            c->drawString(one, cx, ty);
-            cx = (int16_t)(cx + c->textWidth(one));
-        } else {
-            const uint8_t *g = krfont16_glyph(cp);
-            if (!g) {
-                g = cyrfont16_glyph(cp);
-            }
-            for (int row = 0; row < KRFONT_H; ++row) {
-                if (!g) {
-                    /* unknown glyph: hollow box */
-                    bool edge = row == 0 || row == KRFONT_H - 1;
-                    for (int col = 0; col < KRFONT_W; ++col) {
-                        bool on = edge || col == 0 || col == KRFONT_W - 1;
-                        c->drawPixel((int16_t)(cx + col),
-                                     (int16_t)(gy + row), on ? fg : bg);
-                    }
-                    continue;
-                }
-                uint16_t bits = (uint16_t)((g[row * 2] << 8) | g[row * 2 + 1]);
-                for (int col = 0; col < KRFONT_W; ++col) {
-                    bool on = (bits & (1u << (15 - col))) != 0;
-                    c->drawPixel((int16_t)(cx + col),
-                                 (int16_t)(gy + row), on ? fg : bg);
-                }
-            }
-            cx = (int16_t)(cx + KRFONT_W);
-        }
-        text += len;
-    }
-    return w;
-}
-
 uint16_t display_draw_text(int16_t x, int16_t y, const char *text,
                            display_font_t font, uint16_t fg, uint16_t bg,
                            display_datum_t datum)
 {
-    if (!text || !*text) {
-        return 0;
-    }
-    if (!s_inited) {
+    if (!text || !*text || !s_inited) {
         return 0;
     }
     if (!display_owner_is_current()) {
         defer_op(DOP_TEXT, x, y, 0, 0, fg, bg, (uint8_t)font, (uint8_t)datum, 0, text);
         return 0;
     }
-    if (text_has_wide(text)) {
-        uint16_t w = draw_mixed(x, y, text, font, fg, bg, datum);
-        /* 같은 근사 영역을 dirty 로 표시 */
-        int16_t tx = x, ty = y;
-        int16_t fh = (int16_t)display_font_height(font);
-        int16_t th = (fh > KRFONT_H) ? fh : KRFONT_H;
-        switch (datum) {
-        case DISPLAY_DATUM_TC: tx = (int16_t)(x - w / 2); ty = y; break;
-        case DISPLAY_DATUM_TR: tx = (int16_t)(x - w);     ty = y; break;
-        case DISPLAY_DATUM_ML: tx = x;          ty = (int16_t)(y - th / 2); break;
-        case DISPLAY_DATUM_MC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th / 2); break;
-        case DISPLAY_DATUM_MR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th / 2); break;
-        case DISPLAY_DATUM_BL: tx = x;          ty = (int16_t)(y - th); break;
-        case DISPLAY_DATUM_BC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th); break;
-        case DISPLAY_DATUM_BR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th); break;
-        case DISPLAY_DATUM_TL: break;
-        }
-        display_mark_dirty(tx, ty, w, (uint16_t)th);
-        return w;
-    }
-    lgfx::LovyanGFX *c = canvas();
-    const lgfx::IFont *f = font_of(font);
-    c->setFont(f);
-    c->setTextColor(fg, bg);
-    c->setTextDatum(datum_of(datum));
-    c->drawString(text, x, y);
-    uint16_t w = (uint16_t)c->textWidth(text);
-    int16_t th = (int16_t)c->fontHeight();
-    /* 대략적인 텍스트 영역 dirty 표시 */
-    int16_t tx = x, ty = y;
-    switch (datum) {
-    case DISPLAY_DATUM_TC: tx = (int16_t)(x - w / 2); ty = y; break;
-    case DISPLAY_DATUM_TR: tx = (int16_t)(x - w);     ty = y; break;
-    case DISPLAY_DATUM_ML: tx = x;          ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_BL: tx = x;          ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_TL: break;
-    }
-    display_mark_dirty(tx, ty, w, (uint16_t)th);
+    const aafont_t *f = aa_font_of(font);
+    uint16_t w = aa_text_width(f, text);
+    int tx = 0, ty = 0;
+    aa_datum_box(x, y, w, f->line_h, datum, &tx, &ty);
+    aa_draw_run(tx, ty, text, f, fg, bg, 1);
+    display_mark_dirty((int16_t)tx, (int16_t)(ty - 2),
+                       (uint16_t)((w > 0) ? w : 1),
+                       (uint16_t)(f->line_h + 4));
     return w;
-}
-
-uint16_t display_text_width(const char *text, display_font_t font)
-{
-    return display_text_width_scaled(text, font, 1);
 }
 
 /* ---- 텍스트 폭 캐시 -------------------------------------------------------
@@ -1261,30 +1333,13 @@ uint16_t display_draw_text_scaled(int16_t x, int16_t y, const char *text,
                  (uint8_t)datum, scale, text);
         return 0;
     }
-    lgfx::LovyanGFX *c = canvas();
-    const lgfx::IFont *f = font_of(font);
-    c->setFont(f);
-    c->setTextSize(scale);
-    c->setTextColor(fg, bg);
-    c->setTextDatum(datum_of(datum));
-    c->drawString(text, x, y);
-    uint16_t w = (uint16_t)c->textWidth(text);
-    int16_t th = (int16_t)c->fontHeight();
-    c->setTextSize(1);
-
-    int16_t tx = x, ty = y;
-    switch (datum) {
-    case DISPLAY_DATUM_TC: tx = (int16_t)(x - w / 2); ty = y; break;
-    case DISPLAY_DATUM_TR: tx = (int16_t)(x - w);     ty = y; break;
-    case DISPLAY_DATUM_ML: tx = x;          ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_BL: tx = x;          ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_TL: break;
-    }
-    display_mark_dirty(tx, ty, w, (uint16_t)th);
+    const aafont_t *f = aa_font_of(font);
+    uint16_t w = (uint16_t)(aa_text_width(f, text) * scale);
+    int tx = 0, ty = 0;
+    aa_datum_box(x, y, w, f->line_h * scale, datum, &tx, &ty);
+    aa_draw_run(tx, ty, text, f, fg, bg, scale);
+    display_mark_dirty((int16_t)tx, (int16_t)(ty - 2), (uint16_t)(w ? w : 1),
+                       (uint16_t)(f->line_h * scale + 4));
     return w;
 }
 
@@ -1302,87 +1357,28 @@ uint16_t display_text_width_scaled(const char *text, display_font_t font,
     if (wcache_get(key, text, &w)) {
         return w;
     }
-    lgfx::LovyanGFX *c = canvas();
-    c->setFont(font_of(font));
-    if (text_has_wide(text)) {
-        w = mixed_width(c, text);
-        if (scale > 1) {
-            w = (uint16_t)(w * scale);
-        }
-    } else {
-        c->setTextSize(scale);
-        w = (uint16_t)c->textWidth(text);
-        c->setTextSize(1);
-    }
+    w = (uint16_t)(aa_text_width(aa_font_of(font), text) * scale);
     wcache_put(key, text, w);
     return w;
+}
+
+uint16_t display_text_width(const char *text, display_font_t font)
+{
+    return display_text_width_scaled(text, font, 1);
 }
 
 uint16_t display_draw_text_pct(int16_t x, int16_t y, const char *text,
                                display_font_t font, uint16_t fg, uint16_t bg,
                                display_datum_t datum, uint16_t pct)
 {
-    if (!text || !*text || !s_inited) {
-        return 0;
-    }
-    if (!display_owner_is_current()) {
-        defer_op(DOP_TEXT_PCT, x, y, 0, 0, fg, bg, (uint8_t)font,
-                 (uint8_t)datum, pct, text);
-        return 0;
-    }
-    uint8_t scale = pct_scale(pct);
-    lgfx::LovyanGFX *c = canvas();
-    c->setFont(font_of(font));
-    c->setTextSize(scale);
-    c->setTextColor(fg, bg);
-    c->setTextDatum(datum_of(datum));
-    c->drawString(text, x, y);
-    uint16_t w = (uint16_t)c->textWidth(text);
-    int16_t th = (int16_t)c->fontHeight();
-    c->setTextSize(1);
-
-    int16_t tx = x, ty = y;
-    switch (datum) {
-    case DISPLAY_DATUM_TC: tx = (int16_t)(x - w / 2); ty = y; break;
-    case DISPLAY_DATUM_TR: tx = (int16_t)(x - w);     ty = y; break;
-    case DISPLAY_DATUM_ML: tx = x;          ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_MR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th / 2); break;
-    case DISPLAY_DATUM_BL: tx = x;          ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BC: tx = (int16_t)(x - w / 2); ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_BR: tx = (int16_t)(x - w);     ty = (int16_t)(y - th); break;
-    case DISPLAY_DATUM_TL: break;
-    }
-    display_mark_dirty(tx, ty, w, (uint16_t)th);
-    return w;
+    return display_draw_text_scaled(x, y, text, font, fg, bg, datum,
+                                    pct_scale(pct));
 }
 
 uint16_t display_text_width_pct(const char *text, display_font_t font,
                                 uint16_t pct)
 {
-    if (!text || !*text || !s_inited) {
-        return 0;
-    }
-    uint8_t scale = pct_scale(pct);
-    uint16_t key = (uint16_t)((uint16_t)font | ((uint16_t)scale << 8) | 0x8000u);
-    uint16_t w;
-    if (wcache_get(key, text, &w)) {
-        return w;
-    }
-    lgfx::LovyanGFX *c = canvas();
-    c->setFont(font_of(font));
-    if (text_has_wide(text)) {
-        w = mixed_width(c, text);
-        if (scale > 1) {
-            w = (uint16_t)(w * scale);
-        }
-    } else {
-        c->setTextSize(scale);
-        w = (uint16_t)c->textWidth(text);
-        c->setTextSize(1);
-    }
-    wcache_put(key, text, w);
-    return w;
+    return display_text_width_scaled(text, font, pct_scale(pct));
 }
 
 uint16_t display_font_height(display_font_t font)
@@ -1390,9 +1386,31 @@ uint16_t display_font_height(display_font_t font)
     if (!s_inited) {
         return 0;
     }
-    lgfx::LovyanGFX *c = canvas();
-    c->setFont(font_of(font));
-    return (uint16_t)c->fontHeight();
+    return aa_font_of(font)->line_h;
+}
+
+esp_err_t display_draw_aa_mask(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                               const uint8_t *mask, uint16_t fg, uint16_t bg)
+{
+    ESP_RETURN_ON_FALSE(s_inited && mask && w && h, ESP_ERR_INVALID_ARG, TAG,
+                        "bad mask");
+    if (!display_owner_is_current()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    const int rowbytes = ((int)w + 1) >> 1;
+    for (int gy = 0; gy < (int)h; ++gy) {
+        const uint8_t *row = mask + gy * rowbytes;
+        for (int gx = 0; gx < (int)w; ++gx) {
+            uint8_t byte = row[gx >> 1];
+            unsigned a = (gx & 1) ? (byte & 0x0F) : (byte >> 4);
+            if (a == 0) {
+                continue;
+            }
+            aa_putpixel(x + gx, y + gy, blend565(bg, fg, a));
+        }
+    }
+    display_mark_dirty(x, y, w, h);
+    return ESP_OK;
 }
 
 esp_err_t display_set_backlight_level(uint8_t percent)

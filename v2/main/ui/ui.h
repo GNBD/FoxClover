@@ -164,6 +164,8 @@ typedef struct {
 char ui_keypad_char(int idx, bool upper, bool sym);
 
 void ui_init(void);
+/* 모든 화면 전환/언어 변경: 그리기 캐시를 버리고 전체를 지워 잔상을 없앤다 */
+void ui_invalidate(void);
 void ui_theme_set(int theme);
 void ui_draw_all(const ui_state_t *s);
 void ui_draw_sleep_badge(void);        /* RADIO 페이지 전체 */

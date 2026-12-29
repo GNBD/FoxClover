@@ -74,6 +74,11 @@
 #include "ble.h"
 #include "net_bridge.h"
 #include "ui_queue.h"
+#include "ui_quick.h"
+#include "ui_asset.h"
+#include "ui_files.h"
+#include "ui_addons.h"
+#include "ui_lang.h"
 
 const char *TAG = "main";
 bool     s_tune_save_pending;
@@ -99,7 +104,10 @@ void power_save_set(bool on)
         s_cpu_mhz = 80;
     } else {
         s_power_save = false;
-        s_cpu_mhz = (s_cpu_saved >= 80) ? s_cpu_saved : 80;
+        /* 구버전/미저장 값(0 등)은 160 MHz 기본으로 정리 */
+        s_cpu_mhz = (s_cpu_saved == 240 || s_cpu_saved == 80) ? s_cpu_saved
+                                                               : 160;
+        s_cpu_saved = s_cpu_mhz;
     }
     cpu_apply(s_cpu_mhz);
     brightness_apply();
@@ -202,7 +210,19 @@ void mark_change(void)
 #define TOAST_H 40
 
 static uint16_t *s_toast_bg;
+static uint16_t *s_toast_chk;
 static bool s_toast_saved;
+static bool s_toast_drawn;
+static uint32_t s_toast_hash;
+
+static uint32_t toast_buf_hash(const uint16_t *b, int n)
+{
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < n; ++i) {
+        h = (h ^ (uint32_t)b[i]) * 16777619u;
+    }
+    return h;
+}
 
 void toast_save_bg(void)
 {
@@ -227,6 +247,17 @@ void toast_restore_bg(void)
         display_draw_rgb565(TOAST_X, TOAST_Y, TOAST_W, TOAST_H, s_toast_bg);
     }
     s_toast_saved = false;
+    s_toast_drawn = false;
+}
+
+/* 화면이 통째로 바뀌는 순간(전환·언어 변경)에는 이전 화면에서 떠 둔 토스트
+   배경 스냅샷을 버린다. 남겨 두면 토스트가 사라질 때 옛 화면 조각이 새 화면
+   위에 되살아나 잔상이 된다. */
+void toast_forget_bg(void)
+{
+    s_toast_saved = false;
+    s_toast_drawn = false;
+    s_toast_hash = 0;
 }
 
 void toast(const char *text)
@@ -239,11 +270,15 @@ void toast(const char *text)
         ui_req_push(UI_REQ_TOAST, 0, text);
         return;
     }
-    s_toast_saved = false;             /* 새 배경을 다시 잡는다 */
-    toast_save_bg();
+    /* 배경 스냅샷은 실제로 그리는 순간(toast_redraw)에 잡는다.
+       화면 전환 애니메이션 중이면 아직 옛 화면이 남아 있으므로 여기서
+       캡처하면 안 된다. */
+    s_toast_saved = false;
+    s_toast_drawn = false;
+    s_toast_hash = 0;
     snprintf(s_toast, sizeof(s_toast), "%s", text);
     s_toast_ms = now_ms();
-    ui_draw_hint(&s_ui, s_toast);
+    toast_redraw();        /* 애니메이션 중이 아니면 이 자리에서 바로 그린다 */
 }
 
 /* 입력이 들어오면 타이머만 늘린다 (조작 중에는 계속 보인다) */
@@ -261,8 +296,37 @@ bool toast_active(void)
 
 void toast_redraw(void)
 {
-    if (toast_active()) {
-        ui_draw_hint(&s_ui, s_toast);
+    if (!toast_active()) {
+        return;
+    }
+    if (s_hmi == HMI_MENU && anim_busy()) {
+        return;            /* 슬라이드 프레임이 화면을 소유한다 */
+    }
+    if (s_toast_drawn && s_toast_saved) {
+        /* 토스트가 아직 화면 위에 그대로 있는지 확인한다. 그 사이 화면이
+           통째로 다시 그려졌다면(다른 전환) 배경 스냅샷을 새로 잡는다. */
+        if (!s_toast_chk) {
+            s_toast_chk = (uint16_t *)heap_caps_malloc(
+                TOAST_W * TOAST_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        }
+        if (s_toast_chk &&
+            display_read_rect(TOAST_X, TOAST_Y, TOAST_W, TOAST_H, s_toast_chk) == ESP_OK &&
+            toast_buf_hash(s_toast_chk, TOAST_W * TOAST_H) == s_toast_hash) {
+            return;        /* 그대로 있다: 다시 그리지 않는다 (노이즈 없음) */
+        }
+        s_toast_saved = false;
+        s_toast_drawn = false;
+    }
+    toast_save_bg();       /* 지금 화면(전환 완료)의 배경을 잡는다 */
+    ui_draw_hint(&s_ui, s_toast);
+    s_toast_drawn = true;
+    if (!s_toast_chk) {
+        s_toast_chk = (uint16_t *)heap_caps_malloc(
+            TOAST_W * TOAST_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+    if (s_toast_chk &&
+        display_read_rect(TOAST_X, TOAST_Y, TOAST_W, TOAST_H, s_toast_chk) == ESP_OK) {
+        s_toast_hash = toast_buf_hash(s_toast_chk, TOAST_W * TOAST_H);
     }
 }
 
@@ -1390,7 +1454,7 @@ void app_main(void)
         weather_poll();
         about_tick(now);
         if (s_vol_osd &&
-            (s_quick_cursor != 5 || (now - s_vol_ms) > 1800u ||
+            ((now - s_vol_ms) > 1800u ||
              (s_hmi != HMI_TUNE && s_hmi != HMI_VOL))) {
             s_vol_osd = false;
             if (s_hmi == HMI_TUNE) {
@@ -1467,7 +1531,7 @@ void app_main(void)
             if (strcmp(cur, last_stn) != 0) {
                 snprintf(last_stn, sizeof(last_stn), "%s", cur);
                 if (s_hmi == HMI_TUNE) {
-                    ui_draw_all(&s_ui);
+                    ui_asset_freq(&s_ui);      /* 방송국 줄만 부분 갱신 */
                 } else if ((s_hmi == HMI_MENU || s_hmi == HMI_FAV ||
                             s_hmi == HMI_ATS_LIST) && !ui_custom_active()) {
                     ui_draw_radio_panel(&s_ui);
@@ -1530,6 +1594,9 @@ void app_main(void)
         } else if (s_hmi == HMI_MENU &&
                    (int32_t)(now - s_nav_ms) > MENU_IDLE_MS * 6) {
             page_radio();
+        } else if (s_hmi == HMI_QUICK &&
+                   (int32_t)(now - s_nav_ms) > MENU_IDLE_MS * 6) {
+            quick_back();
         } else if ((s_hmi == HMI_FAV || s_hmi == HMI_ATS_LIST) &&
                    (int32_t)(now - s_nav_ms) > LIST_IDLE_MS) {
             list_cancel();
@@ -1548,6 +1615,7 @@ void app_main(void)
                 display_flush();
                 goto toast_done;
             }
+            s_toast_drawn = false;
             if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
                 ui_draw_hint(&s_ui, NULL);
             } else if (s_hmi == HMI_MENU) {
@@ -1580,6 +1648,10 @@ void app_main(void)
                                   eibi_record_count());
             } else if (s_hmi == HMI_EIBI_DL) {
                 ui_draw_eibi_dl(s_eibi_entries, s_eibi_bytes, (int)(now / 250));
+            } else if (s_hmi == HMI_QUICK) {
+                quick_draw();
+            } else if (s_hmi == HMI_FILES_ACTION) {
+                files_action_draw();
             }
 toast_done:;
         }

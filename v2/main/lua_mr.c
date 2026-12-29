@@ -67,21 +67,29 @@ static mr_ctx_t *s_ctx;
 static void *psram_alloc(void *ud, void *ptr, size_t osize, size_t nsize)
 {
     (void)ud;
+    /* Lua 5.4 allocator contract: when ptr == NULL, osize is a type tag
+       (LUA_TSTRING, ...), NOT a block size. Only a non-NULL block has an
+       accounted size of osize. Counting the tag as freed bytes under-counted
+       live usage and let actual PSRAM drift past the 512 KiB cap. */
+    size_t old = (ptr != NULL) ? osize : 0;
+
     if (nsize == 0) {
-        heap_caps_free(ptr);
-        if (s_lua_mem_used >= osize) {
-            s_lua_mem_used -= osize;
-        } else {
-            s_lua_mem_used = 0;
+        if (ptr != NULL) {
+            heap_caps_free(ptr);
         }
+        s_lua_mem_used = (s_lua_mem_used >= old) ? (s_lua_mem_used - old) : 0;
         return NULL;
     }
-    size_t base = (s_lua_mem_used >= osize) ? (s_lua_mem_used - osize) : 0;
-    if (nsize > LUA_MEM_LIMIT || base + nsize > LUA_MEM_LIMIT) {
+
+    size_t base = (s_lua_mem_used >= old) ? (s_lua_mem_used - old) : 0;
+    /* Reject before touching the heap; guard against overflow in base+nsize */
+    if (nsize > LUA_MEM_LIMIT || base > LUA_MEM_LIMIT - nsize) {
         return NULL;    /* E_MEM 을 lua_pcall 이 오류로 돌려준다 */
     }
     void *p = heap_caps_realloc(ptr, nsize, LUA_MEM_CAPS);
     if (!p) {
+        /* realloc failed: the old block (if any) is still alive and still
+           counted — leave the counter unchanged. */
         return NULL;
     }
     s_lua_mem_used = base + nsize;
@@ -1475,6 +1483,7 @@ static void register_mr(lua_State *L)
 
 lua_State *mr_lua_new(bool app, const char *file, bool root)
 {
+    s_lua_mem_used = 0;
     lua_State *L = lua_newstate(psram_alloc, NULL);
     if (!L) {
         snprintf(s_err, sizeof(s_err), "E_MEM: cannot create Lua state");

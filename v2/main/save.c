@@ -57,6 +57,15 @@
 
 /* ------------------------------------------------------- 설정 스냅샷 */
 
+/* 허용된 CPU 클럭(80/160/240) 밖의 값은 기본 160 으로 정리한다. */
+static int cpu_sanitize(int mhz)
+{
+    if (mhz == 80 || mhz == 160 || mhz == 240) {
+        return mhz;
+    }
+    return 160;
+}
+
 void snapshot_fill(void)
 {
     if (s_radio_ok) {
@@ -98,10 +107,10 @@ void snapshot_fill(void)
         s_ext.squelch_thr[i] = s_squelch_thr[i];
     }
     {
-        int cpu_store = s_power_save ? s_cpu_saved : s_cpu_mhz;
+        int cpu_store = cpu_sanitize(s_power_save ? s_cpu_saved : s_cpu_mhz);
         /* 0 = 미저장(기본 160), 1 = 160, 2 = 240, 3 = 80 */
-        s_ext.reserved[0] = (uint8_t)((cpu_store >= 240) ? 2
-                                      : (cpu_store >= 160 ? 1 : 3));
+        s_ext.reserved[0] = (uint8_t)((cpu_store == 240) ? 2
+                                      : (cpu_store == 160 ? 1 : 3));
     }
     s_ext.utc_min = s_utc_min;
     s_ext.reserved2[0] = (uint8_t)((s_follow_browser ? 1u : 0u) |
@@ -256,9 +265,13 @@ void restore_settings(const storage_settings_t *cfg)
         }
         battery_set_calibration(s_batt_cal_mv);
     }
-    /* 0(미저장)/1 = 160 MHz 기본, 2 = 240, 3 = 80 */
-    s_cpu_saved = (s_ext.reserved[0] == 2) ? 240
-                : (s_ext.reserved[0] == 3) ? 80 : 160;
+    /* 0(미저장·구버전 80 표기 포함)/1 = 160 MHz 기본, 2 = 240, 3 = 80.
+       알 수 없는 값도 160 으로 안전하게 접는다 (80/160/240 선택은 유지). */
+    {
+        uint8_t raw = s_ext.reserved[0];
+        int saved = (raw == 2) ? 240 : (raw == 3) ? 80 : 160;
+        s_cpu_saved = cpu_sanitize(saved);
+    }
     s_cpu_mhz = s_power_save ? 80 : s_cpu_saved;
     s_wifi_mode = (s_ext.wifi_mode <= 2) ? s_ext.wifi_mode : 0;
     snprintf(s_wifi_ssid, sizeof(s_wifi_ssid), "%s", s_ext.wifi_ssid);

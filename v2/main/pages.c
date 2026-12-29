@@ -58,6 +58,8 @@
 #include "ui_files.h"
 #include "wifi_ui.h"
 #include "ui_queue.h"
+#include "ui_quick.h"
+#include "ui_lang.h"
 
 void page_radio(void)
 {
@@ -65,6 +67,7 @@ void page_radio(void)
     s_ui.seek_mode = false;
     s_ui.list_mode = false;
     s_nav_ms = now_ms();
+    ui_invalidate();          /* 이전 화면/팝업/토스트 잔상 제거 */
     ui_draw_all(&s_ui);
 }
 
@@ -96,6 +99,7 @@ void page_redraw(void)
    화면이 라디오로 바뀌어 버린다.) */
 void page_restore(void)
 {
+    ui_invalidate();
     switch (s_hmi) {
     case HMI_TUNE:
     case HMI_SEEK:
@@ -148,6 +152,15 @@ void page_restore(void)
     case HMI_FILES_LUA:
         files_lua_redraw();
         break;
+    case HMI_FILES_ACTION:
+        files_action_draw();
+        break;
+    case HMI_QUICK:
+        quick_draw();
+        break;
+    case HMI_LANG:
+        lang_redraw();
+        break;
     case HMI_SPLASH:
         open_splash_app();
         break;
@@ -199,6 +212,7 @@ void app_open_clock(void)
     s_hold_ring = false;
     s_hmi = HMI_CLOCK;
     s_nav_ms = now_ms();
+    ui_invalidate();
     ui_draw_clock(&s_ui);
 }
 
@@ -303,6 +317,12 @@ void ui_refresh_top(void)
         break;
     case HMI_FILES_LUA:
         files_lua_redraw();
+        break;
+    case HMI_FILES_ACTION:
+        files_action_draw();
+        break;
+    case HMI_QUICK:
+        quick_draw();
         break;
     case HMI_SPLASH:
         open_splash_app();

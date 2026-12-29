@@ -45,7 +45,7 @@ const char *files_dir(void)
 static void reload(void)
 {
     s_count = flashfs_list(s_dir, s_list, FLASHFS_MAX_ENTRIES);
-    int rows = s_count + (s_dir[0] ? 1 : 0);
+    int rows = s_count + (s_dir[0] ? 1 : 0) + 1;
     if (s_cur >= rows) {
         s_cur = rows > 0 ? rows - 1 : 0;
     }
@@ -73,6 +73,17 @@ static void path_of(int idx, char *out, size_t n)
     } else {
         snprintf(out, n, "%s", name);
     }
+}
+
+/* 목록 행 수: (상위 폴더 "..") + 파일/폴더 + 맨 아래 "New folder" */
+static int list_rows(void)
+{
+    return s_count + (s_dir[0] ? 1 : 0) + 1;
+}
+
+static bool idx_is_newfolder(int idx)
+{
+    return idx == list_rows() - 1;
 }
 
 static bool entry_is_txt(const char *name)
@@ -120,6 +131,13 @@ static void files_apply_layout(const char *path)
         files_draw();
         return;
     }
+    /* malformed/거대 파일 방어: /flash/ui 매핑 전에 크기부터 확인한다 */
+    int fsz = flashfs_size(path);
+    if (fsz <= 0 || fsz > UI_RUNTIME_MAX_FILE) {
+        toast("LAYOUT TOO BIG");
+        files_draw();
+        return;
+    }
     bool ok = false;
     if (strncmp(path, "ui/", 3) == 0) {
         ok = ui_runtime_activate(name);
@@ -132,7 +150,8 @@ static void files_apply_layout(const char *path)
             return;
         }
         size_t len = 0;
-        if (flashfs_read_file(path, text, UI_RUNTIME_MAX_FILE, &len) && len > 0) {
+        if (flashfs_read_file(path, text, UI_RUNTIME_MAX_FILE, &len) &&
+            len > 0 && len == (size_t)fsz) {
             ok = ui_runtime_save(name, text, len, true) &&
                  ui_runtime_activate(name);
         }
@@ -171,7 +190,7 @@ static void files_draw(void)
     flashfs_info(&tot, &used);
 
     int base = s_dir[0] ? 1 : 0;
-    int rows = s_count + base;
+    int rows = list_rows();
     for (int i = 0; i < FILES_ROWS; ++i) {
         int idx = s_top + i;
         if (idx >= rows || idx < 0) {
@@ -188,7 +207,10 @@ static void files_draw(void)
         const char *label;
         bool dir = false;
         uint32_t size = 0;
-        if (base && idx == 0) {
+        bool newfold = idx_is_newfolder(idx);
+        if (newfold) {
+            label = "New folder";
+        } else if (base && idx == 0) {
             label = "..";
             dir = true;
         } else {
@@ -198,26 +220,35 @@ static void files_draw(void)
         }
 
         /* 아이콘: 폴더는 사각, Lua 는 재생 삼각형, 그 외는 선 */
-        if (base && idx == 0) {
+        if (newfold) {
+            display_fill_round_rect(16, (int16_t)(y + 7), 18, 16, 4,
+                                    cur ? UI_ACC_HI : UI_ACCENT_ALT_BG);
+            display_fill_rect(24, (int16_t)(y + 11), 2, 8,
+                              cur ? UI_ON_ACC : UI_ACCENT_ALT);
+            display_fill_rect(21, (int16_t)(y + 14), 8, 2,
+                              cur ? UI_ON_ACC : UI_ACCENT_ALT);
+        } else if (base && idx == 0) {
             display_draw_line(18, (int16_t)(y + 14), 26, (int16_t)(y + 8),
                               cur ? UI_ACC_HI : UI_MUTED);
             display_draw_line(18, (int16_t)(y + 14), 26, (int16_t)(y + 20),
                               cur ? UI_ACC_HI : UI_MUTED);
         } else if (dir) {
             display_fill_round_rect(16, (int16_t)(y + 9), 16, 12, 3,
-                                    cur ? UI_ACC_HI : UI_GOLD);
+                                    cur ? UI_ACC_HI : UI_ACC);
             display_fill_round_rect(16, (int16_t)(y + 6), 8, 5, 2,
-                                    cur ? UI_ACC_HI : UI_GOLD);
+                                    cur ? UI_ACC_HI : UI_ACC);
         } else {
             display_draw_round_rect(17, (int16_t)(y + 7), 12, 16, 3,
                                     cur ? UI_ACC_HI : UI_MUTED);
         }
 
         char name[40];
-        fit_text(name, sizeof(name), label, DISPLAY_FONT_SMALL, 190);
+        fit_text(name, sizeof(name), newfold ? tr("New folder") : label,
+                 DISPLAY_FONT_SMALL, 190);
         display_draw_text(40, (int16_t)(y + 5), name, DISPLAY_FONT_SMALL,
-                          cur ? UI_FG : UI_FG, fill, DISPLAY_DATUM_TL);
-        if (!dir) {
+                          (cur || newfold) ? UI_FG : UI_FG, fill,
+                          DISPLAY_DATUM_TL);
+        if (!dir && !newfold) {
             char sb[12];
             fmt_size(size, sb, sizeof(sb));
             display_draw_text(UI_W - 16, (int16_t)(y + 8), sb,
@@ -232,12 +263,12 @@ static void files_draw(void)
     display_draw_text(UI_W / 2, UI_H - 10, foot, DISPLAY_FONT_TINY, UI_MUTED,
                       UI_BG, DISPLAY_DATUM_TC);
     if (s_files_mode == 0) {
-        display_draw_text(UI_W / 2, UI_H - 19,
-                          tr("turn: move   press: open   hold: back"),
+        display_draw_text(UI_W / 2, UI_H - 21,
+                          tr("turn: move   press: actions   hold: back"),
                           DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
                           DISPLAY_DATUM_TC);
     } else {
-        display_draw_text(UI_W / 2, UI_H - 19,
+        display_draw_text(UI_W / 2, UI_H - 21,
                           s_files_mode == 1 ? "pick a file to rename"
                                             : "pick a file to delete",
                           DISPLAY_FONT_TINY, UI_WARN, UI_BG,
@@ -271,7 +302,7 @@ static void set_dir(const char *d)
 
 void files_move(int d)
 {
-    int rows = s_count + (s_dir[0] ? 1 : 0);
+    int rows = list_rows();
     if (rows <= 0) {
         return;
     }
@@ -313,7 +344,9 @@ void files_open_keypad(int kind)
     s_kp.title = kind == 0 ? "NEW FOLDER" : "RENAME";
     s_kp.subtitle = s_dir;
     if (kind == 1 && s_pending[0]) {
-        snprintf(s_kp.text, sizeof(s_kp.text), "%s", s_pending);
+        const char *bs = strrchr(s_pending, '/');
+        bs = bs ? bs + 1 : s_pending;
+        snprintf(s_kp.text, sizeof(s_kp.text), "%s", bs);
         s_kp.len = (int)strlen(s_kp.text);
     }
     s_hmi = HMI_KEYPAD;
@@ -358,28 +391,251 @@ static void confirm_draw(void)
     ui_draw_confirm(tr("Delete"), msg, s_confirm_yes);
 }
 
+/* --------------------------------------------------- 항목 동작 시트
+ * 파일/폴더를 누르면 컨텍스트 시트가 열린다:
+ *   .lua    : Run / Language pack / Rename / Delete / Back
+ *   .layout : Apply / Rename / Delete / Back
+ *   .txt    : View / Rename / Delete / Back
+ *   폴더    : Open / Rename / Delete / Back
+ *   기타    : Rename / Delete / Back
+ * 상단바는 시트 위에 고정되고, 닫으면 목록을 통째로 다시 그린다.
+ */
+enum {
+    FA_RUN = 0, FA_LANG, FA_APPLY, FA_VIEW, FA_OPEN,
+    FA_RENAME, FA_DELETE, FA_BACK
+};
+
+static char    s_act_path[128];
+static char    s_act_title[48];
+static char    s_act_sub[64];
+static uint8_t s_act_ids[5];
+static int     s_act_n;
+static int     s_act_cur;
+
+static void act_add(uint8_t id, const char *label)
+{
+    if (s_act_n < 5) {
+        (void)label;
+        s_act_ids[s_act_n++] = id;
+    }
+}
+
+static const char *act_label(uint8_t id)
+{
+    switch (id) {
+    case FA_RUN:    return "Run";
+    case FA_LANG:   return "Language pack";
+    case FA_APPLY:  return "Apply";
+    case FA_VIEW:   return "View";
+    case FA_OPEN:   return "Open";
+    case FA_RENAME: return "Rename";
+    case FA_DELETE: return "Delete";
+    default:        return "Back";
+    }
+}
+
+static void files_action_open_current(void)
+{
+    int base = s_dir[0] ? 1 : 0;
+    path_of(s_cur, s_act_path, sizeof(s_act_path));
+    const flashfs_entry_t *en = &s_list[s_cur - base];
+    snprintf(s_act_title, sizeof(s_act_title), "%s", en->name);
+    const char *basep = strrchr(s_act_path, '/');
+    if (basep) {
+        snprintf(s_act_sub, sizeof(s_act_sub), "/flash/%.*s",
+                 (int)(basep - s_act_path), s_act_path);
+    } else {
+        snprintf(s_act_sub, sizeof(s_act_sub), "/flash");
+    }
+    s_act_n = 0;
+    s_act_cur = 0;
+    if (en->dir) {
+        act_add(FA_OPEN, NULL);
+        act_add(FA_RENAME, NULL);
+        act_add(FA_DELETE, NULL);
+        act_add(FA_BACK, NULL);
+    } else if (entry_is_lua(en->name)) {
+        act_add(FA_RUN, NULL);
+        act_add(FA_LANG, NULL);
+        act_add(FA_RENAME, NULL);
+        act_add(FA_DELETE, NULL);
+        act_add(FA_BACK, NULL);
+    } else if (entry_is_layout(en->name)) {
+        act_add(FA_APPLY, NULL);
+        act_add(FA_RENAME, NULL);
+        act_add(FA_DELETE, NULL);
+        act_add(FA_BACK, NULL);
+    } else if (entry_is_txt(en->name)) {
+        act_add(FA_VIEW, NULL);
+        act_add(FA_RENAME, NULL);
+        act_add(FA_DELETE, NULL);
+        act_add(FA_BACK, NULL);
+    } else {
+        act_add(FA_RENAME, NULL);
+        act_add(FA_DELETE, NULL);
+        act_add(FA_BACK, NULL);
+    }
+    s_hmi = HMI_FILES_ACTION;
+    s_nav_ms = now_ms();
+    files_action_draw();
+}
+
+void files_action_draw(void)
+{
+    display_fill_screen(UI_BG);
+
+    int n = s_act_n > 0 ? s_act_n : 1;
+    int h = 30 + n * 21 + 4;
+    int y0 = (UI_H - h) / 2;
+    if (y0 < 20) {
+        y0 = 20;        /* 상단바(0..17)를 가리지 않는다 */
+    }
+    const int x = 34;
+    const int w = 252;
+    display_fill_round_rect(x, (int16_t)y0, w, (uint16_t)h, 16, UI_PANEL);
+    display_draw_round_rect(x, (int16_t)y0, w, (uint16_t)h, 16, UI_LINE);
+
+    char tb[44];
+    fit_text(tb, sizeof(tb), s_act_title, DISPLAY_FONT_SMALL, w - 28);
+    display_draw_text(UI_W / 2, (int16_t)(y0 + 3), tb, DISPLAY_FONT_SMALL,
+                      UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
+    char sb[44];
+    fit_text(sb, sizeof(sb), s_act_sub, DISPLAY_FONT_TINY, w - 28);
+    display_draw_text(UI_W / 2, (int16_t)(y0 + 19), sb, DISPLAY_FONT_TINY,
+                      UI_MUTED, UI_PANEL, DISPLAY_DATUM_TC);
+
+    for (int i = 0; i < s_act_n; ++i) {
+        int y = y0 + 32 + i * 21;
+        bool on = (i == s_act_cur);
+        uint16_t bg = on ? UI_ACC : UI_CELL;
+        display_fill_round_rect(44, (int16_t)y, 232, 19, 9, bg);
+        if (!on) {
+            display_draw_round_rect(44, (int16_t)y, 232, 19, 9, UI_LINE);
+        }
+        const char *lb = act_label(s_act_ids[i]);
+        char lbuf[24];
+        fit_text(lbuf, sizeof(lbuf), tr(lb), DISPLAY_FONT_SMALL, 212);
+        display_draw_text(UI_W / 2, (int16_t)(y + 1), lbuf, DISPLAY_FONT_SMALL,
+                          on ? UI_ON_ACC : UI_FG, bg, DISPLAY_DATUM_TC);
+    }
+
+    display_draw_text(UI_W / 2, UI_H - 10,
+                      "turn: select   press: ok   hold: back",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    ui_topbar_draw(tr("Files"), s_act_sub);
+}
+
+void files_action_move(int d)
+{
+    if (s_act_n <= 0) {
+        return;
+    }
+    s_act_cur = (s_act_cur + d + s_act_n) % s_act_n;
+    files_action_draw();
+}
+
+void files_action_back(void)
+{
+    files_open(0);
+}
+
+void files_action_ok(void)
+{
+    if (s_act_n <= 0) {
+        files_open(0);
+        return;
+    }
+    uint8_t id = s_act_ids[s_act_cur];
+    switch (id) {
+    case FA_RUN:
+        if (addons_run_path(s_act_path)) {
+            s_hmi = HMI_LUA;
+            display_fill_screen(UI_BG);
+            display_flush();
+            return;
+        }
+        toast(addons_last_error());
+        files_open(0);
+        return;
+    case FA_LANG: {
+        char code[8];
+        if (lang_install_file(s_act_path, code, sizeof(code))) {
+            char msg[24];
+            snprintf(msg, sizeof(msg), "LANG %s", code);
+            toast(msg);
+        } else {
+            toast(tr("Language pack failed"));
+        }
+        files_open(0);
+        return;
+    }
+    case FA_APPLY:
+        files_apply_layout(s_act_path);
+        return;
+    case FA_VIEW:
+        files_view_open(s_act_path);
+        return;
+    case FA_OPEN:
+        set_dir(s_act_path);
+        files_open(0);
+        return;
+    case FA_RENAME: {
+        const char *name = strrchr(s_act_path, '/');
+        name = name ? name + 1 : s_act_path;
+        snprintf(s_pending, sizeof(s_pending), "%s", s_act_path);
+        (void)name;
+        files_open_keypad(1);
+        return;
+    }
+    case FA_DELETE:
+        snprintf(s_pending, sizeof(s_pending), "%s", s_act_path);
+        s_confirm_yes = false;
+        s_hmi = HMI_FILES_CONFIRM;
+        confirm_draw();
+        return;
+    case FA_BACK:
+    default:
+        files_open(0);
+        return;
+    }
+}
+
 void files_press(void)
 {
     int base = s_dir[0] ? 1 : 0;
-    int rows = s_count + base;
+    int rows = list_rows();
     if (rows <= 0) {
         return;
     }
-    char path[128];
-    if (base && s_cur == 0) {
-        files_back();
-        return;
+    if (s_cur >= rows) {
+        s_cur = rows - 1;
     }
-    path_of(s_cur, path, sizeof(path));
-
-    if (s_files_mode == 2) {          /* 삭제: 확인 시트 */
+    if (s_files_mode == 2) {          /* (레거시) 삭제 모드 */
+        if (base && s_cur == 0) {
+            files_back();
+            return;
+        }
+        if (idx_is_newfolder(s_cur)) {
+            return;
+        }
+        char path[128];
+        path_of(s_cur, path, sizeof(path));
         snprintf(s_pending, sizeof(s_pending), "%s", path);
         s_confirm_yes = false;
         s_hmi = HMI_FILES_CONFIRM;
         confirm_draw();
         return;
     }
-    if (s_files_mode == 1) {          /* 이름 변경: 키패드 */
+    if (s_files_mode == 1) {          /* (레거시) 이름 변경 모드 */
+        if (base && s_cur == 0) {
+            files_back();
+            return;
+        }
+        if (idx_is_newfolder(s_cur)) {
+            return;
+        }
+        char path[128];
+        path_of(s_cur, path, sizeof(path));
         snprintf(s_pending, sizeof(s_pending), "%s", path);
         const char *name = s_list[s_cur - base].name;
         snprintf(s_kp.text, sizeof(s_kp.text), "%s", name);
@@ -387,27 +643,18 @@ void files_press(void)
         return;
     }
 
-    /* 둘러보기 */
-    if (s_list[s_cur - base].dir) {
-        set_dir(path);
-        files_draw();
+    /* 목록 맨 아래: New folder (기존 키패드 방식 그대로) */
+    if (idx_is_newfolder(s_cur)) {
+        files_open_keypad(0);
         return;
     }
-    const char *name = s_list[s_cur - base].name;
-    if (entry_is_txt(name)) {
-        files_view_open(path);
+    /* ".." 행: 바로 상위 폴더로 */
+    if (base && s_cur == 0) {
+        files_back();
         return;
     }
-    if (entry_is_lua(name)) {
-        files_lua_open(path);
-        return;
-    }
-    if (entry_is_layout(name)) {
-        files_apply_layout(path);
-        return;
-    }
-    toast("NOT RUNNABLE");
-    files_draw();
+    /* 파일/폴더: 실행·적용·열기 + 이름 변경 + 삭제 + 뒤로 시트 */
+    files_action_open_current();
 }
 
 /* ------------------------------------------------------ .lua 선택 시트

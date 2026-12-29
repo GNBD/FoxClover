@@ -69,36 +69,33 @@ extern const char *const QA_LABELS[];
 #define HDR_LINE_Y   16
 #define META_CLEAR_W 104
 
-/* 메인 화면 세로 배분 (320x170)
+/* 메인 화면 세로 배분 (320x170) — 하이브리드(읽기 전용)
  *   0..16   상단 바 (시계 / 배터리 / 링크)
- *   18..43  칩 5개 (BAND MODE BW STEP VOL)
- *   45..103 히어로 카드 (STEREO, 큰 주파수, 모드 알약, RDS/EiBi 줄)
- *   104..135 RSSI / SNR 미터
- *   136..149 주파수 눈금 자
- *   150..168 하단 실제 값 스트립 */
-#define CHIP_Y       18
-#define CHIP_H       26
+ *   20..38  상태 알약 (MODE / STEREO / BW / STEP / VOL)
+ *   42..118 히어로: 큰 주파수 + 단위, AFC 알약, RDS/EiBi 방송국 줄
+ *  118..170 RSSI/SNR 얇은 막대 + 주파수 눈금 자 + 하단 안내 한 줄 */
+#define STATUS_Y     20
+#define STATUS_H     18
 
-#define HERO_X       6
-#define HERO_Y       45
-#define HERO_W       308
-#define HERO_H       58
+#define CHIP_Y       18   /* 레벨 슬라이더(볼륨/밝기)가 덮는 줄 */
+#define CHIP_H       22
 
-#define META_Y       92
-#define META_H       16
+#define HERO_X       12
+#define HERO_Y       42
+#define HERO_W       (UI_W - 24)
+#define HERO_H       76
 
-#define SIG_X        6
-#define SIG_Y        104
-#define SIG_W        308
-#define SIG_H        32
-
-#define RULER_Y      136
-#define RULER_H      14
-#define STRIP_Y      150
-#define STRIP_H      18
-
-#define RDS_Y        87
+#define RDS_Y        102
 #define RDS_H        16
+
+#define SIG_X        12
+#define SIG_Y        118
+#define SIG_W        (UI_W - 24)
+#define SIG_H        (UI_H - SIG_Y)
+
+#define RULER_Y      144
+#define RULER_H      12
+#define CUE_Y        159
 
 #define CP_W         224
 

@@ -117,12 +117,12 @@ static void lang_draw_grid(int cur, int step, int total)
     if (total > 0) {
         char b[24];
         snprintf(b, sizeof(b), "%d/%d", step, total);
-        display_draw_text(UI_W - 6, UI_H - 9, b, DISPLAY_FONT_TINY, UI_ACC_HI,
+        display_draw_text(UI_W - 6, UI_H - 10, b, DISPLAY_FONT_TINY, UI_ACC_HI,
                           UI_BG, DISPLAY_DATUM_TR);
-        display_draw_text(6, UI_H - 9, tr("turn: select   press: ok"),
+        display_draw_text(6, UI_H - 10, tr("turn: select   press: ok"),
                           DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
     } else {
-        display_draw_text(UI_W / 2, UI_H - 9,
+        display_draw_text(UI_W / 2, UI_H - 10,
                           tr("turn: select   press: ok   hold: back"),
                           DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     }

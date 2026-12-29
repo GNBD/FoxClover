@@ -110,6 +110,10 @@ esp_err_t display_fill_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
 esp_err_t display_draw_rgb565(int16_t x, int16_t y, uint16_t w, uint16_t h,
                               const uint16_t *data);
 
+/** @brief 4bpp alpha mask (rows padded to whole bytes), blended fg onto bg */
+esp_err_t display_draw_aa_mask(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                               const uint8_t *mask, uint16_t fg, uint16_t bg);
+
 /** @brief QR 코드를 지정한 배율/색상으로 그립니다. */
 esp_err_t display_draw_qr(const char *text, int16_t x, int16_t y,
                           uint8_t scale, uint16_t fg_rgb565,

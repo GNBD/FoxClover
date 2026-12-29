@@ -87,7 +87,7 @@ void ui_draw_clock(const ui_state_t *s)
     if (display_text_width(s->clock, f) > 300) {
         f = DISPLAY_FONT_DIGIT;
     }
-    display_draw_text(UI_W / 2, 38, s->clock, f, UI_FG, UI_BG,
+    display_draw_text(UI_W / 2, 34, s->clock, f, UI_FG, UI_BG,
                       DISPLAY_DATUM_TC);
 
     if (s->date[0]) {
@@ -290,11 +290,11 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
     if (display_text_width(temp, tf) > 128) {
         tf = DISPLAY_FONT_TEXT48;
     }
-    display_draw_text(254, 36, temp, tf, UI_FG, UI_BG, DISPLAY_DATUM_TC);
+    display_draw_text(254, 32, temp, tf, UI_FG, UI_BG, DISPLAY_DATUM_TC);
 
     char line[48];
     fit_text(line, sizeof(line), cond ? cond : "", DISPLAY_FONT_SMALL, 124);
-    display_draw_text(254, 88, line, DISPLAY_FONT_SMALL, UI_ACC_HI, UI_BG,
+    display_draw_text(254, 90, line, DISPLAY_FONT_SMALL, UI_ACC_HI, UI_BG,
                       DISPLAY_DATUM_TC);
 
     snprintf(line, sizeof(line), "FEELS %s", feels && feels[0] ? feels : "-");

@@ -59,6 +59,7 @@
 #include "ui_files.h"
 #include "ui_addons.h"
 #include "ui_lang.h"
+#include "ui_quick.h"
 #include "wifi_ui.h"
 
 static int freq_digit_count(void)
@@ -139,60 +140,6 @@ void remote_tune_step(int steps)
     }
 }
 
-/* 메인 화면 상단 칩 선택 (0=튜닝, 1..5=칩). v1 과 같은 짧은 누름 동작. */
-static void tile_focus_adjust(int d)
-{
-    int slot = mode_slot(s_ui.mode);
-    if (s_quick_cursor != 5) {
-        s_vol_osd = false;
-    }
-    switch (s_quick_cursor) {
-    case 1: {  /* BAND */
-        int n = (int)band_count;
-        set_band((s_ui.band_idx + d + n) % n);
-        break;
-    }
-    case 2: {  /* MODE */
-        int n = (band_table[s_ui.band_idx].default_mode == RADIO_MODE_FM)
-                    ? 1 : 3;
-        int cur = opt_sel(HMI_MENU, RM_MODE);
-        opt_apply(HMI_MENU, RM_MODE, (cur + d + n) % n);
-        break;
-    }
-    case 3: {  /* BW */
-        int n = bw_max() + 1;
-        int cur = opt_sel(HMI_MENU, RM_BW);
-        opt_apply(HMI_MENU, RM_BW, (cur + d + n) % n);
-        break;
-    }
-    case 4: {  /* STEP */
-        int n = step_count(slot) + 1;
-        int cur = opt_sel(HMI_MENU, RM_STEP);
-        opt_apply(HMI_MENU, RM_STEP, (cur + d + n) % n);
-        break;
-    }
-    case 5: {  /* VOL: 상단 가로 슬라이더 오버레이 */
-        int32_t v = accel_counts(d);
-        if (v == 0) { v = d; }
-        audio_change_volume((int8_t)(v > 127 ? 127 : (v < -127 ? -127 : v)));
-        s_ui.volume = audio_get_volume();
-        s_vol_ms = now_ms();
-        s_vol_osd = true;
-        mark_change();
-        if (s_hmi != HMI_VOL && s_hmi != HMI_BRT) {
-            slider_volume_draw(&s_ui);
-            s_nav_ms = now_ms();
-            return;
-        }
-        break;
-    }
-    default:
-        break;
-    }
-    s_nav_ms = now_ms();
-    ui_draw_all(&s_ui);
-}
-
 void on_encoder(int d)
 {
     if (d == 0) {
@@ -218,10 +165,6 @@ void on_encoder(int d)
         return;
     }
     if ((int32_t)(now - s_input_lock) < 0) {
-        return;
-    }
-    if (s_hmi == HMI_TUNE && s_quick_cursor > 0) {
-        tile_focus_adjust(d);
         return;
     }
     if (s_hmi == HMI_TUNE && !s_seeking && s_radio_ok && s_ats != ATS_SEEK) {
@@ -347,6 +290,14 @@ void on_encoder(int d)
     case HMI_FILES_LUA:
         s_nav_ms = now;
         files_lua_move(d);
+        break;
+    case HMI_FILES_ACTION:
+        s_nav_ms = now;
+        files_action_move(d);
+        break;
+    case HMI_QUICK:
+        s_nav_ms = now;
+        quick_move(d);
         break;
     case HMI_ADDON_SET:
         s_nav_ms = now;
@@ -498,6 +449,22 @@ void on_button(bool long_press)
         } else {
             s_digit_mode = false;
             ui_draw_radio_freq(&s_ui);
+        }
+        return;
+    }
+    if (s_hmi == HMI_QUICK) {
+        if (long_press) {
+            quick_back();
+        } else {
+            quick_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_FILES_ACTION) {
+        if (long_press) {
+            files_action_back();
+        } else {
+            files_action_ok();
         }
         return;
     }
@@ -705,17 +672,13 @@ void on_button(bool long_press)
             ui_draw_all(&s_ui);
             return;
         }
+        s_quick_cursor = 0;
         if (long_press) {
-            /* 길게: 상단 칩 선택을 닫고 5x2 설정 메뉴로 */
-            if (s_quick_cursor != 0) {
-                s_quick_cursor = 0;
-            }
-            page_menu();
+            /* 길게: 세로 퀵 리스트 팝업 */
+            quick_open();
         } else {
-            /* 짧게: BAND -> MODE -> BW -> STEP -> VOL -> 튜닝 */
-            s_quick_cursor = (s_quick_cursor + 1) % 6;
-            s_nav_ms = now;
-            ui_draw_all(&s_ui);
+            /* 짧게: 3x2 설정 메뉴 (메인 화면은 읽기 전용) */
+            page_menu();
         }
         break;
     case HMI_VOL:
@@ -791,11 +754,13 @@ void on_button(bool long_press)
     case HMI_FILES:
     case HMI_FILES_CONFIRM:
     case HMI_FILES_LUA:
+    case HMI_FILES_ACTION:
     case HMI_ADDON_SET:
     case HMI_LANG:
     case HMI_LUA:
     case HMI_WIFI_SAVED:
     case HMI_FILES_VIEW:
+    case HMI_QUICK:
         break;
     }
 }

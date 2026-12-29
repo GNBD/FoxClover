@@ -230,7 +230,7 @@ void ui_draw_eibi_view(int cursor, int top, int total)
 
     ui_draw_eibi_clock();
 
-    display_draw_text(8, UI_H - 8, "turn: page   press: back",
+    display_draw_text(8, UI_H - 10, "turn: page   press: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
 }
 
@@ -267,7 +267,7 @@ void ui_draw_splash_app(int cursor, bool on, int mode, const char *callsign,
                           DISPLAY_DATUM_TR);
     }
 
-    display_draw_text(UI_W / 2, UI_H - 9,
+    display_draw_text(UI_W / 2, UI_H - 10,
                       "turn: select   press: ok   hold: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
@@ -319,7 +319,7 @@ void ui_draw_confirm(const char *title, const char *msg, bool yes)
             display_draw_round_rect((int16_t)x, 96, 104, 22, 10, UI_LINE);
         }
         display_draw_text((int16_t)(x + 52), 102, opts[i], DISPLAY_FONT_SMALL,
-                          cur ? 0xFFFF : UI_FG, cur ? UI_ACC : UI_CELL,
+                          cur ? UI_ON_ACC : UI_FG, cur ? UI_ACC : UI_CELL,
                           DISPLAY_DATUM_TC);
     }
 
@@ -368,7 +368,7 @@ void ui_draw_choice(const char *title, const char *sub,
         }
         /* 알약 높이 22px - 글자 16px → 위에서 3px 들어간 중앙 */
         display_draw_text(UI_W / 2, (int16_t)(y + 3), tr(opts[i]),
-                          DISPLAY_FONT_SMALL, on ? 0xFFFF : UI_FG,
+                          DISPLAY_FONT_SMALL, on ? UI_ON_ACC : UI_FG,
                           on ? UI_ACC : UI_CELL, DISPLAY_DATUM_TC);
     }
 
@@ -437,8 +437,8 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 1) {
         about_mark(UI_W / 2, 46);
-        display_draw_text(UI_W / 2, 64, "MINI-RADIO FIRMWARE",
-                          DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
+        display_draw_text(UI_W / 2, 64, "FoxClover",
+                          DISPLAY_FONT_SMALL, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TC);
         display_fill_rect(64, 78, 192, 1, UI_LINE);
 

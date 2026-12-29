@@ -103,7 +103,11 @@ typedef enum {
     HMI_FILES, HMI_FILES_CONFIRM, HMI_LANG, HMI_LUA,
     HMI_DECODE_CFG, HMI_WIFI_SAVED, HMI_FILES_VIEW, HMI_ADDON_SET, HMI_DECODE_MENU,
     /* Files 에서 .lua 를 골랐을 때: 실행 / 언어팩 / 뒤로 */
-    HMI_FILES_LUA
+    HMI_FILES_LUA,
+    /* 메인에서 길게 누르기: 세로 퀵 리스트 */
+    HMI_QUICK,
+    /* Files 목록에서 항목을 눌렀을 때: 실행/적용 + 이름 변경 + 삭제 + 뒤로 */
+    HMI_FILES_ACTION
 } hmi_t;
 
 /* 퀵 메뉴 동작 */
@@ -383,6 +387,7 @@ bool toast_active(void);
 void toast_redraw(void);
 void toast_keep(void);
 void toast_restore_bg(void);
+void toast_forget_bg(void);
 esp_err_t radio_set_volume(void);
 int mode_dsp_slot(radio_mode_t m);
 void dsp_apply(void);

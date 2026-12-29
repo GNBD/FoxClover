@@ -56,7 +56,9 @@
 #include "hmi.h"
 #include "ble.h"
 #include "ui_shell.h"
+#include "ui_quick.h"
 static bool s_opt_force_radio;
+static bool s_opt_from_quick;   /* 퀵 리스트에서 옵션 시트를 연 경우 */
 
 /* ---- 테마: 단일 Slate(다크) 테마 ----
    저장값은 예전 NVS 비트(flags[6:4])와 호환된다. 커스텀 레이아웃(6)만 예외로
@@ -818,6 +820,7 @@ void options_open(int page, int item)
     s_hold_ring = false;
     s_opt_page = page;
     s_opt_item = item;
+    s_opt_from_quick = (s_hmi == HMI_QUICK);
     s_hmi = HMI_OPT;
     s_nav_ms = now_ms();
     s_input_lock = now_ms() + 300;
@@ -1271,6 +1274,14 @@ void options_close(bool apply)
     }
     if (s_opt_page == HMI_MENU && s_opt_item == RM_ATS && apply) {
         /* ATS 선택 시 실제 시작/목록으로 화면 전환 */
+        return;
+    }
+    if (s_opt_from_quick) {
+        /* 퀵 리스트에서 연 옵션 시트: 닫으면 퀵 리스트로 되돌아간다 */
+        s_opt_from_quick = false;
+        s_hmi = HMI_QUICK;
+        s_nav_ms = now_ms();
+        quick_redraw();
         return;
     }
     /* 옵션 시트를 닫으면 새 셸 안에서 원래 화면으로 돌아간다

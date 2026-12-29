@@ -290,6 +290,8 @@ static void setup_lang_step(int step, int total)
                 uint32_t t0 = now_ms();
                 while ((now_ms() - t0) < 800u) {
                     setup_service();
+                    toast_redraw();
+                    display_flush();
                     vTaskDelay(pdMS_TO_TICKS(20));
                 }
             }

@@ -113,7 +113,7 @@ void ui_draw_options(const ui_options_t *o)
             display_fill_round_rect((int16_t)(x + 8), (int16_t)ry,
                                     OPT_OV_W - 16, OPT_OV_RH - 3, 9, bg);
         }
-        uint16_t fg = cur ? 0xFFFF : UI_FG;
+        uint16_t fg = cur ? UI_ON_ACC : UI_FG;
         const char *lbl = o->labels[idx];
         const char *tab = lbl ? strchr(lbl, '\t') : NULL;
         if (tab) {
@@ -131,7 +131,7 @@ void ui_draw_options(const ui_options_t *o)
                               DISPLAY_DATUM_TL);
             display_draw_text((int16_t)(x + OPT_OV_W - 26), (int16_t)(ry + 9),
                               right, DISPLAY_FONT_TINY,
-                              cur ? 0xFFFF : UI_MUTED, bg,
+                              cur ? UI_ON_ACC : UI_MUTED, bg,
                               DISPLAY_DATUM_TR);
         } else {
             fit_text(buf, sizeof(buf), lbl, DISPLAY_FONT_SMALL,
@@ -142,7 +142,7 @@ void ui_draw_options(const ui_options_t *o)
         }
         if (idx == o->cursor) {
             display_fill_round_rect((int16_t)(x + OPT_OV_W - 22),
-                                    (int16_t)(ry + 7), 8, 8, 4, 0xFFFF);
+                                    (int16_t)(ry + 7), 8, 8, 4, UI_ON_ACC);
         } else if (idx == o->sel) {
             display_fill_round_rect((int16_t)(x + OPT_OV_W - 21),
                                     (int16_t)(ry + 8), 6, 6, 3, UI_OK);
@@ -202,7 +202,7 @@ void ui_draw_card_list(const char *title, const ui_list_t *l,
     }
 
     if (hint) {
-        display_draw_text(UI_W / 2, UI_H - 9, hint, DISPLAY_FONT_TINY,
+        display_draw_text(UI_W / 2, UI_H - 10, hint, DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     }
 }
@@ -265,7 +265,7 @@ void ui_draw_keypad(const ui_keypad_t *k)
             display_draw_round_rect((int16_t)x, (int16_t)y, 29, 21, 6, UI_ACC);
         }
         char b[2] = { ui_keypad_char(idx, k->shift, k->sym), 0 };
-        display_draw_text((int16_t)(x + 14), (int16_t)(y + 7), b,
+        display_draw_text((int16_t)(x + 14), (int16_t)(y + 3), b,
                           DISPLAY_FONT_SMALL, cur ? UI_FG : UI_MUTED,
                           cur ? UI_HSEL : UI_CELL, DISPLAY_DATUM_TC);
     }

@@ -18,6 +18,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_littlefs.h"
 #include "app.h"
+#include "ui_asset.h"
 #include "flashfs.h"
 #include "net_bridge.h"
 
@@ -763,7 +764,8 @@ void eibi_refresh(void)
     s_ui.station = s_station[0] ? s_station : NULL;
 
     if (s_hmi == HMI_TUNE) {
-        ui_draw_all(&s_ui);
+        /* 방송국 줄은 히어로 영역에만 있다: 부분 갱신 */
+        ui_asset_freq(&s_ui);
     }
 }
 

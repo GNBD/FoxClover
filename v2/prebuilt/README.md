@@ -6,12 +6,12 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,287,744 | `4953c8ab71f06aed78efb7cee139c4379df9f486ebf5e9844f0b9abf84a27455` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,222,208 | `2f3ce9f165147c262e40ca0efebb70cdce6325503ba7f22e59561f9b542f69fd` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,594,160 | `91238d4ee0feb4a3f05ab87c00e7acc553e99b2663cc48842cda0e28589bcfad` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,528,624 | `a2be45cb27dd6b563bbf014654037f7f3fe12ce8b9ec384bfa93f9e917c775c4` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-Build number embedded in this image: `261229113012` (shown on the splash and
+Build number embedded in this image: `261229115756` (shown on the splash and
 About pages). CPU default clock: 160 MHz (80 / 160 / 240 selectable).
 
 ## Flashing
@@ -49,13 +49,24 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
 * **3x2 Settings grid** (two pages of six large tiles) with card category
   pages, option sheets and sliders; **Pro / RF** screen gathers AGC, AVC,
   De-emphasis, Soft mute, Squelch, BFO, Hi-Cut.
-* Main screen card view: top bar, five live chips (view only), hero frequency
-  card with AFC badge, RSSI/SNR meters, dial ruler, AGC/SM/AVC/SQ/de-emphasis
-  strip. Tuning redraws only the hero card and signal strip.
-* `/flash` file manager (Files): folders, `..`, `.txt` paged viewer, new
-  folder / rename via the 4x10 keypad, delete with confirm; `.lua` opens the
-  three-way sheet **Run / Language pack / Back**; `.layout` applies a runtime
-  TSV layout (copied into `/flash/ui/` if elsewhere, coordinates clamped).
+* Main screen (read-only, hybrid calm layout): fixed top bar, compact status
+  pills (mode green tint / STEREO lavender tint / bandwidth / step / volume),
+  giant HERO frequency with unit, calm AFC pill, RDS/EiBi station line, slim
+  RSSI/SNR bars, thin frequency ruler with a green needle and the cue
+  `Press: Menu · Hold: Quick`. Short press opens the 3x2 menu, long press opens
+  the vertical Quick List (1:1 encoder scroll; Volume/Brightness turn-editable,
+  enums open their option sheet). Tuning redraws only hero/signal regions.
+* 4bpp anti-aliased fonts (Liberation Sans Bold, SIL OFL 1.1; TINY/SMALL/
+  LARGE/HERO with matched ascent, cap height and baseline; Latin-1 accents;
+  CJK/Cyrillic cells resampled to the same line box) and 28x28 two-layer AA
+  menu icons (grass + lavender).
+* `/flash` file manager (Files): the Files tile opens the list immediately.
+  Clicking an entry opens a context sheet — `.lua` Run / Language pack,
+  `.layout` Apply, `.txt` View, folder Open — plus Rename, Delete (with NO/YES
+  confirm) and Back. `..` navigates up; the trailing `New folder` row keeps the
+  old keypad flow. A `.layout` applies a runtime TSV layout (copied into
+  `/flash/ui/` if elsewhere, coordinates clamped, >16 KiB rejected). Text
+  files open the paged viewer.
 * Lua 5.4.7 add-on engine: execution-only apps (`-- @name`, optional
   `-- @wifi`), exclusive mode (BLE, Wi-Fi and stream audio stopped; Wi-Fi only
   when declared). Lua heap in PSRAM only (512 KiB cap, no internal-RAM
@@ -71,7 +82,13 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
 * Weather (Open-Meteo): current, hourly, 3-day page, cached last answer,
   `http://` retry and on-screen reason (`Wi-Fi off`, `tls/conn`, `http <code>`,
   `bad json`); animation redraws the icon region only.
-* Settings: CPU 80/160/240 MHz (default 160), AGC default AUTO, De-emphasis
+* Screen transitions and language changes call `ui_invalidate()`: cancel
+  animation/toast snapshot, clear clip, fill the whole sprite and flush, then
+  the target screen redraws fully — no ghost pixels after a language switch or
+  popup exit. Toast backgrounds are captured when the toast is actually drawn
+  and re-captured automatically if the screen changed under it.
+* Settings: CPU 80/160/240 MHz (default 160; legacy/unset values sanitize to
+  160), AGC default AUTO, De-emphasis
   50/75us, FM Soft mute 0-31 dB, ATS up to 99, FM Hi-Cut, round switches,
   6-step first-boot wizard (welcome, language, time zone, Wi-Fi, unit,
   battery).

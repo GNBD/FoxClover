@@ -36,7 +36,7 @@
 #include "ui_addons.h"
 #include "ui_lang.h"
 #include "addons.h"
-#include "ui_icons.h"
+#include "ui_icons_aa.h"
 
 /* ------------------------------------------------------------------ 정의 */
 
@@ -82,7 +82,7 @@ typedef struct {
     const char *label;
     const char *tile;      /* 타일용 짧은 이름 (NULL 이면 label) */
     uint8_t     icon;
-    uint8_t     launch;    /* 1 = 타일을 누르면 바로 실행 (PG_*) */
+    uint8_t     launch;    /* 0 = 카테고리 열기, 그 외 = 바로 실행할 PG_* */
     uint8_t     count;
     const sh_entry_t *items;
 } sh_cat_t;
@@ -192,6 +192,7 @@ static const sh_entry_t R_CLOCK[] = {
 
 #define CAT(l, ic, arr) { l, NULL, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
 #define CATS(l, t, ic, arr) { l, t, ic, 0, (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
+#define CATL(l, t, ic, pg)   { l, t, ic, (uint8_t)(pg), 0, NULL }
 
 /* 3x2 그리드: 6개 x 2페이지 (12 타일). */
 static const sh_cat_t s_cats[] = {
@@ -205,7 +206,7 @@ static const sh_cat_t s_cats[] = {
     CAT("Presets", 6, R_PRESET),
     CAT("Tools",   7, R_TOOLS),
     CAT("Clock",  10, R_CLOCK),
-    CAT("Files",  14, R_FILES),
+    CATL("Files", NULL, 14, PG_FILES),
     CAT("Add-ons", 15, R_ADDONS),
 };
 #define CAT_COUNT ((int)(sizeof(s_cats) / sizeof(s_cats[0])))
@@ -496,65 +497,60 @@ static const char *entry_value(const sh_entry_t *e, char *buf, size_t n)
 
 /* -------------------------------------------------------------- 아이콘 */
 
-static void icon_circle(int cx, int cy, int r, uint16_t col)
+/* 28x28 4bpp AA 아이콘: grass(UI_ACC) 주 레이어 + lavender(UI_ACCENT_ALT)
+   포인트 레이어를 타일 배경색 위에 알파 블렌딩한다. size != 28 이면
+   마스크를 최근접 리샘플해 같은 방식으로 찍는다. */
+static void sh_icon_sized(int id, int cx, int cy, int size,
+                          uint16_t main_col, uint16_t acc_col, uint16_t bg)
 {
-    display_fill_round_rect((int16_t)(cx - r), (int16_t)(cy - r),
-                            (uint16_t)(r * 2), (uint16_t)(r * 2),
-                            (uint16_t)r, col);
-}
-
-static void icon_ring(int cx, int cy, int r, uint16_t col)
-{
-    display_draw_round_rect((int16_t)(cx - r), (int16_t)(cy - r),
-                            (uint16_t)(r * 2), (uint16_t)(r * 2),
-                            (uint16_t)r, col);
-}
-
-/* 24x24 도트 아이콘: 비트맵 마스크를 그대로 찍는다 */
-static void sh_icon1(int id, int cx, int cy, uint16_t col)
-{
-    if (id < 0 || id > 16) {
+    if (id < 0 || id > 15) {
         id = 0;
     }
-    for (int row = 0; row < 24; ++row) {
-        const char *line = UI_ICON[id][row];
-        for (int c = 0; c < 24; ++c) {
-            if (line[c] != '#') {
-                continue;
-            }
-            display_fill_rect((int16_t)(cx - 12 + c), (int16_t)(cy - 12 + row),
-                              1, 1, col);
+    if (size < 8) {
+        size = 8;
+    }
+    if (size > UI_ICON_AA_SIZE) {
+        size = UI_ICON_AA_SIZE;
+    }
+    const uint8_t *src[2] = { UI_ICON_AA_MAIN[id], UI_ICON_AA_ACC[id] };
+    const uint16_t col[2] = { main_col, acc_col };
+    const int rb = (UI_ICON_AA_SIZE + 1) / 2;
+    if (size == UI_ICON_AA_SIZE) {
+        for (int layer = 0; layer < 2; ++layer) {
+            display_draw_aa_mask((int16_t)(cx - size / 2),
+                                 (int16_t)(cy - size / 2),
+                                 (uint16_t)size, (uint16_t)size,
+                                 src[layer], col[layer], bg);
         }
+        return;
+    }
+    uint8_t tmp[UI_ICON_AA_SIZE * UI_ICON_AA_SIZE / 2];
+    const int trb = (size + 1) / 2;
+    for (int layer = 0; layer < 2; ++layer) {
+        memset(tmp, 0, sizeof(tmp));
+        for (int y = 0; y < size; ++y) {
+            int sy = (y * UI_ICON_AA_SIZE) / size;
+            for (int x = 0; x < size; ++x) {
+                int sx = (x * UI_ICON_AA_SIZE) / size;
+                uint8_t byte = src[layer][sy * rb + (sx >> 1)];
+                uint8_t a = (sx & 1) ? (byte & 0x0F) : (byte >> 4);
+                if (x & 1) {
+                    tmp[y * trb + (x >> 1)] |= a & 0x0F;
+                } else {
+                    tmp[y * trb + (x >> 1)] |= (uint8_t)(a << 4);
+                }
+            }
+        }
+        display_draw_aa_mask((int16_t)(cx - size / 2),
+                             (int16_t)(cy - size / 2),
+                             (uint16_t)size, (uint16_t)size,
+                             tmp, col[layer], bg);
     }
 }
 
-/* 2px 굵기: 같은 아이콘을 1px 겹쳐 세 번 그린다 */
-static void sh_icon(int id, int cx, int cy, uint16_t col)
+static void sh_icon(int id, int cx, int cy, uint16_t main_col, uint16_t bg)
 {
-    sh_icon1(id, cx, cy, col);
-}
-
-/* 비선택 타일에도 아이콘별 포인트 컬러 */
-static uint16_t icon_color(int id)
-{
-    switch (id) {
-    case 0:  return UI_BLUE;    /* Radio */
-    case 1:  return UI_GOLD;    /* Tune */
-    case 2:  return UI_OK;      /* Audio */
-    case 3:  return UI_WARN;    /* Display */
-    case 4:  return UI_BLUE;    /* Network */
-    case 5:  return UI_ACC;     /* Bluetooth */
-    case 6:  return UI_GOLD;    /* Presets */
-    case 7:  return UI_MUTED;   /* Tools */
-    case 8:  return UI_FG;      /* System */
-    case 9:  return UI_OK;      /* Decode */
-    case 10: return UI_MUTED;   /* Clock */
-    case 11: return UI_GOLD;    /* Weather */
-    case 13: return UI_ACCENT_ALT;  /* Pro / RF (secondary accent) */
-    case 14: return UI_ACC;     /* Files */
-    case 15: return UI_RED;     /* Add-ons */
-    default: return UI_MUTED;
-    }
+    sh_icon_sized(id, cx, cy, UI_ICON_AA_SIZE, main_col, UI_ACCENT_ALT, bg);
 }
 
 /* ------------------------------------------------------------ 헤더/공통 */
@@ -631,7 +627,7 @@ static void grid_tile_draw(int idx, int dx)
     display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
                             (uint16_t)th, 16, cur ? UI_ACC : UI_LINE);
     sh_icon(s_cats[idx].icon, x + tw / 2, y + 24,
-            cur ? UI_ACC_HI : icon_color(s_cats[idx].icon));
+            cur ? UI_ACC_HI : UI_ACC, fill);
     char lbl[16];
     fit_text(lbl, sizeof(lbl),
              tr(s_cats[idx].tile ? s_cats[idx].tile : s_cats[idx].label),
@@ -697,8 +693,8 @@ static void cat_draw(bool clear_bg, int dx)
         }
 
         int ix = x0 + dx + 21;
-        sh_icon(s_cats[s_cat].icon, ix, y + 15,
-                cur ? UI_ACC_HI : icon_color(s_cats[s_cat].icon));
+        sh_icon_sized(s_cats[s_cat].icon, ix, y + 15, 22,
+                      cur ? UI_ACC_HI : UI_ACC, UI_ACCENT_ALT, fill);
 
         char lbl[24];
         fit_text(lbl, sizeof(lbl), tr(e->label), DISPLAY_FONT_SMALL,
@@ -981,6 +977,11 @@ void shell_press(bool long_press)
     }
     if (s_level == 0) {
         s_cat = s_grid_cur;
+        /* 바로 실행하는 타일(Files 등): 카테고리 페이지 없이 곧장 연다 */
+        if (s_cats[s_cat].launch) {
+            shell_page_open(s_cats[s_cat].launch);
+            return;
+        }
         int n = cat_visible_count(s_cat);
         s_cur = 0;
         s_level = 1;
@@ -1011,6 +1012,7 @@ void shell_open(void)
     s_nav_ms = now_ms();
     s_hmi = HMI_MENU;
     s_toast[0] = '\0';
+    ui_invalidate();
     if (s_anim_on) {
         anim_begin(ANIM_FORWARD);
     } else {
@@ -1054,7 +1056,7 @@ static void top_pill_slider(int icon, const char *label, const char *value,
     display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
                             13, UI_LINE);
 
-    sh_icon(icon, x + 22, y + h / 2, UI_ACC_HI);
+    sh_icon_sized(icon, x + 22, y + h / 2, 16, UI_ACC_HI, UI_ACCENT_ALT, fill);
     display_draw_text((int16_t)(x + 40), (int16_t)(y + 9), label,
                       DISPLAY_FONT_TINY, UI_MUTED, fill, DISPLAY_DATUM_TL);
 
@@ -1114,11 +1116,15 @@ void slider_bright_draw(void)
 /* 하위 화면에서 한 단계 돌아오기 (LONG) */
 void shell_return(void)
 {
+    ui_invalidate();          /* 하위 화면/팝업에서 복귀: 잔상 없이 전체 갱신 */
     if (s_cat < 0 || s_cat >= CAT_COUNT) {
         shell_open();
         return;
     }
-    if (s_level < 1) {
+    if (s_cats[s_cat].launch) {
+        s_level = 0;
+        s_grid_cur = s_cat;
+    } else if (s_level < 1) {
         s_level = 1;
     }
     s_hmi = HMI_MENU;

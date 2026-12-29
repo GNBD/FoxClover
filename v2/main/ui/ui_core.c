@@ -20,6 +20,8 @@
 #include "eibi.h"
 #include "ui_int.h"
 #include "ui_tokens.h"
+#include "ui_shell.h"
+#include "hmi.h"
 
 
 
@@ -459,6 +461,24 @@ void ui_init(void)
     display_flush();
 }
 
+/* 화면 전환·언어 변경 때 한 번 부른다.
+ *  - 진행 중인 슬라이드/토스트 배경 캡처/자릿수 선택/볼륨 OSD/홀드 링을 모두 버리고
+ *  - 클립을 풀고 스프라이트 전체를 배경색으로 지운 뒤 곧바로 패널에 전송한다.
+ *  이어서 현재 화면을 그리면 이전 화면 픽셀이 남지 않는다.
+ *  (일상적인 메인 화면의 부분 갱신은 건드리지 않는다.) */
+void ui_invalidate(void)
+{
+    anim_cancel();
+    toast_forget_bg();
+    s_digit_mode = false;
+    s_digit_swallow = false;
+    s_vol_osd = false;
+    s_hold_ring = false;
+    display_clear_clip();
+    display_fill_screen(UI_BG);
+    display_flush();
+}
+
 /* 상단바(고정 불변): 시계 + 제목 + 페이지/보조 텍스트 + 배터리·Wi-Fi·BLE.
    모든 화면/팝업이 이 한 함수로 상단 줄을 그린다 — 팝업이 덮어쓰지 않는다. */
 void ui_topbar_draw(const char *title, const char *right)
@@ -487,7 +507,7 @@ void ui_topbar_draw(const char *title, const char *right)
         /* 가운데 제목: 88..212 (오른쪽 상태 아이콘은 ~222 부터) */
         char tb[32];
         fit_text(tb, sizeof(tb), title, DISPLAY_FONT_SMALL, 124);
-        display_draw_text(150, 0, tb, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
+        display_draw_text(150, 1, tb, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
                           DISPLAY_DATUM_TC);
     }
     if (s->save_active) {

@@ -523,9 +523,9 @@ void ui_draw_wifi_page(int cursor, uint8_t mode, const char *ssid,
 
     char utc[16];
     snprintf(utc, sizeof(utc), "UTC%+d", s_utc_min / 60);
-    display_draw_text(UI_W - 8, UI_H - 9, utc, DISPLAY_FONT_TINY, UI_MUTED,
+    display_draw_text(UI_W - 8, UI_H - 10, utc, DISPLAY_FONT_TINY, UI_MUTED,
                       UI_BG, DISPLAY_DATUM_TR);
-    display_draw_text(8, UI_H - 9,
+    display_draw_text(8, UI_H - 10,
                       "turn: move   press: select   hold: back",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
 }

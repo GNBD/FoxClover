@@ -39,6 +39,10 @@ static void splash_draw(int reveal)
     (void)reveal;
     display_fill_screen(UI_BG);
 
+    /* 브랜드 타이틀: 클로버 + 여우귀 도형에서 따온 이름 (순수 표시용) */
+    display_draw_text(UI_W / 2, 60, "FoxClover", DISPLAY_FONT_LARGE, UI_FG,
+                      UI_BG, DISPLAY_DATUM_TC);
+
     const int x = 60;
     const int y = 118;
     const int w = UI_W - 120;

@@ -192,7 +192,7 @@ static bool read_file(const char *path, char **out, size_t *out_len)
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (sz <= 0 || sz > 131072) { fclose(f); return false; }
+    if (sz <= 0 || sz > UI_RUNTIME_MAX_FILE) { fclose(f); return false; }
     char *buf = (char *)malloc((size_t)sz);
     if (!buf) { fclose(f); return false; }
     if (fread(buf, 1, (size_t)sz, f) != (size_t)sz) {

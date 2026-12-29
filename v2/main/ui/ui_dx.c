@@ -4,7 +4,18 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * DX / panel layouts and radio composite screens.
+ * Main radio screen: hybrid calm layout (320x170, read-only).
+ *
+ *   y  0..16   fixed top bar (clock / notice / battery / Wi-Fi / BLE)
+ *   y 20..38   compact status pills: MODE (green tint) / STEREO (lavender
+ *              tint) / BW / STEP / VOL  — read only, never focusable
+ *   y 42..118  hero: giant HERO frequency + unit, calm AFC pill,
+ *              RDS / EiBi station line
+ *   y118..170  slim RSSI / SNR bars, thin frequency ruler with green
+ *              needle, one-line cue "Press: Menu   ·   Hold: Quick"
+ *
+ * Every value is read from the live state; nothing here is decorative.
+ * Partial refreshes redraw only the hero block or the signal block.
  *
  * This source file is licensed under the MIT License.
  */
@@ -21,6 +32,7 @@
 #include "ui_int.h"
 #include "ui_asset.h"
 #include "app.h"
+
 #define ADV_HIST 64
 static uint8_t s_hist_rssi[ADV_HIST];
 static uint8_t s_hist_snr[ADV_HIST];
@@ -30,15 +42,7 @@ static uint32_t s_eibi_freq;
 static int64_t  s_eibi_utc_min = -1;
 static char     s_eibi_name[160];
 
-
-
-/* DX 시그너처 지오는 ui_draw_dx_signal/2(미사용)와 함께 제거됨 */
-
-
-
-
-
-
+/* ------------------------------------------------------------------ 주파수 숫자 */
 
 static void draw_freq_text(int x, int y, const char *num, display_font_t font,
                            uint16_t bg)
@@ -81,7 +85,7 @@ static void draw_freq_text(int x, int y, const char *num, display_font_t font,
     pre[pl] = '\0';
     int dx = x + display_text_width(pre, font);
     char one[2] = { num[ci], '\0' };
-    display_draw_text((int16_t)dx, (int16_t)y, one, font, UI_BLUE, bg,
+    display_draw_text((int16_t)dx, (int16_t)y, one, font, UI_ACC, bg,
                       DISPLAY_DATUM_TL);
 }
 
@@ -102,42 +106,30 @@ static void adv_hist_add(const ui_state_t *s)
     }
 }
 
-
 /* ======================================================================
- * 메인 화면: 카드 레이아웃 (320x170)
- *
- *   y  0..16   상태 바 (시계 / 저장 / 배터리 / 링크)
- *   y 18..43   칩 5개 (BAND MODE BW STEP VOL)
- *   y 45..103  히어로 카드: STEREO/MONO, 큰 주파수, 모드, RDS/EiBi 줄
- *   y104..135  RSSI / SNR 미터
- *   y136..149  주파수 눈금 자 (밴드 전체 + 현재 위치 바늘)
- *   y150..168  하단 상태 알약 (AGC / SM / AVC / SQ / DE)
- *
- * 모든 값은 현재 상태에서 읽는다 (장식용 배지 없음).
+ * 상태 알약 줄 (읽기 전용)
+ *   MODE  : green tint (UI_HSEL + UI_ACC_HI)
+ *   STEREO: soft lavender tint (UI_ACCENT_ALT_BG + UI_ACCENT_ALT), FM only
+ *   BW / STEP / VOL : neutral slate pills
  * ====================================================================== */
 
-#define CHIP_W    59
-#define CHIP_GAP  3
-#define CHIP_X0   6
-
-/* 상단 칩: 라벨(작게) + 실제 값(크게) */
-static void hero_tile(int x, int y, const char *label, const char *value,
-                      bool focus)
+static int status_pill(int x, const char *txt, uint16_t fg, uint16_t fill)
 {
-    uint16_t fill = focus ? UI_HSEL : UI_PANEL;
-    display_fill_round_rect((int16_t)x, (int16_t)y, CHIP_W, CHIP_H, 10, fill);
-    if (focus) {
-        display_draw_round_rect((int16_t)x, (int16_t)y, CHIP_W, CHIP_H, 10,
-                                UI_ACC);
+    char buf[20];
+    uint16_t tw = display_text_width(txt, DISPLAY_FONT_TINY);
+    int w = (int)tw + 18;
+    if (x + w > UI_W - 8) {
+        w = UI_W - 8 - x;
     }
-    /* 라벨과 값이 겹치지 않게: 라벨 2..9, 값 10..25 (칩 높이 26) */
-    display_draw_text((int16_t)(x + CHIP_W / 2), (int16_t)(y + 2), label,
-                      DISPLAY_FONT_TINY, UI_MUTED, fill, DISPLAY_DATUM_TC);
-    char v[14];
-    fit_text(v, sizeof(v), value, DISPLAY_FONT_SMALL, CHIP_W - 4);
-    display_draw_text((int16_t)(x + CHIP_W / 2), (int16_t)(y + 10), v,
-                      DISPLAY_FONT_SMALL, focus ? UI_ACC_HI : UI_FG, fill,
-                      DISPLAY_DATUM_TC);
+    if (w < 14) {
+        return x;
+    }
+    display_fill_round_rect((int16_t)x, STATUS_Y, (uint16_t)w, STATUS_H, 9,
+                            fill);
+    fit_text(buf, sizeof(buf), txt, DISPLAY_FONT_TINY, w - 8);
+    display_draw_text((int16_t)(x + w / 2), STATUS_Y + 4, buf,
+                      DISPLAY_FONT_TINY, fg, fill, DISPLAY_DATUM_TC);
+    return x + w + 6;
 }
 
 void ui_draw_band_meta(const ui_state_t *s)
@@ -145,32 +137,30 @@ void ui_draw_band_meta(const ui_state_t *s)
     if (ui_custom_active()) {
         return;
     }
-    display_fill_rect(0, 17, UI_W, CHIP_Y + CHIP_H + 2 - 17, UI_BG);
+    /* 상태 알약 줄만 갱신한다 (상단바 y16 아래, 히어로 위) */
+    display_fill_rect(0, 18, UI_W, STATUS_H + 4, UI_BG);
 
-    char buf[16];
-    int x = CHIP_X0;
-    int focus = s_quick_cursor;   /* 0 = 튜닝, 1..5 = 칩 */
+    char buf[20];
+    int x = 12;
 
-    snprintf(buf, sizeof(buf), "%s", band_table[s->band_idx].name);
-    hero_tile(x, CHIP_Y, "BAND", buf, focus == 1);
-    x += CHIP_W + CHIP_GAP;
+    x = status_pill(x, ui_mode_str(s->mode), UI_ACC_HI, UI_HSEL);
 
-    snprintf(buf, sizeof(buf), "%s", ui_mode_str(s->mode));
-    hero_tile(x, CHIP_Y, "MODE", buf, focus == 2);
-    x += CHIP_W + CHIP_GAP;
+    if (s->mode == RADIO_MODE_FM) {
+        x = status_pill(x, s->stereo ? "STEREO" : "MONO",
+                        UI_ACCENT_ALT, UI_ACCENT_ALT_BG);
+    }
 
-    snprintf(buf, sizeof(buf), "%s", ui_bw_label(s));
-    hero_tile(x, CHIP_Y, "BW", buf, focus == 3);
-    x += CHIP_W + CHIP_GAP;
+    x = status_pill(x, ui_bw_label(s), UI_MUTED, UI_PANEL);
 
     ui_fmt_step(s, buf, sizeof(buf));
-    hero_tile(x, CHIP_Y, "STEP", buf, focus == 4);
-    x += CHIP_W + CHIP_GAP;
+    x = status_pill(x, buf, UI_MUTED, UI_PANEL);
 
-    snprintf(buf, sizeof(buf), "%u", (unsigned)s->volume);
-    hero_tile(x, CHIP_Y, "VOL", buf, focus == 5);
+    snprintf(buf, sizeof(buf), "VOL %u", (unsigned)s->volume);
+    x = status_pill(x, buf, UI_FG, UI_PANEL);
+    (void)x;
 }
 
+/* ------------------------------------------------------------------ RDS / EiBi */
 
 static const char *eibi_current(const ui_state_t *s)
 {
@@ -186,169 +176,162 @@ static const char *eibi_current(const ui_state_t *s)
     return s_eibi_name;
 }
 
-/* 폭을 넘는 문자열은 흐르게(marquee) 그린다 */
-static void marquee_line(int x, int y, int w, const char *text,
-                         display_font_t font, uint16_t fg, uint16_t bg,
-                         int *off)
+/* 방송국 줄 (RDS PS · RT 또는 EiBi 이름). 넘치면 '..' 로 자른다 (정지 화면). */
+static void station_line(const ui_state_t *s)
 {
-    if (!text || !*text || w <= 0) {
-        return;
-    }
-    int tw = display_text_width(text, font);
-    if (tw <= w) {
-        display_draw_text((int16_t)x, (int16_t)y, text, font, fg, bg,
-                          DISPLAY_DATUM_TL);
-        return;
-    }
-    int span = tw + 24;
-    *off = (*off + 1) % span;
-    display_set_clip((int16_t)x, (int16_t)y, (uint16_t)w, 16);
-    display_draw_text((int16_t)(x - *off), (int16_t)y, text, font, fg, bg,
-                      DISPLAY_DATUM_TL);
-    display_draw_text((int16_t)(x - *off + span), (int16_t)y, text, font, fg,
-                      bg, DISPLAY_DATUM_TL);
-    display_clear_clip();
-}
-
-/* 히어로 카드 좌상단: STEREO/MONO (FM 실제 상태) + 프리셋 번호 */
-static void hero_badges(const ui_state_t *s)
-{
-    int x = HERO_X + 12;
+    const int x = 18;
+    const int maxw = UI_W - 36;
+    char line[96];
+    line[0] = '\0';
+    const char *ps = NULL;
+    const char *rest = NULL;
 
     if (s->mode == RADIO_MODE_FM) {
-        const char *txt = s->stereo ? "STEREO" : "MONO";
-        uint16_t fg = s->stereo ? UI_OK : UI_MUTED;
-        int w = display_text_width(txt, DISPLAY_FONT_TINY) + 14;
-        display_fill_round_rect((int16_t)x, HERO_Y + 5, (uint16_t)w, 13, 6,
-                                UI_CELL);
-        display_draw_text((int16_t)(x + w / 2), HERO_Y + 11, txt,
-                          DISPLAY_FONT_TINY, fg, UI_CELL, DISPLAY_DATUM_TC);
-        x += w + 6;
-    }
-    if (s->preset_slot >= 0) {
-        char p[16];
-        snprintf(p, sizeof(p), "P%d", s->preset_slot + 1);
-        int w = display_text_width(p, DISPLAY_FONT_TINY) + 14;
-        display_fill_round_rect((int16_t)x, HERO_Y + 5, (uint16_t)w, 13, 6,
-                                UI_CELL);
-        display_draw_text((int16_t)(x + w / 2), HERO_Y + 11, p,
-                          DISPLAY_FONT_TINY, UI_GOLD, UI_CELL,
-                          DISPLAY_DATUM_TC);
-    }
-}
-
-/* 히어로 카드 상단 오른쪽: 현재 모드 알약 */
-static void hero_mode_pill(const ui_state_t *s)
-{
-    const char *m = ui_mode_str(s->mode);
-    int w = display_text_width(m, DISPLAY_FONT_SMALL) + 20;
-    int x = HERO_X + HERO_W - 12 - w;
-    display_fill_round_rect((int16_t)x, HERO_Y + 4, (uint16_t)w, 18, 9,
-                            UI_ACC);
-    display_draw_text((int16_t)(x + w / 2), HERO_Y + 7, m,
-                      DISPLAY_FONT_SMALL, 0xFFFF, UI_ACC,
-                      DISPLAY_DATUM_TC);
-}
-
-/* 히어로 카드 하단: RDS (FM) 또는 EiBi 방송국 이름 — 실제 수신 정보만.
-   주파수/단위와 겹치지 않도록 RDS_Y 는 주파수 베이스라인 아래에 둔다. */
-static void hero_rds_line(const ui_state_t *s)
-{
-    static int off_ps;
-    static int off_rt;
-    const int x = HERO_X + 12;
-    const int w = HERO_W - 24;
-
-    if (s->mode == RADIO_MODE_FM) {
-        if (!s->rds_on) {
+        if (!s->rds_on || !s->rds) {
             return;
         }
         const rds_info_t *r = s->rds;
-        if (!r) {
-            return;
-        }
-        int cx = x;
         if (r->ps_valid && r->ps[0]) {
-            char ps[12];
-            snprintf(ps, sizeof(ps), "%s", r->ps);
-            uint16_t pw = display_draw_text((int16_t)cx, (int16_t)RDS_Y, ps,
-                                            DISPLAY_FONT_SMALL, UI_ACC_HI,
-                                            UI_PANEL, DISPLAY_DATUM_TL);
-            cx += (int)pw + 10;
+            ps = r->ps;
         }
-        if (r->rt_valid && r->rt[0] && cx < x + w - 30) {
-            marquee_line(cx, RDS_Y, x + w - cx, r->rt, DISPLAY_FONT_SMALL,
-                         UI_MUTED, UI_PANEL, &off_rt);
+        if (r->rt_valid && r->rt[0]) {
+            rest = r->rt;
         }
-        (void)off_ps;
     } else {
         const char *en = eibi_current(s);
         if (en && en[0]) {
-            marquee_line(x, RDS_Y, w, en, DISPLAY_FONT_SMALL, UI_MUTED,
-                         UI_PANEL, &off_ps);
+            rest = en;
+        }
+    }
+    if (!ps && !rest) {
+        return;
+    }
+
+    int cx = x;
+    if (ps) {
+        char pbuf[16];
+        size_t pl = strlen(ps);
+        if (pl > sizeof(pbuf) - 1) {
+            pl = sizeof(pbuf) - 1;
+        }
+        memcpy(pbuf, ps, pl);
+        pbuf[pl] = '\0';
+        uint16_t pw = fit_text(pbuf, sizeof(pbuf), pbuf, DISPLAY_FONT_SMALL, 110);
+        display_draw_text((int16_t)cx, RDS_Y, pbuf, DISPLAY_FONT_SMALL,
+                          UI_ACC_HI, UI_BG, DISPLAY_DATUM_TL);
+        cx += (int)pw;
+        if (rest) {
+            display_draw_text((int16_t)(cx + 4), RDS_Y, "\xC2\xB7",
+                              DISPLAY_FONT_SMALL, UI_MUTED, UI_BG,
+                              DISPLAY_DATUM_TL);
+            cx += 4 + display_text_width("\xC2\xB7", DISPLAY_FONT_SMALL) + 4;
+        }
+    }
+    if (rest) {
+        int room = maxw - (cx - x);
+        if (room > 12) {
+            fit_text(line, sizeof(line), rest, DISPLAY_FONT_SMALL, room);
+            display_draw_text((int16_t)cx, RDS_Y, line, DISPLAY_FONT_SMALL,
+                              UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
         }
     }
 }
 
-/* 히어로 카드 구석의 AFC 상태: 초록=락, 빨강=동작 중, "No"=이 모드 미지원.
-   값은 하단 상태줄과 같은 s->rsq.afc_rail 에서 읽는다. */
-static void hero_afc_badge(const ui_state_t *s)
-{
-    int state;
-    if (s->mode != RADIO_MODE_FM || !s->have_rsq) {
-        state = 0;
-    } else {
-        state = s->rsq.afc_rail ? 2 : 1;
-    }
-    const int right = HERO_X + HERO_W - 14;
-    const int y = HERO_Y + HERO_H - 15;
+/* ------------------------------------------------------------------ AFC 알약 */
 
-    if (state == 0) {
-        int w = display_text_width("AFC No", DISPLAY_FONT_TINY) + 10;
-        display_fill_round_rect((int16_t)(right - w), (int16_t)y,
-                                (uint16_t)w, 12, 6, UI_CELL);
-        display_draw_text((int16_t)(right - 5), (int16_t)(y + 3), "AFC No",
-                          DISPLAY_FONT_TINY, UI_MUTED, UI_CELL,
-                          DISPLAY_DATUM_TR);
-        return;
+static int hero_afc_state(const ui_state_t *s)
+{
+    /* 0 = 이 모드 미지원, 1 = 동조(락), 2 = 동조 중 */
+    if (s->mode != RADIO_MODE_FM || !s->have_rsq) {
+        return 0;
     }
-    display_draw_text((int16_t)(right - 13), (int16_t)(y + 3), "AFC",
-                      DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
-                      DISPLAY_DATUM_TR);
-    uint16_t col = (state == 1) ? UI_OK : UI_RED;
-    display_fill_round_rect((int16_t)(right - 8), (int16_t)(y + 3), 10, 10, 5,
-                            col);
+    return s->rsq.afc_rail ? 1 : 2;
 }
+
+static int hero_afc_pill_w(const ui_state_t *s)
+{
+    const char *txt = (hero_afc_state(s) == 0) ? "AFC No" : "AFC";
+    uint16_t tw = display_text_width(txt, DISPLAY_FONT_SMALL);
+    int dotw = (hero_afc_state(s) == 0) ? 0 : 12;
+    return dotw + (int)tw + 18;
+}
+
+static void hero_afc_pill(const ui_state_t *s)
+{
+    int state = hero_afc_state(s);
+    const char *txt = (state == 0) ? "AFC No" : "AFC";
+    uint16_t fg, fill, dot;
+    if (state == 1) {
+        fill = UI_HSEL;
+        fg = UI_ACC_HI;
+        dot = UI_ACC;
+    } else if (state == 2) {
+        /* 동조 중은 빨강이 아니라 차분한 앰버 */
+        fill = UI_PANEL;
+        fg = UI_WARN;
+        dot = UI_WARN;
+    } else {
+        fill = UI_PANEL;
+        fg = UI_MUTED;
+        dot = UI_MUTED;
+    }
+
+    int w = hero_afc_pill_w(s);
+    int x = UI_W - 14 - w;
+    const int y = 72;
+    const int h = 20;
+    display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
+                            10, fill);
+    int tx = x + 9;
+    if (state != 0) {
+        display_fill_circle((int16_t)(x + 12), (int16_t)(y + h / 2), 3, dot);
+        tx += 12;
+    }
+    display_draw_text((int16_t)tx, (int16_t)(y + 2), txt, DISPLAY_FONT_SMALL,
+                      fg, fill, DISPLAY_DATUM_TL);
+}
+
+/* ------------------------------------------------------------------ 히어로 */
 
 void ui_asset_freq(const ui_state_t *s)
 {
     if (ui_custom_active()) {
         return;
     }
+    /* 히어로 + 방송국 줄 영역(42..118)만 지운다 — 전체 화면 재그림 금지 */
     display_fill_rect(0, HERO_Y, UI_W, HERO_H, UI_BG);
-    display_fill_round_rect(HERO_X, HERO_Y, HERO_W, HERO_H, 16, UI_PANEL);
 
-    hero_badges(s);
-    hero_mode_pill(s);
-
-    /* 큰 주파수는 카드 가운데 정렬, 단위는 오른쪽 아래에 붙인다 */
     char num[20];
     const char *unit = "";
     ui_fmt_freq(s, num, sizeof(num), &unit);
-    uint16_t nw = display_text_width(num, DISPLAY_FONT_LARGE);
-    uint16_t uw = display_text_width(unit, DISPLAY_FONT_SMALL);
-    int total = (int)nw + 5 + (int)uw;
-    int fx = HERO_X + (HERO_W - total) / 2;
-    if (fx < HERO_X + 8) {
-        fx = HERO_X + 8;
-    }
-    draw_freq_text(fx, HERO_Y + 10, num, DISPLAY_FONT_LARGE, UI_PANEL);
-    display_draw_text((int16_t)(fx + nw + 5), (int16_t)(HERO_Y + 25), unit,
-                      DISPLAY_FONT_SMALL, UI_MUTED, UI_PANEL,
-                      DISPLAY_DATUM_TL);
 
-    hero_rds_line(s);
-    hero_afc_badge(s);
+    /* AFC 알약과 겹치지 않는 폭: 기본 HERO(큰 글씨), 길면 LARGE 로 내린다 */
+    const int limit = UI_W - 14 - hero_afc_pill_w(s) - 10;
+    display_font_t nf = DISPLAY_FONT_HERO;
+    uint16_t nw = display_text_width(num, nf);
+    uint16_t uw = display_text_width(unit, DISPLAY_FONT_SMALL);
+    int total = (int)nw + 8 + (int)uw;
+    if (18 + total > limit) {
+        nf = DISPLAY_FONT_LARGE;
+        nw = display_text_width(num, nf);
+        total = (int)nw + 8 + (int)uw;
+    }
+    int fx = 18;
+    if (fx + total > limit) {
+        fx = limit - total;
+        if (fx < 12) {
+            fx = 12;
+        }
+    }
+    /* 베이스라인 92: HERO(line56, ascent49) ty=43 / LARGE(line32, ascent24) ty=68 */
+    const int ty = 92 - (int)((nf == DISPLAY_FONT_HERO) ? 49 : 24);
+    draw_freq_text(fx, ty, num, nf, UI_BG);
+    /* 단위는 숫자 베이스라인(92)에 맞춘다: SMALL line 16, ascent 12 */
+    display_draw_text((int16_t)(fx + nw + 8), (int16_t)(92 - 12), unit,
+                      DISPLAY_FONT_SMALL, UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
+
+    hero_afc_pill(s);
+    station_line(s);
 }
 
 void ui_asset_status(const ui_state_t *s)
@@ -361,22 +344,26 @@ void ui_asset_badges(const ui_state_t *s)
     (void)s;
 }
 
-/* 미터 한 줄: 라벨 / 막대 / 실제 값 + 단위 */
-static void meter_row(int y, const char *label, int value, int max_value,
-                      uint16_t color, const char *unit)
+/* ------------------------------------------------------------------ 신호 */
+
+static void slim_meter_row(int y, const char *label, int value, bool have,
+                           uint16_t color, const char *unit)
 {
-    display_draw_text(8, (int16_t)(y + 4), label, DISPLAY_FONT_TINY, UI_MUTED,
+    display_draw_text(18, (int16_t)y, label, DISPLAY_FONT_TINY, UI_MUTED,
                       UI_BG, DISPLAY_DATUM_TL);
-    bar(34, y + 6, 210, 6, value, max_value, color);
-    char v[8];
-    snprintf(v, sizeof(v), "%d", value);
-    display_draw_text(250, (int16_t)y, v, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
-                      DISPLAY_DATUM_TL);
-    display_draw_text(282, (int16_t)(y + 5), unit, DISPLAY_FONT_TINY,
-                      UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
+    bar(54, y + 3, 198, 4, have ? value : 0, 63, color);
+
+    char v[16];
+    if (have) {
+        snprintf(v, sizeof(v), "%d %s", value, unit);
+    } else {
+        snprintf(v, sizeof(v), "-- %s", unit);
+    }
+    display_draw_text(302, (int16_t)y, v, DISPLAY_FONT_TINY, UI_FG, UI_BG,
+                      DISPLAY_DATUM_TR);
 }
 
-/* 주파수 눈금 자: 밴드 전체 범위 위에 현재 주파수 바늘을 올린다 */
+/* 얇은 주파수 눈금 자: 밴드 전체 + 초록 바늘 */
 static void dial_ruler(const ui_state_t *s)
 {
     const band_desc_t *bd = &band_table[s->band_idx];
@@ -385,10 +372,10 @@ static void dial_ruler(const ui_state_t *s)
     if (hi <= lo) {
         hi = lo + 1;
     }
-    const int x0 = 10;
-    const int x1 = UI_W - 10;
+    const int x0 = 12;
+    const int x1 = UI_W - 12;
     const int w = x1 - x0;
-    const int base = RULER_Y + RULER_H - 2;
+    const int base = 155;
 
     char lb[16];
     fmt_freq_short(lo, s->mode, lb, sizeof(lb));
@@ -411,81 +398,18 @@ static void dial_ruler(const ui_state_t *s)
     if (f < lo) { f = lo; }
     if (f > hi) { f = hi; }
     int nx = x0 + (int)((uint64_t)(f - lo) * (uint64_t)w / (uint64_t)(hi - lo));
-    display_fill_round_rect((int16_t)(nx - 2), (int16_t)(base - 9), 4, 11, 2,
-                            UI_ACC);
+    if (nx < x0 + 2) { nx = x0 + 2; }
+    if (nx > x1 - 2) { nx = x1 - 2; }
+    display_fill_round_rect((int16_t)(nx - 2), 146, 4, 10, 2, UI_ACC);
 }
 
-/* 하단 상태 알약 5개: AGC / SM / AVC / SQ / DE (모두 실제 설정값) */
-static void bottom_pills(const ui_state_t *s)
-{
-    char agc[16];
-    char sm[12];
-    char avc[12];
-    char sq[16];
-    char de[12];
-    /* FM 은 0..31 dB(s_fm_softmute), AM/SSB 는 0..63 dB(s_softmute). */
-    uint8_t sm_val = (s->mode == RADIO_MODE_FM) ? s_fm_softmute : s_softmute;
-
-    snprintf(agc, sizeof(agc), "AGC %s", agc_label());
-    if (sm_val == 0) {
-        snprintf(sm, sizeof(sm), "SM OFF");
-    } else {
-        snprintf(sm, sizeof(sm), "SM %u", (unsigned)sm_val);
-    }
-    snprintf(avc, sizeof(avc), "AVC %u", (unsigned)s_avc);
-    int sl = ui_mode_slot(s->mode);
-    if (s_squelch_on) {
-        snprintf(sq, sizeof(sq), "SQ %s%u",
-                 s_squelch_type[sl] ? "S" : "R",
-                 (unsigned)s_squelch_thr[sl]);
-    } else {
-        snprintf(sq, sizeof(sq), "SQ OFF");
-    }
-    snprintf(de, sizeof(de), "%s", s_deemph_75 ? "75us" : "50us");
-
-    const char *txt[5];
-    uint16_t col[5];
-    /* Anything that is acting on the audio right now is red, so the bottom
-       strip doubles as a "what is doing something" row. */
-    bool agc_on = (s_agc_idx < 0) || strcmp(agc_label(), "OFF") != 0;
-    bool sm_on = (s->have_rsq && s->rsq.soft_mute) || sm_val > 0;
-    bool avc_on = (s_avc > 0) && (s->mode == RADIO_MODE_AM ||
-                                  s->mode == RADIO_MODE_LSB ||
-                                  s->mode == RADIO_MODE_USB);
-    bool sq_on = s_squelch_on && s_squelch_muted;
-
-    txt[0] = agc;
-    col[0] = agc_on ? UI_RED : UI_MUTED;
-    txt[1] = sm;
-    col[1] = sm_on ? UI_RED : UI_MUTED;
-    txt[2] = avc;
-    col[2] = avc_on ? UI_RED : UI_MUTED;
-    txt[3] = sq;
-    col[3] = sq_on ? UI_RED : UI_MUTED;
-    txt[4] = de;
-    col[4] = UI_MUTED;
-
-    const int w = CHIP_W;
-    const int gap = CHIP_GAP;
-    for (int i = 0; i < 5; ++i) {
-        int x = CHIP_X0 + i * (w + gap);
-        display_fill_round_rect((int16_t)x, STRIP_Y, (uint16_t)w,
-                                (uint16_t)(STRIP_H - 2), 9, UI_CELL);
-        char t[18];
-        fit_text(t, sizeof(t), txt[i], DISPLAY_FONT_TINY, w - 6);
-        display_draw_text((int16_t)(x + w / 2), STRIP_Y + 8, t,
-                          DISPLAY_FONT_TINY, col[i], UI_CELL,
-                          DISPLAY_DATUM_TC);
-    }
-}
-
-/* BOTTOM = BAND MAP 설정일 때: 대역 지도 (미터/알약 자리) */
+/* BOTTOM = BAND MAP 설정일 때: 대역 지도 (신호 영역) */
 static void bottom_band_map(const ui_state_t *s)
 {
     const int bx = HERO_X;
     const int bw = HERO_W;
-    const int cy = SIG_Y;
-    const int ch = UI_H - SIG_Y - 4;
+    const int cy = SIG_Y + 2;
+    const int ch = UI_H - SIG_Y - 14;
     display_fill_round_rect((int16_t)bx, (int16_t)cy, (uint16_t)bw,
                             (uint16_t)ch, 12, UI_PANEL);
     display_draw_round_rect((int16_t)bx, (int16_t)cy, (uint16_t)bw,
@@ -535,9 +459,9 @@ static void bottom_band_map(const ui_state_t *s)
         display_fill_rect((int16_t)x, (int16_t)(base - 9), 2, 4, UI_ACC);
     }
 
-    display_fill_rect((int16_t)(cx - 1), (int16_t)(cy + 10), 2,
-                      (uint16_t)(base - (cy + 10) + 3), UI_FG);
-    display_fill_rect((int16_t)(cx - 3), (int16_t)(cy + 9), 7, 3, UI_FG);
+    display_fill_rect((int16_t)(cx - 1), (int16_t)(cy + 6), 2,
+                      (uint16_t)(base - (cy + 6) + 3), UI_FG);
+    display_fill_rect((int16_t)(cx - 3), (int16_t)(cy + 5), 7, 3, UI_FG);
 }
 
 void ui_asset_sig(const ui_state_t *s)
@@ -547,11 +471,13 @@ void ui_asset_sig(const ui_state_t *s)
     }
     adv_hist_add(s);
 
+    /* 신호 영역(118..170)만 지운다 */
     display_fill_rect(0, SIG_Y, UI_W, UI_H - SIG_Y, UI_BG);
 
     if (s_sig_view == 1) {
         bottom_band_map(s);
-        dial_ruler(s);
+        display_draw_text(UI_W / 2, CUE_Y, "Press: Menu   \xC2\xB7   Hold: Quick",
+                          DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
         return;
     }
 
@@ -559,13 +485,17 @@ void ui_asset_sig(const ui_state_t *s)
     int snr = s->have_rsq ? s->rsq.snr : 0;
     if (rssi > 63) { rssi = 63; }
     if (snr > 63) { snr = 63; }
-    meter_row(SIG_Y, "RSSI", rssi, 63, UI_ACC, "dBuV");
-    meter_row(SIG_Y + 16, "SNR", snr, 63, snr < 10 ? UI_WARN : UI_OK, "dB");
+    slim_meter_row(121, "RSSI", rssi, s->have_rsq, UI_ACC, "dB\xC2\xB5V");
+    slim_meter_row(133, "SNR", snr, s->have_rsq,
+                   snr < 10 ? UI_WARN : UI_OK, "dB");
     dial_ruler(s);
-    bottom_pills(s);
+
+    /* 하단 한 줄 안내 (영어 기본) */
+    display_draw_text(UI_W / 2, CUE_Y, "Press: Menu   \xC2\xB7   Hold: Quick",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
 
-/* 하단 4번째 줄 전체(미터 + 알약 또는 밴드맵) */
+/* 신호 영역 전체(미터 + 눈금 자 또는 밴드맵) */
 void ui_draw_adv_signal4b(const ui_state_t *s)
 {
     if (s_hold_ring) {
@@ -596,7 +526,7 @@ void ui_draw_sleep_badge(void)
     char b[20];
     snprintf(b, sizeof(b), "SLEEP %d:%02d", sec / 60, sec % 60);
     display_fill_rect(90, 0, 140, HDR_H - 1, UI_BG);
-    display_draw_text(UI_W / 2, 6, b, DISPLAY_FONT_TINY, UI_ACC, UI_BG,
+    display_draw_text(UI_W / 2, 4, b, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
                       DISPLAY_DATUM_TC);
 }
 
@@ -640,7 +570,7 @@ void ui_draw_all(const ui_state_t *s)
     ui_draw_all_adv4(s);
 }
 
-/* 주파수/미터 스트립만 부분 갱신한다 (전체 화면 재그림 금지 — SPI 소음). */
+/* 주파수/신호 영역만 부분 갱신한다 (전체 화면 재그림 금지 — SPI 소음). */
 void ui_draw_radio_freq(const ui_state_t *s)
 {
     if (ui_custom_active()) {

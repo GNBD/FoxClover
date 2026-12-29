@@ -23,7 +23,7 @@
 ## 낮음
 - [ ] 대형 파일 분할(web.c 등), 전역 상태 정리.
 - [ ] 표시용 truncation 경고 정리.
-- [ ] 1bpp 표시 폰트 → 4bpp 안티앨리어싱 폰트/아이콘 교체(미착수).
+- [x] 1bpp 표시 폰트 → 4bpp 안티앨리어싱 폰트/아이콘 교체(Phase 2).
 
 ## 완료
 - [x] fit_text 무한루프 + UTF-8 경계 절단 + 잘림 시 `..` 꼬리
@@ -50,3 +50,16 @@
 - [x] 크래시 오류 화면 + coredump + WDT panic
 - [x] 힙/스택 계측(health 확장, low-stack 경고)
 - [x] .bak 파일 제거
+- [x] 언어 전환 잔상(토스트가 옛 화면 배경을 캡처해 복원) 근본 수정 +
+      `ui_invalidate()` 중앙 전환 초기화(모든 팝업/픽커 복귀)
+- [x] 4bpp AA 폰트(TINY/SMALL/LARGE/HERO, Latin-1 포함, CJK 셀 같은 줄 상자로
+      리샘플) + 28x28 2레이어 AA 메뉴 아이콘
+- [x] 메인 화면 하이브리드(읽기 전용): 상태 알약 + 큰 HERO 주파수 + AFC 알약 +
+      RDS/EiBi 줄 + 얇은 RSSI/SNR 막대 + 눈금 자 + `Press: Menu · Hold: Quick`
+- [x] 짧게=3x2 메뉴 / 길게=세로 퀵 리스트, Files 타일 바로 파일 목록 + 항목
+      동작 시트(Run/Apply/View, Rename, Delete 확인, Back), New folder 유지
+- [x] Splash/About 표시 이름 FoxClover (클로버+여우귀 도형 아래)
+- [x] Lua PSRAM 할당기 Lua 5.4 계약(ptr==NULL 의 osize=타입 태그) 수정 —
+      512 KiB 상한 누수(과소 계산) 제거
+- [x] `.layout` 16 KiB 초과/0 바이트 파일 거부(`LAYOUT TOO BIG`, read cap 축소)
+- [x] CPU 클럭 마이그레이션 정리(저장값 0/알 수 없는 값 -> 160, 80/160/240 유지)

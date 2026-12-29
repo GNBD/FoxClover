@@ -201,21 +201,25 @@ void wifi_icon(int x, int y, uint16_t color, int bars)
     }
 }
 
-void draw_status_right(const ui_state_t *s, int right)
+/* 오른쪽 상태 묶음: 고정 슬롯, 고정 순서 [BLE] → [Wi-Fi] → [배터리 문자] → [배터리 아이콘].
+   슬롯이 비어 있어도 다른 항목이 밀리지 않는다 (자리가 박혀 있어 흔들림 없음). */
+static void topbar_status_draw(const ui_state_t *s)
 {
     if (!s) {
         return;
     }
 
-    char txt[12];
-    bool show_icon = false;
-    bool show_text = false;
-    txt[0] = '\0';
-
+    /* 배터리: 아이콘은 x 290..318 고정, 문자는 x 284 우측 정렬 */
     if (s->have_battery) {
+        battery_pill(TB_BATT_X, 4, &s->battery);
+
+        char txt[12];
+        uint16_t tc = UI_MUTED;
+        bool show_text = false;
+        txt[0] = '\0';
         switch (s->batt_view) {
         case 0:
-            show_icon = true;
+            show_text = false;
             break;
         case 1:
             show_text = true;
@@ -223,94 +227,47 @@ void draw_status_right(const ui_state_t *s, int right)
                      (unsigned)(s->battery.millivolt / 1000),
                      (unsigned)((s->battery.millivolt % 1000) / 10));
             break;
-        case 2:
-            show_text = true;
-            snprintf(txt, sizeof(txt), "%u%%", s->battery.percent);
-            break;
         case 4:
             show_text = true;
-            show_icon = true;
             snprintf(txt, sizeof(txt), "%u.%02uV",
                      (unsigned)(s->battery.millivolt / 1000),
                      (unsigned)((s->battery.millivolt % 1000) / 10));
             break;
+        case 2:
         default:
             show_text = true;
-            show_icon = true;
             snprintf(txt, sizeof(txt), "%u%%", s->battery.percent);
             break;
         }
-    }
-
-    /* 오른쪽에서 왼쪽으로 배치: 배터리/아이콘/상태/Wi-Fi */
-    int cursor = right - 6;
-    if (show_icon) {
-        display_fill_rect((int16_t)(cursor - 30), 4, 30, 11, UI_BG);
-        battery_pill((int16_t)(right - 30), 4, &s->battery);
-        cursor = right - 30 - 6;
-    }
-    if (show_text) {
-        int tw = display_text_width(txt, DISPLAY_FONT_TINY);
-        int tx = cursor - tw;
-        if (tx < 0) {
-            tx = 0;
+        if (s->battery.millivolt > 0 && s->battery.millivolt <= 3700) {
+            /* 저전압 경고는 문자 슬롯을 차지한다 (아이콘 전용 보기에서도) */
+            snprintf(txt, sizeof(txt), "LOW");
+            tc = UI_WARN;
+            show_text = true;
         }
-        display_draw_text((int16_t)tx, 7, txt, DISPLAY_FONT_TINY, UI_MUTED,
-                          UI_BG, DISPLAY_DATUM_TL);
-        cursor = tx - 6;
-    }
-
-    if (s->have_battery && s->battery.millivolt > 0 &&
-        s->battery.millivolt <= 3700) {
-        int tw = display_text_width("LOW", DISPLAY_FONT_TINY);
-        int tx = cursor - tw;
-        if (tx < 0) {
-            tx = 0;
+        if (show_text && txt[0]) {
+            display_draw_text(TB_BATT_TX_R, 5, txt, DISPLAY_FONT_TINY, tc,
+                              UI_BG, DISPLAY_DATUM_TR);
         }
-        display_draw_text((int16_t)tx, 7, "LOW", DISPLAY_FONT_TINY, UI_WARN,
-                          UI_BG, DISPLAY_DATUM_TL);
-        cursor = tx - 6;
     }
 
-    /* Wi-Fi: BLE보다 오른쪽에 배치 */
+    /* Wi-Fi: 아이콘 x 222 고정 + 'sta' 라벨, AP 는 'ap' 우측 정렬 (x 254) */
     if (s->wifi_state == 1) {
-        int tw = display_text_width("ap", DISPLAY_FONT_TINY);
-        display_draw_text((int16_t)(cursor - tw), 7, "ap", DISPLAY_FONT_TINY,
-                          UI_WARN, UI_BG, DISPLAY_DATUM_TL);
-        cursor -= tw + 4;
+        display_draw_text(TB_WIFI_R, 5, "ap", DISPLAY_FONT_TINY, UI_WARN,
+                          UI_BG, DISPLAY_DATUM_TR);
     } else if (s_sta_connected && s->wifi_state == 2) {
-        /* 아이콘 색은 배터리 초록(UI_OK)과 같게: 상태 아이콘은 모두 같은
-           "정상" 색을 쓴다. (AP/텍스트 라벨은 기존 색 유지) */
-        uint16_t wc = UI_OK;
         int bars = 0;
-        if (s->wifi_state == 1) {
-            bars = 4;
-        } else if (s->wifi_state == 2) {
-            int r = s->wifi_rssi;
-            bars = (r >= -55) ? 4 : (r >= -65) ? 3 : (r >= -75) ? 2 : 1;
-        }
-        const char *lbl = (s->wifi_state == 0) ? NULL
-                        : (s->wifi_state == 1) ? "ap" : "sta";
-        int lw = lbl ? display_text_width(lbl, DISPLAY_FONT_TINY) : 0;
-        int gx = cursor - (12 + (lbl ? 3 + lw : 0));
-        if (gx < 0) {
-            gx = 0;
-        }
-        wifi_icon(gx, 4, wc, bars);
-        if (lbl) {
-            display_draw_text((int16_t)(gx + 15), 7, lbl, DISPLAY_FONT_TINY,
-                              UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
-        }
-        cursor = gx - 6;
+        int r = s->wifi_rssi;
+        bars = (r >= -55) ? 4 : (r >= -65) ? 3 : (r >= -75) ? 2 : 1;
+        wifi_icon(TB_WIFI_X, 4, UI_OK, bars);
+        display_draw_text(TB_WIFI_X + 15, 5, "sta", DISPLAY_FONT_TINY,
+                          UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
     }
 
-    /* BLE: 메뉴 타일과 같은 대칭 블루투스 룬. 끊김=빨강, 연결=초록 */
+    /* BLE: 고정 슬롯 x 208..216. 끊김=빨강, 연결=초록 */
     if (s_ble_on) {
         uint16_t bc = (s_ble_state == 2) ? UI_OK : UI_RED;
-        int bx = cursor - 9;
-        if (bx >= 0) {
-            bt_rune(bx, 11, bc);
-        }
+        bt_rune(TB_BLE_X, 11, bc);
     }
 }
 
@@ -344,68 +301,69 @@ void bt_rune(int x, int y, uint16_t col)
     }
 }
 
-void draw_header_tabs(ui_tab_t tab, const ui_state_t *s)
-{
-    (void)tab;
-    display_fill_rect(0, 0, UI_W, HDR_H, UI_BG);
+/* 상단바 공용 구현 (아래에서 정의) — 헤더 함수들이 먼저 부른다 */
+typedef struct {
+    bool     valid;
+    char     slot[64];      /* 알림이 없을 때 슬롯에 보여 줄 라벨/메시지 */
+    uint16_t slot_col;
+} topbar_cache_t;
+static topbar_cache_t s_tb;     /* 마지막 ui_topbar_draw 상태 (슬롯 부분 갱신용) */
 
-    if (s) {
-        if (s_power_save) {
-            display_fill_round_rect(4, 4, 7, 9, 3, UI_OK);
-            display_draw_line(4, 12, 10, 5, UI_BG);
-        } else {
-            display_fill_round_rect(5, 4, 2, 9, 1, UI_ACC);
-        }
-        if (s->clock[0]) {
-            display_draw_text(12, 6, s->clock, DISPLAY_FONT_TINY, UI_FG,
-                              UI_BG, DISPLAY_DATUM_TL);
-        }
-        if (s->save_active) {
-            display_draw_text(50, 7, "SAVE", DISPLAY_FONT_TINY, UI_ACC_HI,
-                              UI_BG, DISPLAY_DATUM_TL);
-        }
-        draw_status_right(s, UI_W);
+static void topbar_draw(const char *title, const char *slot, uint16_t slot_col);
+static void topbar_slot_draw(void);
+
+/* 메인 화면 상단 슬롯에 넣을 상태 메시지 (SEEK%/SEEK/ERR/SSB) */
+static const char *header_msg_text(const ui_state_t *s, char *buf, size_t n,
+                                   uint16_t *col)
+{
+    *col = UI_MUTED;
+    if (!s) {
+        return NULL;
     }
-    display_fill_rect(0, HDR_LINE_Y, UI_W, 1, UI_LINE);
-}
-
-void draw_header_msg(const ui_state_t *s)
-{
-    const char *msg = NULL;
-    uint16_t col = UI_MUTED;
-    char seek_buf[20];
     if (!s->radio_ok) {
-        msg = "ERR";
-        col = UI_WARN;
-    } else if (s->seeking) {
+        *col = UI_WARN;
+        return "ERR";
+    }
+    if (s->seeking) {
         int pct = 0;
         if (s->sw_max > 0) {
             pct = (s->sw_steps * 100) / s->sw_max;
             if (pct > 100) { pct = 100; }
         }
-        snprintf(seek_buf, sizeof(seek_buf), "SEEK%d%%", pct);
-        msg = seek_buf;
-        col = UI_ACC;
-    } else if (s->seek_mode) {
-        msg = "SEEK";
-        col = UI_MUTED;
-    } else if (s->patch_missing) {
-        msg = "SSB";
-        col = UI_WARN;
+        snprintf(buf, n, "SEEK%d%%", pct);
+        *col = UI_ACC;
+        return buf;
     }
-    if (s->save_active) {
-        display_fill_rect(74, 1, 96, HDR_H - 2, UI_BG);
-        if (msg) {
-            display_draw_text(78, 5, msg, DISPLAY_FONT_TINY, col, UI_BG,
-                              DISPLAY_DATUM_TL);
-        }
-    } else {
-        display_fill_rect(46, 1, 124, HDR_H - 2, UI_BG);
-        if (msg) {
-            display_draw_text(48, 5, msg, DISPLAY_FONT_TINY, col, UI_BG,
-                              DISPLAY_DATUM_TL);
-        }
+    if (s->seek_mode) {
+        return "SEEK";
     }
+    if (s->patch_missing) {
+        *col = UI_WARN;
+        return "SSB";
+    }
+    return NULL;
+}
+
+void draw_header_tabs(ui_tab_t tab, const ui_state_t *s)
+{
+    (void)tab;
+    char mb[20];
+    uint16_t mc = UI_MUTED;
+    const char *msg = header_msg_text(s, mb, sizeof(mb), &mc);
+    topbar_draw(NULL, msg ? msg : "", mc);
+}
+
+void draw_header_msg(const ui_state_t *s)
+{
+    char mb[20];
+    uint16_t mc = UI_MUTED;
+    const char *msg = header_msg_text(s, mb, sizeof(mb), &mc);
+    if (!s_tb.valid) {
+        return;
+    }
+    snprintf(s_tb.slot, sizeof(s_tb.slot), "%s", msg ? msg : "");
+    s_tb.slot_col = mc;
+    topbar_slot_draw();
 }
 
 /* ------------------------------------------------------------- RADIO */
@@ -474,16 +432,85 @@ void ui_invalidate(void)
     s_digit_swallow = false;
     s_vol_osd = false;
     s_hold_ring = false;
+    s_tb.valid = false;          /* 화면을 비웠다: 다음 상단바 그림까지 슬롯 재그림 금지 */
     display_clear_clip();
     display_fill_screen(UI_BG);
     display_flush();
 }
 
-/* 상단바(고정 불변): 시계 + 제목 + 페이지/보조 텍스트 + 배터리·Wi-Fi·BLE.
-   모든 화면/팝업이 이 한 함수로 상단 줄을 그린다 — 팝업이 덮어쓰지 않는다. */
-void ui_topbar_draw(const char *title, const char *right)
+/* ============================================================ 상단바 + 알림 큐
+ * 고정 슬롯(ui_int.h TB_*): 절전 표시 | 시계 x12 | 알림 슬롯 x44 w58 |
+ * 가운데 제목 중심 150 w96 | BLE x208 | Wi-Fi x222 | 배터리 문자 우측 284 |
+ * 배터리 아이콘 x290. 어느 슬롯이 비거나 내용이 바뀌어도 다른 슬롯은 움직이지 않는다.
+ *
+ * 알림 슬롯에는 짧은 이벤트 칩(SAVE 등)이 FIFO 로 하나씩 표시되고, 대기열이
+ * 비면 슬롯은 원래 라벨(페이지 번호 / SEEK·ERR 메시지)로 조용히 돌아간다.
+ * 상태가 바뀐 순간에만 슬롯 영역(58x16)을 다시 그리고, 평소 루프에서는 아무것도
+ * 그리지 않는다 (정지 화면 잡음 0). */
+#define NOTIF_Q     4
+#define NOTIF_TEXT  12
+
+typedef struct {
+    char     text[NOTIF_TEXT];
+    uint16_t fg;
+    uint16_t bg;
+    uint16_t ms;
+    uint8_t  prio;          /* 클수록 먼저 (같으면 들어온 순서 = FIFO) */
+} notif_item_t;
+
+static notif_item_t s_nq[NOTIF_Q];
+static int          s_nq_head;
+static int          s_nq_count;
+static bool         s_nq_showing;
+static notif_item_t s_nq_cur;
+static uint32_t     s_nq_start;
+
+/* 알림 슬롯 그림: 칩이 있으면 칩, 없으면 라벨/메시지 */
+static void topbar_slot_draw(void)
+{
+    /* 구분선(y 16)은 그대로 두고 y 0..15 만 지운다 */
+    display_fill_rect(TB_SLOT_X, 0, TB_SLOT_W, HDR_H - 1, UI_BG);
+
+    if (s_nq_showing) {
+        char txt[NOTIF_TEXT];
+        uint16_t tw = fit_text(txt, sizeof(txt), s_nq_cur.text,
+                               DISPLAY_FONT_TINY, TB_SLOT_W - 10);
+        int w = (int)tw + 10;
+        if (w > TB_SLOT_W) {
+            w = TB_SLOT_W;
+        }
+        display_fill_round_rect((int16_t)TB_SLOT_X, 2, (uint16_t)w, 13, 6,
+                                s_nq_cur.bg);
+        display_draw_text((int16_t)(TB_SLOT_X + w / 2), 3, txt,
+                          DISPLAY_FONT_TINY, s_nq_cur.fg, s_nq_cur.bg,
+                          DISPLAY_DATUM_TC);
+        return;
+    }
+    if (s_tb.slot[0]) {
+        char sb[64];
+        fit_text(sb, sizeof(sb), s_tb.slot, DISPLAY_FONT_TINY, TB_SLOT_W);
+        display_draw_text(TB_SLOT_X, 5, sb, DISPLAY_FONT_TINY, s_tb.slot_col,
+                          UI_BG, DISPLAY_DATUM_TL);
+    }
+}
+
+/* 상단바 알림 슬롯만 다시 그린다 (캐시된 라벨은 마지막 ui_topbar_draw 값) */
+void ui_topbar_slot_redraw(void)
+{
+    if (!s_tb.valid) {
+        return;
+    }
+    topbar_slot_draw();
+}
+
+static void topbar_draw(const char *title, const char *slot, uint16_t slot_col)
 {
     const ui_state_t *s = &s_ui;
+
+    s_tb.valid = true;
+    snprintf(s_tb.slot, sizeof(s_tb.slot), "%s", slot ? slot : "");
+    s_tb.slot_col = slot_col;
+
     display_fill_rect(0, 0, UI_W, HDR_H, UI_BG);
 
     if (s_power_save) {
@@ -493,29 +520,112 @@ void ui_topbar_draw(const char *title, const char *right)
         display_fill_round_rect(5, 4, 2, 9, 1, UI_ACC);
     }
     if (s->clock[0]) {
-        display_draw_text(12, 5, s->clock, DISPLAY_FONT_TINY, UI_FG,
+        display_draw_text(TB_CLOCK_X, 5, s->clock, DISPLAY_FONT_TINY, UI_FG,
                           UI_BG, DISPLAY_DATUM_TL);
     }
-    if (right && right[0]) {
-        /* 왼쪽 시계(12..~42) 뒤, 제목 영역(88..) 앞의 50px 만 쓴다 */
-        char rb[24];
-        fit_text(rb, sizeof(rb), right, DISPLAY_FONT_TINY, 50);
-        display_draw_text(46, 6, rb, DISPLAY_FONT_TINY, UI_ACCENT_ALT, UI_BG,
-                          DISPLAY_DATUM_TL);
-    }
+
+    topbar_slot_draw();
+
     if (title && title[0]) {
-        /* 가운데 제목: 88..212 (오른쪽 상태 아이콘은 ~222 부터) */
         char tb[32];
-        fit_text(tb, sizeof(tb), title, DISPLAY_FONT_SMALL, 124);
-        display_draw_text(150, 1, tb, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
+        fit_text(tb, sizeof(tb), title, DISPLAY_FONT_SMALL, TB_TITLE_MAXW);
+        display_draw_text(TB_TITLE_CX, 1, tb, DISPLAY_FONT_SMALL, UI_FG, UI_BG,
                           DISPLAY_DATUM_TC);
     }
-    if (s->save_active) {
-        display_draw_text(212, 6, "SAVE", DISPLAY_FONT_TINY, UI_ACC_HI,
-                          UI_BG, DISPLAY_DATUM_TR);
-    }
-    draw_status_right(s, UI_W);
+
+    topbar_status_draw(s);
     display_fill_rect(0, HDR_LINE_Y, UI_W, 1, UI_LINE);
+}
+
+/* 모든 화면/팝업 공통: 시계 + 알림 슬롯(라벨) + 제목 + BLE·Wi-Fi·배터리 */
+void ui_topbar_draw(const char *title, const char *right)
+{
+    topbar_draw(title, right, UI_ACCENT_ALT);
+}
+
+/* ---- 알림 큐 API (ui.h) ---- */
+
+/* 대기열에서 가장 우선순위 높은 항목 하나를 꺼내 표시 상태로 만든다. */
+static bool notif_take_next(void)
+{
+    if (s_nq_count <= 0) {
+        return false;
+    }
+    int best = 0;
+    for (int i = 1; i < s_nq_count; ++i) {
+        int idx = (s_nq_head + i) % NOTIF_Q;
+        int bidx = (s_nq_head + best) % NOTIF_Q;
+        if (s_nq[idx].prio > s_nq[bidx].prio) {
+            best = i;
+        }
+    }
+    int idx = (s_nq_head + best) % NOTIF_Q;
+    s_nq_cur = s_nq[idx];
+    for (int i = best; i < s_nq_count - 1; ++i) {
+        s_nq[(s_nq_head + i) % NOTIF_Q] = s_nq[(s_nq_head + i + 1) % NOTIF_Q];
+    }
+    --s_nq_count;
+    s_nq_showing = true;
+    s_nq_start = now_ms();
+    return true;
+}
+
+void ui_notif_push(const char *text, uint16_t fg, uint16_t bg, uint16_t ms,
+                   uint8_t prio)
+{
+    if (!text || !*text || ms == 0) {
+        return;
+    }
+    if (s_nq_showing && strcmp(s_nq_cur.text, text) == 0) {
+        /* 같은 알림이 이미 떠 있다: 겹쳐 쌓지 않고 표시 시간만 연장 */
+        s_nq_start = now_ms();
+        return;
+    }
+    if (s_nq_count > 0) {
+        int last = (s_nq_head + s_nq_count - 1) % NOTIF_Q;
+        if (strcmp(s_nq[last].text, text) == 0) {
+            return;             /* 대기열 끝에 같은 알림이 이미 있다 */
+        }
+    }
+    if (s_nq_count >= NOTIF_Q) {
+        /* 가득 차면 가장 오래된 대기 항목을 버린다 */
+        s_nq_head = (s_nq_head + 1) % NOTIF_Q;
+        --s_nq_count;
+    }
+    notif_item_t *it = &s_nq[(s_nq_head + s_nq_count) % NOTIF_Q];
+    snprintf(it->text, sizeof(it->text), "%s", text);
+    it->fg = fg;
+    it->bg = bg;
+    it->ms = ms;
+    it->prio = prio;
+    ++s_nq_count;
+    if (!s_nq_showing) {
+        notif_take_next();
+        ui_topbar_slot_redraw();
+    }
+}
+
+/* 메인 루프가 매 바퀴 부른다. 표시 중인 알림이 끝났을 때만 true (슬롯 재그림). */
+bool ui_notif_tick(uint32_t now)
+{
+    if (!s_nq_showing) {
+        return false;
+    }
+    if ((uint32_t)(now - s_nq_start) < s_nq_cur.ms) {
+        return false;
+    }
+    s_nq_showing = false;
+    notif_take_next();      /* 다음 알림이 대기 중이면 곧바로 이어서 표시 */
+    if (!anim_busy()) {
+        /* 슬라이드 애니메이션 중이면 마지막 프레임이 상단바를 다시 그린다 */
+        ui_topbar_slot_redraw();
+    }
+    return true;
+}
+
+bool ui_notif_active(void)
+{
+    return s_nq_showing;
 }
 
 /* v2 공용 페이지 헤더: 상단바(시계/배터리/Wi-Fi 유지) + 가운데 제목 */

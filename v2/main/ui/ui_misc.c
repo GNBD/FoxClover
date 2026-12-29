@@ -437,7 +437,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 1) {
         about_mark(UI_W / 2, 46);
-        display_draw_text(UI_W / 2, 64, "FoxClover",
+        display_draw_text(UI_W / 2, 64, UI_BRAND_NAME,
                           DISPLAY_FONT_SMALL, UI_ACC_HI, UI_PANEL,
                           DISPLAY_DATUM_TC);
         display_fill_rect(64, 78, 192, 1, UI_LINE);

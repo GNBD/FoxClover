@@ -248,18 +248,19 @@ static int hero_afc_state(const ui_state_t *s)
     return s->rsq.afc_rail ? 1 : 2;
 }
 
+/* AFC 알약은 상태와 무관하게 항상 같은 폭(점 12 + "AFC" + 여백 18 = 64 px).
+ * 상태는 점 색으로만 구분한다: 초록=락, 앰버=동조 중, 회색=미지원/AFC 없음.
+ * 폭이 고정이라 상태가 바뀌어도 주파수 숫자 영역(limit)이 흔들리지 않는다. */
 static int hero_afc_pill_w(const ui_state_t *s)
 {
-    const char *txt = (hero_afc_state(s) == 0) ? "AFC No" : "AFC";
-    uint16_t tw = display_text_width(txt, DISPLAY_FONT_SMALL);
-    int dotw = (hero_afc_state(s) == 0) ? 0 : 12;
-    return dotw + (int)tw + 18;
+    (void)s;
+    return 12 + (int)display_text_width("AFC", DISPLAY_FONT_SMALL) + 18;
 }
 
 static void hero_afc_pill(const ui_state_t *s)
 {
     int state = hero_afc_state(s);
-    const char *txt = (state == 0) ? "AFC No" : "AFC";
+    const char *txt = "AFC";
     uint16_t fg, fill, dot;
     if (state == 1) {
         fill = UI_HSEL;
@@ -282,16 +283,37 @@ static void hero_afc_pill(const ui_state_t *s)
     const int h = 20;
     display_fill_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
                             10, fill);
-    int tx = x + 9;
-    if (state != 0) {
-        display_fill_circle((int16_t)(x + 12), (int16_t)(y + h / 2), 3, dot);
-        tx += 12;
-    }
-    display_draw_text((int16_t)tx, (int16_t)(y + 2), txt, DISPLAY_FONT_SMALL,
-                      fg, fill, DISPLAY_DATUM_TL);
+    display_fill_circle((int16_t)(x + 12), (int16_t)(y + h / 2), 3, dot);
+    display_draw_text((int16_t)(x + 21), (int16_t)(y + 2), txt,
+                      DISPLAY_FONT_SMALL, fg, fill, DISPLAY_DATUM_TL);
 }
 
 /* ------------------------------------------------------------------ 히어로 */
+
+/* 이 밴드·모드·단위 표기에서 나올 수 있는 가장 넓은 숫자 문자열의 폭.
+ * 87.50 / 100.00 처럼 자릿수가 바뀔 때마다 글씨가 커졌다 작아지지 않도록,
+ * 폰트 크기는 지금 값이 아니라 밴드 전체의 최악 폭으로 한 번에 정한다. */
+static uint16_t freq_worst_width(const ui_state_t *s, display_font_t font,
+                                 const char *cur, const char *unit)
+{
+    uint16_t worst = display_text_width(cur, font);
+    const band_desc_t *bd = &band_table[s->band_idx];
+    if (bd->max_hz > bd->min_hz) {
+        ui_state_t probe = *s;
+        const uint32_t pts[2] = { bd->min_hz, bd->max_hz };
+        for (int i = 0; i < 2; ++i) {
+            char pn[20];
+            const char *pu = unit;
+            probe.freq_hz = pts[i];
+            ui_fmt_freq(&probe, pn, sizeof(pn), &pu);
+            uint16_t pw = display_text_width(pn, font);
+            if (pw > worst) {
+                worst = pw;
+            }
+        }
+    }
+    return worst;
+}
 
 void ui_asset_freq(const ui_state_t *s)
 {
@@ -305,30 +327,25 @@ void ui_asset_freq(const ui_state_t *s)
     const char *unit = "";
     ui_fmt_freq(s, num, sizeof(num), &unit);
 
-    /* AFC 알약과 겹치지 않는 폭: 기본 HERO(큰 글씨), 길면 LARGE 로 내린다 */
-    const int limit = UI_W - 14 - hero_afc_pill_w(s) - 10;
+    /* 폰트 크기: 이 밴드·모드·단위 표기의 최악 폭이 AFC 알약 왼쪽까지 들어가면
+     * HERO, 아니면 LARGE — 밴드 안에서는 언제나 한 크기로 고정된다.
+     * (FM 87.50–108.00 = 209 px, SW/MW 5–6자 = 209 px 이하 -> 모두 HERO) */
+    const int pill_x = UI_W - 14 - hero_afc_pill_w(s);
+    const int fx = 18;
     display_font_t nf = DISPLAY_FONT_HERO;
-    uint16_t nw = display_text_width(num, nf);
-    uint16_t uw = display_text_width(unit, DISPLAY_FONT_SMALL);
-    int total = (int)nw + 8 + (int)uw;
-    if (18 + total > limit) {
+    uint16_t worst = freq_worst_width(s, DISPLAY_FONT_HERO, num, unit);
+    if (fx + (int)worst > pill_x - 8) {
         nf = DISPLAY_FONT_LARGE;
-        nw = display_text_width(num, nf);
-        total = (int)nw + 8 + (int)uw;
-    }
-    int fx = 18;
-    if (fx + total > limit) {
-        fx = limit - total;
-        if (fx < 12) {
-            fx = 12;
-        }
     }
     /* 베이스라인 92: HERO(line56, ascent49) ty=43 / LARGE(line32, ascent24) ty=68 */
     const int ty = 92 - (int)((nf == DISPLAY_FONT_HERO) ? 49 : 24);
     draw_freq_text(fx, ty, num, nf, UI_BG);
-    /* 단위는 숫자 베이스라인(92)에 맞춘다: SMALL line 16, ascent 12 */
-    display_draw_text((int16_t)(fx + nw + 8), (int16_t)(92 - 12), unit,
-                      DISPLAY_FONT_SMALL, UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
+
+    /* 단위는 숫자 길이와 무관한 고정 자리(오른쪽 위, AFC 알약 바로 위)에
+     * 우측 정렬로 둔다. 숫자가 5자든 6자든 단위가 점프하지 않는다.
+     * SMALL 잉크는 ty-2..ty+13 → y 52 에서 50..65, 알약(72..92)과 7 px 간격. */
+    display_draw_text(UI_W - 14, 52, unit, DISPLAY_FONT_SMALL, UI_MUTED,
+                      UI_BG, DISPLAY_DATUM_TR);
 
     hero_afc_pill(s);
     station_line(s);
@@ -525,8 +542,9 @@ void ui_draw_sleep_badge(void)
     }
     char b[20];
     snprintf(b, sizeof(b), "SLEEP %d:%02d", sec / 60, sec % 60);
-    display_fill_rect(90, 0, 140, HDR_H - 1, UI_BG);
-    display_draw_text(UI_W / 2, 4, b, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
+    /* 알림 슬롯(44..102)과 상태 묶음(208..) 사이의 빈 구간(102..206)만 쓴다 */
+    display_fill_rect(102, 0, 104, HDR_H - 1, UI_BG);
+    display_draw_text(154, 5, b, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
                       DISPLAY_DATUM_TC);
 }
 

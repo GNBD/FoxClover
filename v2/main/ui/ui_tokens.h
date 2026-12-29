@@ -49,3 +49,6 @@
 #define UI_ACCENT_ALT      ((uint16_t)UI_SLATE_ACCENT_ALT)
 #define UI_ACCENT_ALT_BG   ((uint16_t)UI_SLATE_ACCENT_ALT_BG)
 #define UI_ON_ACC          ((uint16_t)UI_SLATE_ON_ACC)
+
+/* Display brand name shown on splash / About. Single source: rename here only. */
+#define UI_BRAND_NAME      "FoxClover"

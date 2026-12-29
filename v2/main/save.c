@@ -176,10 +176,9 @@ void save_flush(uint32_t now)
         return;
     }
     do_save();
-    /* 상단 SAVE 표시: 실제로 저장이 일어난 순간에만 켠다.
-       끄는 것은 메인 루프가 한다(1.2 s 뒤). */
-    s_ui.save_active = true;
-    ui_refresh_top();
+    /* 상단바 알림 슬롯(FIFO): 실제로 저장이 일어난 순간에만 "SAVE" 칩을 1.2 s.
+       표시·만료·다음 알림 이어받기는 ui_core.c 알림 큐가 관리한다 (슬롯만 부분 갱신). */
+    ui_notif_push("SAVE", UI_ACC_HI, UI_HSEL, 1200, UI_NOTIF_PRIO_NORMAL);
 }
 
 /* ------------------------------------------------------ 설정 복원 */

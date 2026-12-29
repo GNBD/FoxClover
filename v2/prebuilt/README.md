@@ -6,12 +6,12 @@ Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,594,160 | `91238d4ee0feb4a3f05ab87c00e7acc553e99b2663cc48842cda0e28589bcfad` |
-| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,528,624 | `a2be45cb27dd6b563bbf014654037f7f3fe12ce8b9ec384bfa93f9e917c775c4` |
+| `miniradio-v2-merged.bin` | `0x0` (one-click) | 2,587,440 | `380b42017d0239d65614872c19f97dc0670fba3c6c035a36dbbb6d9a2f489477` |
+| `miniradio-v2.bin` | `0x10000` (app0 / ota_0) | 2,521,904 | `82fb49edd4725b02a9ecc5b6271fb186f84b03337cdf821129b1607292585097` |
 | `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-Build number embedded in this image: `261229115756` (shown on the splash and
+Build number embedded in this image: `261229122138` (shown on the splash and
 About pages). CPU default clock: 160 MHz (80 / 160 / 240 selectable).
 
 ## Flashing
@@ -44,8 +44,13 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
 * **Single Slate dark theme** (`#0C141F` base, `#152130` cards, `#E4ECF5`
   text, `#66C973` primary accent, `#BAACF0` secondary accent used sparingly;
   tokens in `../main/ui/ui_tokens.h`). No theme picker.
-* **Always-on top bar** on every screen and popup (clock, page/context label,
-  SAVE mark, battery % + icon, Wi-Fi bars, Bluetooth rune).
+* **Always-on top bar** on every screen and popup with fixed, non-overlapping
+  slots: clock (x 12) | notification slot (x 44..102: transient chip such as
+  `SAVE` from a small FIFO queue, else page/context label or main-screen
+  message) | centred title | BLE (x 208) | Wi-Fi (x 222) | battery % (right
+  284) | battery icon (x 290). Right cluster order is always BLE → Wi-Fi →
+  battery; empty slots leave their space empty so nothing shifts. Only the
+  58x16 notification slot is redrawn when a chip starts or expires.
 * **3x2 Settings grid** (two pages of six large tiles) with card category
   pages, option sheets and sliders; **Pro / RF** screen gathers AGC, AVC,
   De-emphasis, Soft mute, Squelch, BFO, Hi-Cut.
@@ -58,8 +63,17 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
   enums open their option sheet). Tuning redraws only hero/signal regions.
 * 4bpp anti-aliased fonts (Liberation Sans Bold, SIL OFL 1.1; TINY/SMALL/
   LARGE/HERO with matched ascent, cap height and baseline; Latin-1 accents;
-  CJK/Cyrillic cells resampled to the same line box) and 28x28 two-layer AA
-  menu icons (grass + lavender).
+  CJK/Cyrillic cells resampled to the same line box). AA pixels are blended in
+  logical RGB565 and stored as `swap565` (byte-swapped) words, identical to
+  LovyanGFX sprite writes (fixed: raw fast-path wrote host-order RGB565 and
+  rendered lime-yellow on the panel).
+* 24x24 Lucide dot-art menu icons (`main/ui/ui_icons.h`, Lucide ISC notice in
+  `licenses/`), crisp 1-px pixels, per-icon Slate token colours.
+* Main-screen hero frequency uses ONE font size per band+format (band
+  worst-case width at HERO: FM 87.50–108.00, MW, SW all stay HERO; SSB bands
+  use LARGE for the whole band) — `99.90 ↔ 100.00` no longer changes size. The
+  unit (`MHz`/`kHz`) sits in a fixed corner above the fixed-width 64 px AFC
+  pill (dot colour only: green locked / amber tuning / muted none).
 * `/flash` file manager (Files): the Files tile opens the list immediately.
   Clicking an entry opens a context sheet — `.lua` Run / Language pack,
   `.layout` Apply, `.txt` View, folder Open — plus Rename, Delete (with NO/YES

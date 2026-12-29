@@ -69,6 +69,28 @@ extern const char *const QA_LABELS[];
 #define HDR_LINE_Y   16
 #define META_CLEAR_W 104
 
+/* 상단바 고정 슬롯 (320x170, y 0..16) — 겹침도 흔들림도 없이 자리가 박혀 있다.
+ *   x   4..11   절전 표시 (펄스/슬래시)
+ *   x  12..41   시계 HH:MM (왼쪽 고정 기준)
+ *   x  44..102  알림 슬롯 (FIFO 칩 우선, 없으면 페이지·메시지 라벨) — 58 px
+ *   x 102..198  가운데 제목 (중심 150, 최대 96 px)
+ *   x 208..217  BLE 룬 (켜졌을 때만)
+ *   x 222..254  Wi-Fi (아이콘 222..232 + 라벨 'sta', 또는 'ap' 우측 정렬)
+ *   x 257..284  배터리 문자 (우측 정렬 284, '100%'/'4.20V'/'LOW')
+ *   x 290..318  배터리 아이콘 (고정)
+ * 오른쪽 상태 묶음은 왼쪽→오른쪽 [BLE] → [Wi-Fi] → [배터리 %] → [배터리 아이콘]
+ * 순서로 항상 같은 자리에 선다. */
+#define TB_CLOCK_X      12
+#define TB_SLOT_X       44
+#define TB_SLOT_W       58
+#define TB_TITLE_CX     150
+#define TB_TITLE_MAXW   96
+#define TB_BLE_X        208
+#define TB_WIFI_X       222
+#define TB_WIFI_R       254
+#define TB_BATT_TX_R    284
+#define TB_BATT_X       290
+
 /* 메인 화면 세로 배분 (320x170) — 하이브리드(읽기 전용)
  *   0..16   상단 바 (시계 / 배터리 / 링크)
  *   20..38  상태 알약 (MODE / STEREO / BW / STEP / VOL)
@@ -93,7 +115,7 @@ extern const char *const QA_LABELS[];
 #define SIG_W        (UI_W - 24)
 #define SIG_H        (UI_H - SIG_Y)
 
-#define RULER_Y      144
+#define RULER_Y      142   /* 라벨 윗줄: 글자 잉크 143..149, 눈금 꼭대기 150 과 안 닿는다 */
 #define RULER_H      12
 #define CUE_Y        159
 
@@ -113,9 +135,10 @@ void panel(int x, int y, int w, int h, int r, uint16_t fill, uint16_t border);
 void pill(int x, int y, const char *text, int maxw, uint16_t fg, uint16_t bg);
 void bar(int x, int y, int w, int h, int value, int max_value, uint16_t color);
 void wifi_icon(int x, int y, uint16_t color, int bars);
-void draw_status_right(const ui_state_t *s, int right);
-/* 상단바(시계·Wi-Fi·배터리) — 모든 화면/팝업 공통, 절대 생략하지 않는다 */
+/* 상단바(시계·알림 슬롯·제목·BLE·Wi-Fi·배터리) — 모든 화면/팝업 공통 */
 void ui_topbar_draw(const char *title, const char *right);
+/* 상단바 알림 슬롯만 다시 그린다 (알림 큐 상태가 바뀌었을 때) */
+void ui_topbar_slot_redraw(void);
 void bt_rune(int x, int y, uint16_t col);
 void draw_header_tabs(ui_tab_t tab, const ui_state_t *s);
 void draw_header_msg(const ui_state_t *s);

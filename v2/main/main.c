@@ -1325,6 +1325,8 @@ void app_main(void)
         on_encoder(encoder_get_delta());
         button_poll(now);
         anim_tick(now);
+        /* 상단바 알림 슬롯: 표시 중인 칩이 끝났을 때만 슬롯(58x16)을 다시 그린다 */
+        ui_notif_tick(now);
         ble_poll();
         {
             /* BLE 연결 순간 자동 시간 동기화 */
@@ -1654,10 +1656,6 @@ void app_main(void)
                 files_action_draw();
             }
 toast_done:;
-        }
-        if (s_ui.save_active && (now - s_save_ms) > 1200) {
-            s_ui.save_active = false;
-            ui_refresh_top();
         }
         save_flush(now);
         sleep_check(now);

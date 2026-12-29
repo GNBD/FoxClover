@@ -1036,13 +1036,26 @@ static inline uint16_t blend565(uint16_t bg, uint16_t fg, unsigned a)
     return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
+/* LGFX_Sprite at 16-bit depth stores swap565_t: every pixel word is the
+ * byte-swapped (big-endian) form of the logical RGB565 colour, because
+ * LovyanGFX's colour conversion swaps bytes for the panel bus and
+ * display_flush() writes the raw sprite words straight to the TFT.
+ * canvas() calls (fillRect/drawPixel/...) go through that conversion;
+ * the fast path below writes the raw buffer directly, so it has to store
+ * the same swapped word.  Callers always blend in logical RGB565 first
+ * (blend565) and hand the final colour here, which is swapped exactly once. */
+static inline uint16_t sprite_raw(uint16_t rgb565)
+{
+    return __builtin_bswap16(rgb565);
+}
+
 static inline void aa_putpixel(int x, int y, uint16_t color)
 {
     if (x < s_clip_l || x >= s_clip_r || y < s_clip_t || y >= s_clip_b) {
         return;
     }
     if (s_pixbuf) {
-        s_pixbuf[y * s_w + x] = color;
+        s_pixbuf[y * s_w + x] = sprite_raw(color);
     } else {
         canvas()->drawPixel(x, y, color);
     }

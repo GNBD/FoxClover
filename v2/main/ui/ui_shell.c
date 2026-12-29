@@ -36,7 +36,7 @@
 #include "ui_addons.h"
 #include "ui_lang.h"
 #include "addons.h"
-#include "ui_icons_aa.h"
+#include "ui_icons.h"
 
 /* ------------------------------------------------------------------ 정의 */
 
@@ -497,60 +497,52 @@ static const char *entry_value(const sh_entry_t *e, char *buf, size_t n)
 
 /* -------------------------------------------------------------- 아이콘 */
 
-/* 28x28 4bpp AA 아이콘: grass(UI_ACC) 주 레이어 + lavender(UI_ACCENT_ALT)
-   포인트 레이어를 타일 배경색 위에 알파 블렌딩한다. size != 28 이면
-   마스크를 최근접 리샘플해 같은 방식으로 찍는다. */
-static void sh_icon_sized(int id, int cx, int cy, int size,
-                          uint16_t main_col, uint16_t acc_col, uint16_t bg)
+/* 24x24 도트 아이콘 (Lucide 실루엣, ui_icons.h): 마스크를 픽셀 그대로 찍는다.
+   canvas()->fillRect 를 쓰므로 스프라이트 색 변환(swap565)은 LovyanGFX 가
+   처리한다 — AA 텍스트 패스와 달리 여기서는 원시 버퍼를 만지지 않는다. */
+static void sh_icon1(int id, int cx, int cy, uint16_t col)
 {
-    if (id < 0 || id > 15) {
+    if (id < 0 || id > 16) {
         id = 0;
     }
-    if (size < 8) {
-        size = 8;
-    }
-    if (size > UI_ICON_AA_SIZE) {
-        size = UI_ICON_AA_SIZE;
-    }
-    const uint8_t *src[2] = { UI_ICON_AA_MAIN[id], UI_ICON_AA_ACC[id] };
-    const uint16_t col[2] = { main_col, acc_col };
-    const int rb = (UI_ICON_AA_SIZE + 1) / 2;
-    if (size == UI_ICON_AA_SIZE) {
-        for (int layer = 0; layer < 2; ++layer) {
-            display_draw_aa_mask((int16_t)(cx - size / 2),
-                                 (int16_t)(cy - size / 2),
-                                 (uint16_t)size, (uint16_t)size,
-                                 src[layer], col[layer], bg);
-        }
-        return;
-    }
-    uint8_t tmp[UI_ICON_AA_SIZE * UI_ICON_AA_SIZE / 2];
-    const int trb = (size + 1) / 2;
-    for (int layer = 0; layer < 2; ++layer) {
-        memset(tmp, 0, sizeof(tmp));
-        for (int y = 0; y < size; ++y) {
-            int sy = (y * UI_ICON_AA_SIZE) / size;
-            for (int x = 0; x < size; ++x) {
-                int sx = (x * UI_ICON_AA_SIZE) / size;
-                uint8_t byte = src[layer][sy * rb + (sx >> 1)];
-                uint8_t a = (sx & 1) ? (byte & 0x0F) : (byte >> 4);
-                if (x & 1) {
-                    tmp[y * trb + (x >> 1)] |= a & 0x0F;
-                } else {
-                    tmp[y * trb + (x >> 1)] |= (uint8_t)(a << 4);
-                }
+    for (int row = 0; row < 24; ++row) {
+        const char *line = UI_ICON[id][row];
+        for (int c = 0; c < 24; ++c) {
+            if (line[c] != '#') {
+                continue;
             }
+            display_fill_rect((int16_t)(cx - 12 + c), (int16_t)(cy - 12 + row),
+                              1, 1, col);
         }
-        display_draw_aa_mask((int16_t)(cx - size / 2),
-                             (int16_t)(cy - size / 2),
-                             (uint16_t)size, (uint16_t)size,
-                             tmp, col[layer], bg);
     }
 }
 
-static void sh_icon(int id, int cx, int cy, uint16_t main_col, uint16_t bg)
+static void sh_icon(int id, int cx, int cy, uint16_t col)
 {
-    sh_icon_sized(id, cx, cy, UI_ICON_AA_SIZE, main_col, UI_ACCENT_ALT, bg);
+    sh_icon1(id, cx, cy, col);
+}
+
+/* 아이콘별 포인트 컬러 (Slate 토큰) */
+static uint16_t icon_color(int id)
+{
+    switch (id) {
+    case 0:  return UI_BLUE;    /* Radio */
+    case 1:  return UI_GOLD;    /* Tune */
+    case 2:  return UI_OK;      /* Audio */
+    case 3:  return UI_WARN;    /* Display */
+    case 4:  return UI_BLUE;    /* Network */
+    case 5:  return UI_ACC;     /* Bluetooth */
+    case 6:  return UI_GOLD;    /* Presets */
+    case 7:  return UI_MUTED;   /* Tools */
+    case 8:  return UI_FG;      /* System */
+    case 9:  return UI_OK;      /* Decode */
+    case 10: return UI_MUTED;   /* Clock */
+    case 11: return UI_GOLD;    /* Weather */
+    case 13: return UI_ACCENT_ALT;  /* Pro / RF (secondary accent) */
+    case 14: return UI_ACC;     /* Files */
+    case 15: return UI_RED;     /* Add-ons */
+    default: return UI_MUTED;
+    }
 }
 
 /* ------------------------------------------------------------ 헤더/공통 */
@@ -627,7 +619,7 @@ static void grid_tile_draw(int idx, int dx)
     display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)tw,
                             (uint16_t)th, 16, cur ? UI_ACC : UI_LINE);
     sh_icon(s_cats[idx].icon, x + tw / 2, y + 24,
-            cur ? UI_ACC_HI : UI_ACC, fill);
+            cur ? UI_ACC_HI : icon_color(s_cats[idx].icon));
     char lbl[16];
     fit_text(lbl, sizeof(lbl),
              tr(s_cats[idx].tile ? s_cats[idx].tile : s_cats[idx].label),
@@ -693,8 +685,8 @@ static void cat_draw(bool clear_bg, int dx)
         }
 
         int ix = x0 + dx + 21;
-        sh_icon_sized(s_cats[s_cat].icon, ix, y + 15, 22,
-                      cur ? UI_ACC_HI : UI_ACC, UI_ACCENT_ALT, fill);
+        sh_icon(s_cats[s_cat].icon, ix, y + 15,
+                cur ? UI_ACC_HI : icon_color(s_cats[s_cat].icon));
 
         char lbl[24];
         fit_text(lbl, sizeof(lbl), tr(e->label), DISPLAY_FONT_SMALL,
@@ -1056,7 +1048,7 @@ static void top_pill_slider(int icon, const char *label, const char *value,
     display_draw_round_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
                             13, UI_LINE);
 
-    sh_icon_sized(icon, x + 22, y + h / 2, 16, UI_ACC_HI, UI_ACCENT_ALT, fill);
+    sh_icon(icon, x + 22, y + h / 2, UI_ACC_HI);
     display_draw_text((int16_t)(x + 40), (int16_t)(y + 9), label,
                       DISPLAY_FONT_TINY, UI_MUTED, fill, DISPLAY_DATUM_TL);
 

@@ -106,7 +106,6 @@ typedef struct {
     uint8_t       unit_mode;     /* 0=MHz, 1=kHz */
     char          clock[6];      /* "HH:MM" */
     char          date[12];      /* "YYYY-MM-DD" */
-    bool          save_active;
     uint8_t       wifi_state;    /* 0=off, 1=AP, 2=STA, 3=scan */
     int8_t        wifi_rssi;     /* STA 연결 신호 (dBm), 0=미연결 */
     const char   *station;       /* EiBi 스케줄 방송국 이름 (없으면 NULL) */
@@ -166,6 +165,16 @@ char ui_keypad_char(int idx, bool upper, bool sym);
 void ui_init(void);
 /* 모든 화면 전환/언어 변경: 그리기 캐시를 버리고 전체를 지워 잔상을 없앤다 */
 void ui_invalidate(void);
+
+/* 상단바 알림 슬롯 (FIFO, 고정 위치 x 44..102): SAVE 같은 짧은 이벤트 칩을
+ * 하나씩 순서대로 보여주고, 큐가 비면 원래 라벨로 돌아간다.
+ * ui_notif_push 는 대기열에 넣고 (표시 중이 아니면 즉시 시작),
+ * ui_notif_tick 은 메인 루프가 매 바퀴 불러 만료를 처리한다 (바뀐 때만 true). */
+#define UI_NOTIF_PRIO_NORMAL 0
+void ui_notif_push(const char *text, uint16_t fg, uint16_t bg, uint16_t ms,
+                   uint8_t prio);
+bool ui_notif_tick(uint32_t now);
+bool ui_notif_active(void);
 void ui_theme_set(int theme);
 void ui_draw_all(const ui_state_t *s);
 void ui_draw_sleep_badge(void);        /* RADIO 페이지 전체 */

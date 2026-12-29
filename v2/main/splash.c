@@ -30,6 +30,7 @@
 #include "ui.h"
 #include "app.h"
 
+#include "ui_tokens.h"
 #include "splash.h"
 #include "ui_shell.h"
 
@@ -40,7 +41,7 @@ static void splash_draw(int reveal)
     display_fill_screen(UI_BG);
 
     /* 브랜드 타이틀: 클로버 + 여우귀 도형에서 따온 이름 (순수 표시용) */
-    display_draw_text(UI_W / 2, 60, "FoxClover", DISPLAY_FONT_LARGE, UI_FG,
+    display_draw_text(UI_W / 2, 60, UI_BRAND_NAME, DISPLAY_FONT_LARGE, UI_FG,
                       UI_BG, DISPLAY_DATUM_TC);
 
     const int x = 60;

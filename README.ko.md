@@ -25,6 +25,8 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 아무것도 버리지 않았습니다. 예전 `miniradio` 라인(v1.2.33, 디코더 포함)은 [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다. FoxClover는 `main`의 [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2)에 있습니다.
 
+> **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
+
 ## 2.1.1 새 소식
 
 - **이름을 전부 FoxClover로 통일** — `PROJECT_NAME`과 앱 디스크립터의 `project_name`이 `foxclover`가 되어 빌드 결과가 `foxclover.bin`입니다. 남아 있던 사용자 표시 문자열도 통일했습니다: 첫 부팅 환영 화면, About, 애드온 로딩 화면, 모스 비컨(`CQ DE FOXCLOVER`).

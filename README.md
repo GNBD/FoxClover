@@ -25,6 +25,8 @@ FoxClover began as an attempt to squeeze every digital text decoder — CW, RTTY
 
 Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoders) is preserved untouched on the [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) branch, and its v1.2.33 release stays exactly as it was. FoxClover lives on `main` in [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2).
 
+> **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
+
 ## What's new in 2.1.1
 
 - **One name everywhere — FoxClover.** `PROJECT_NAME` / app descriptor `project_name` is now `foxclover` (the build produces `foxclover.bin`), and the remaining user-facing miniradio strings were unified: setup welcome, About, the add-on loading screen and the Morse beacon (`CQ DE FOXCLOVER`).

@@ -93,7 +93,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
     <td width="50%" align="center" valign="top">
       <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
       <br>
-      <b>언어 — EN / KO / RU</b><br>
+      <b>언어 — EN / KO / RU (베타)</b><br>
       <sub>English, 한국어, Русский 내장, 안티앨리어싱 와이드 글리프</sub>
     </td>
   </tr>
@@ -142,7 +142,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 - **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 512 KiB), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다.
 - **`.layout` 런타임 레이아웃**과 `/flash` 파일 관리자.
-- **English / 한국어 / Русский** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드와 빠진 키의 English 폴백.
+- **다국어 지원 (베타)** — **English / 한국어 / Русский** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드와 빠진 키의 English 폴백. *(언어팩 제작 가이드는 추후 사이트 /docs에 추가 예정.)*
 
 ### 군더더기 없는 성능
 

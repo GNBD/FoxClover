@@ -93,7 +93,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
     <td width="50%" align="center" valign="top">
       <img src="docs/images/i18n.png" alt="FoxClover Language sample — the same words in English, Korean and Russian with anti-aliased 4bpp fonts" width="100%">
       <br>
-      <b>Languages — EN / KO / RU</b><br>
+      <b>Languages — EN / KO / RU (Beta)</b><br>
       <sub>Built-in English, 한국어 and Русский with anti-aliased wide glyphs</sub>
     </td>
   </tr>
@@ -142,7 +142,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 - **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (512 KiB cap), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards.
 - **`.layout` runtime layouts** and a `/flash` file manager.
-- **English / 한국어 / Русский** built in, plus `.lua` language packs in `/flash/lang` with English fallback for missing keys.
+- **Multilingual support (Beta)** — **English / 한국어 / Русский** built in, plus `.lua` language packs in `/flash/lang` with English fallback for missing keys. *(Language pack guide coming to /docs.)*
 
 ### Zero-bloat Performance
 

@@ -290,12 +290,12 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.2.2")
+    print("[6] version 2.2.3")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.2")' in cm, 'PROJECT_VER is "2.2.2"')
-    check("project(foxclover VERSION 2.2.2)" in cm,
-          "project is foxclover, version 2.2.2")
-    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.2\)\s*$", cm, re.M)
+    check('set(PROJECT_VER "2.2.3")' in cm, 'PROJECT_VER is "2.2.3"')
+    check("project(foxclover VERSION 2.2.3)" in cm,
+          "project is foxclover, version 2.2.3")
+    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.3\)\s*$", cm, re.M)
           is not None, "PROJECT_NAME is foxclover")
 
 
@@ -317,8 +317,8 @@ def test_naming():
     check('"MIT - miniradio Contributors & FoxClover"' in misc,
           "licence line updated to miniradio Contributors & FoxClover")
     addons = read(os.path.join(MAIN, "addons.c"))
-    check('CQ DE FOXCLOVER' in addons and 'CQ DE MINIRADIO' not in addons,
-          "Morse beacon sends CQ DE FOXCLOVER")
+    check('fox_morse.lua' in addons and 'CQ DE MINIRADIO' not in addons,
+          "built-in Morse add-on fox_morse.lua embedded (old Morse beacon retired)")
     check('"MINI RADIO"' not in addons, "add-on loading screen no longer says MINI RADIO")
     wifi = read(os.path.join(MAIN, "wifi.c"))
     check('"FoxClover"' in wifi and 'MINI-radio' not in wifi,

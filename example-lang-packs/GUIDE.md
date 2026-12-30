@@ -58,7 +58,7 @@ Language screen rescans the folder.
 - The string table is allocated in PSRAM (no internal RAM cost).
 - Keys longer than 63 bytes or values longer than 95 bytes are silently
   truncated by `snprintf` — keep them short.
-- `ko.lua` in this folder lists every key used by FoxClover v2.2.2 (186 strings).
+- `ko.lua` in this folder lists every key used by FoxClover v2.2.3 (215 strings).
   Copy it as a starting point; after a firmware update, compare against the new
   `lang.c` built-in table for new or changed keys.
 

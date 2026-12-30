@@ -2,7 +2,7 @@
 -- @name 한국어
 -- @flag KR
 -- FoxClover language pack example (한국어).
--- Every UI key used by FoxClover 2.2.2, taken from the built-in KR[] table.
+-- Every UI key used by FoxClover 2.2.3, taken from the built-in KR[] table.
 -- Copy this file, change the header, and translate the values to make a new pack.
 -- Limits: 256 strings, key < 64 bytes, value < 96 bytes (UTF-8).
 
@@ -193,4 +193,33 @@ return {
   ["Refresh"] = "새로고침",
   ["FM Stereo"] = "FM 스테레오",
   ["Force mono / stereo"] = "모노 강제 / 스테레오",
+  ["Get Add-ons"] = "애드온 받기",
+  ["Download from the FoxClover catalog"] = "FoxClover 카탈로그에서 받기",
+  ["Loading catalog..."] = "카탈로그 불러오는 중...",
+  ["FoxClover catalog"] = "FoxClover 카탈로그",
+  ["Download failed"] = "다운로드 실패",
+  ["Catalog not loaded"] = "카탈로그 없음",
+  ["press: load catalog"] = "누르기: 카탈로그 불러오기",
+  ["press: retry   hold: back"] = "누르기: 다시 시도   길게: 뒤로",
+  ["Installed"] = "설치됨",
+  ["Get"] = "받기",
+  ["turn: move   press: download   hold: back"] = "돌리기: 이동   누르기: 받기   길게: 뒤로",
+  ["Downloading & verifying..."] = "내려받고 검증하는 중...",
+  ["LOW MEM"] = "메모리 부족",
+  ["Wi-Fi not connected"] = "Wi-Fi 연결 안 됨",
+  ["Wi-Fi is off"] = "Wi-Fi 꺼져 있음",
+  ["Wi-Fi AP mode: no internet"] = "Wi-Fi AP 모드: 인터넷 없음",
+  ["URL not allowed"] = "허용되지 않은 주소",
+  ["Redirect blocked"] = "리다이렉트 차단됨",
+  ["Bad URL"] = "잘못된 주소",
+  ["Connect failed"] = "연결 실패",
+  ["Response too large"] = "응답이 너무 큼",
+  ["Empty response"] = "빈 응답",
+  ["Bad catalog"] = "카탈로그 형식 오류",
+  ["Bad catalog entry"] = "카탈로그 항목 오류",
+  ["No filesystem"] = "파일 시스템 없음",
+  ["Size mismatch"] = "크기 불일치",
+  ["SHA-256 error"] = "SHA-256 오류",
+  ["SHA-256 mismatch"] = "SHA-256 불일치",
+  ["Write failed"] = "저장 실패",
 }

@@ -22,6 +22,9 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
+
+#include "addon_catalog.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -73,6 +76,22 @@ bool addons_take_error(char *out, size_t n);
 
 /* mr.toast: 화면 아래 알약 (애드온 앱 전용) */
 void addons_toast(const char *msg);
+
+/* FoxClover 2.2.3 — Get Add-ons (native C only; Lua stays read-only).
+   Catalog struct lives in PSRAM (addons_catalog_alloc/free). */
+addon_catalog_t *addons_catalog_alloc(void);
+void addons_catalog_free(addon_catalog_t *c);
+/* Whitelisted catalog fetch + parse. Returns item count (>0) or -1 (c->err). */
+int addons_catalog_refresh(addon_catalog_t *c);
+/* Download one validated catalog entry, verify size + SHA-256, install it
+   atomically in /flash/addons and register its CRC in the trust list.
+   Never runs the script. Returns 0 on success, -1 with err filled. */
+int addons_catalog_install(const addon_remote_item_t *it, char *err,
+                           size_t n);
+/* True when /flash/addons/<file> exists. */
+bool addons_catalog_installed(const char *file);
+/* Releases the temporary Wi-Fi STA that the downloader brought up (if any). */
+void addons_catalog_end(void);
 
 #ifdef __cplusplus
 }

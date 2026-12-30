@@ -1,4 +1,4 @@
-# FoxClover v2.2.2 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.3 — Lua 애드온 API (`mr` 모듈)
 
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
@@ -72,15 +72,38 @@ end
    - `mrscreen files|lang|radio|menu` : 해당 화면 열기(개발용)
    - `mrwifi [scan]` : Wi-Fi 진단, `mrcrash` : 패닉/오류 화면 경로 확인(개발용)
    - 경로는 `/flash` 밖으로 나갈 수 없다.
-4. 첫 부팅 때 `signal.lua`, `morse.lua`, `waterfall.lua` 가 `/flash/addons` 에,
-   빈 `/flash/lang` 폴더가 자동으로 만들어진다. 내장 5개국(EN·KO·RU·DE·PT)은
-   펌웨어에 들어 있어 파일이 필요 없고, 예제 언어팩은 `example-lang-packs/` 에 있다.
+4. 첫 부팅 때 `/flash/addons` 에 내장 Fox 애드온 **6개**가 설치되고, 빈
+   `/flash/lang` 폴더가 자동으로 만들어진다. 내장 6개는 `fox_morse.lua`,
+   `fox_clover_catch.lua`, `fox_breaker.lua`, `fox_snake.lua`,
+   `fox_weather_dx.lua`, `fox_spectrum.lua` (펌웨어 플래시에 상수로 들어 있어
+   내부 RAM 추가 사용 0 B)이고 `.trust` 에 CRC 가 등록된다. 기존
+   `/flash/addons` 의 사용자 `.lua` 파일은 건드리지 않는다. 내장 5개국(EN·KO·
+   RU·DE·PT)은 펌웨어에 들어 있어 파일이 필요 없고, 예제 언어팩은
+   `example-lang-packs/` 에 있다.
+5. **Settings ▸ Add-ons ▸ Get Add-ons** (2.2.3) — FoxClover 저장소의 공식
+   카탈로그(`example-addons/index.json`) 목록을 받아 항목을 눌러 설치한다.
+   다운로드는 네이티브 C 만 수행한다(Lua 는 `/flash` 읽기 전용 그대로).
+   - 허용 주소는 `https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/`
+     아래의 `index.json` 과 검증된 `<파일명>.lua` 뿐이다. 리다이렉트도 같은
+     경로 안일 때만 따라간다.
+   - TLS 는 ESP-IDF 인증서 번들(`esp_crt_bundle_attach`)로 검증한다.
+   - 크기 상한: 카탈로그 32 KiB, 스크립트 128 KiB (`ADDON_SCRIPT_MAX`).
+   - `index.json` 의 `sha256` 을 mbedTLS SHA-256 으로 대조해 다르면 버린다.
+   - 일치할 때만 임시 파일 → rename 으로 `/flash/addons/<파일명>` 에 설치하고
+     그 CRC 를 `.trust` 에 등록한다. **다운로드 직후 자동 실행하지 않는다.**
+   - 이미 있으면 `Installed` 로 표시되고 다시 받을 수 있다. Wi-Fi 가 꺼져
+     있으면 저장된 AP 로 STA 를 잠시 올려 시도하고, 끝나면 원래대로 끈다.
+     저장된 AP 가 없으면 `Wi-Fi is off` 안내를 띄운다. 모든 버퍼는 PSRAM 에서
+     잡고 성공·HTTP 오류·크기 초과·SHA 불일치·메모리 부족·취소 경로에서 모두
+     해제한다.
 
 ---
 
 ## 2. 권한 — `Unknown sources` 와 `Root`
 
 두 토글은 Settings ▸ Add-ons ▸ Add-on Settings 에 있고 NVS 에 저장된다.
+같은 Add-ons 화면 맨 위의 **Get Add-ons** (2.2.3) 는 공식 저장소 카탈로그에서
+받은 항목을 크기·SHA-256 검증 후 신뢰 목록(`.trust`)에 자동 등록한다.
 
 | 단계 | 동작 |
 |---|---|

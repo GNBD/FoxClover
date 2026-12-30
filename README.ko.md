@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.2"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.3-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.3"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230162044-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230162044">
+  <img src="https://img.shields.io/badge/Build-261230170135-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230170135">
 </p>
 
 <p align="center">
@@ -29,13 +29,12 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
 
-## 2.2.2 새 소식
+## 2.2.3 새 소식
 
-- **애드온 `SAVE` 덮개·플래시 마모 수정** — 애드온 화면 위에 상단바 `SAVE` 칩이 그려지지 않고, 애드온 실행 중 잦은 조작(`mr.set_freq`, `set_band`, `set_mode`, `set_vol` 등)이 자동 NVS 저장을 켜지 않습니다(명시적 `mr.save_settings()` / `mr.preset_save()`는 저장됨).
-- **내부 RAM을 PSRAM으로 (~28.4 KiB 확보)** — 언어 문자열 표(256개, 키 64 / 값 96바이트)와 화면 명령 큐(512개 / 8,192글자 바이트)를 PSRAM에 두었습니다. `LOW MEM: task`는 이전 태스크 회수를 최대 400 ms 기다리고, FM Stereo 메뉴 행 복원, 애드온 오류 카드는 버튼을 눌러야 닫힙니다.
-- **Lua 2.2.2** — 스크립트 128 KiB / 힙 1 MiB, `mr.http_get()` 64 KiB / 10초, 그리고 `mr.scroll_rect()`, `mr.text_w()`, `mr.get_lang()`, `mr.get_band_range()`, `mr.get_location()`, `mr.get_solar()`, Root 전용 `mr.adc_sample()` 실험(EXPERIMENTAL / UNVERIFIED — 이론·호스트 테스트만).
-- **내장 언어 EN · KO · RU · DE · PT**, 새 `PT` / `BR` 국기, 중립 서울 기본 위치, About 2/4쪽에 승인된 단일 공동 제작 문구와 `miniradio Contributors & FoxClover` 저작권 표기.
-- **문서·예제** — [`v2/docs/lua-api.md`](v2/docs/lua-api.md), 새 [`example-lang-packs/`](example-lang-packs/GUIDE.ko.md)(`GUIDE.md`, `GUIDE.ko.md`, `ko.lua`), 실제 테스트에서 나온 화면·RSQ 함정을 반영한 애드온 가이드 갱신.
+- **내장 Fox 애드온 6종** — 예전 시작용 스크립트 3개를 `fox_morse.lua`, `fox_clover_catch.lua`, `fox_breaker.lua`, `fox_snake.lua`, `fox_weather_dx.lua`(`mr.get_location()` 사용, 미설정 시 중립 서울 기본값), `fox_spectrum.lua`(아날로그 바늘 `METER` 페이지 포함)로 교체했습니다. 플래시에 상수로 들어 있어 내부 RAM 추가 0 B이고, 첫 부팅 때 `/flash/addons/` 에 설치되어 `.trust` 에 CRC 가 등록됩니다. 기존 사용자 `.lua` 파일은 그대로 둡니다.
+- **Get Add-ons (Settings ▸ Add-ons ▸ Get Add-ons)** — 공식 애드온 카탈로그(`example-addons/index.json`)를 목록으로 보여 주고, 항목을 누르면 설치합니다. 다운로드는 네이티브 C 만 수행하고(Lua 는 `/flash` 읽기 전용 유지), 허용 주소는 `raw.githubusercontent.com/GNBD/FoxClover/...` 한 곳뿐입니다. ESP-IDF 인증서 번들 TLS, 카탈로그 32 KiB / 스크립트 128 KiB 상한, 파일 크기·SHA-256 검증, 임시 파일 + rename 원자적 설치, `.trust` CRC 등록을 거치며 **받은 스크립트를 자동 실행하지 않습니다**. `Installed` 상태 표시, Wi-Fi 가 꺼져 있으면 저장된 AP 로 잠시 연결했다가 끝나면 되돌립니다.
+- **애드온 안정성 점검** — 애드온 엔진·Lua `mr` API·새 다운로더의 모든 PSRAM 버퍼를 성공·HTTP 오류·크기/SHA 불일치·메모리 부족·취소 경로에서 해제합니다. 최상위 `mr.exit()` 가 뒤이어 `main()` 을 부르던 문제를 고쳤고, 오류 화면은 버튼을 눌러야 닫힙니다. 새 화면 문구는 KO / RU / DE / PT 로 번역했습니다.
+- **문서·테스트** — `v2/docs/lua-api.md` 에 내장 6종·Get Add-ons 를 반영하고, 새 호스트 테스트 `test_v223.py`(주소·파일명 허용 목록, SHA-256 일치 및 1비트 변조 거부, 실제 `index.json` 10개 항목 해시 대조, 내장 애드온 동일성·Lua 문법·모의 QoS, 언어 표 위생)를 추가했습니다.
 
 ## 화면 갤러리
 
@@ -168,7 +167,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 ### 확장성과 언어
 
-- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 1 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
+- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 1 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 내장 Fox 애드온 6종이 들어 있고(첫 부팅 때 `/flash/addons/` 에 복원), **Settings ▸ Add-ons ▸ Get Add-ons** 로 검증된 카탈로그에서 더 받을 수 있습니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
 - **`.layout` 런타임 레이아웃**과 `/flash` 파일 관리자.
 - **다국어 지원** — **English / 한국어 / Русский / Deutsch / Português** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드(5×2 국기 선택, PT/BR 국기, Latin-1·키릴·한글 글리프)와 빠진 키의 English 폴백. 언어팩 가이드: [`example-lang-packs/GUIDE.ko.md`](example-lang-packs/GUIDE.ko.md).
 
@@ -266,7 +265,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.2 |
+| `main` | FoxClover 2.2.3 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

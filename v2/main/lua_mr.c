@@ -68,6 +68,7 @@ typedef struct {
 } mr_ctx_t;
 
 static char s_err[160];
+static bool s_exec_exited;   /* 2.2.3: top-level E_EXIT / mr.exit() seen */
 static lua_State *s_L;
 static mr_ctx_t *s_ctx;
 
@@ -1982,6 +1983,7 @@ const char *mr_lua_exec(lua_State *L, const char *src, size_t len,
                         const char *chunk)
 {
     s_err[0] = '\0';
+    s_exec_exited = false;
     reset_budget(L);
     int rc = luaL_loadbufferx(L, src, len, chunk ? chunk : "=addon", "t");
     if (rc != LUA_OK) {
@@ -1996,6 +1998,7 @@ const char *mr_lua_exec(lua_State *L, const char *src, size_t len,
         const char *e = lua_tostring(L, -1);
         if (e && strstr(e, "E_EXIT")) {
             lua_pop(L, 1);
+            s_exec_exited = true;   /* top-level exit: do not call main() */
             return NULL;
         }
         snprintf(s_err, sizeof(s_err), "E_RUNTIME: %s", e ? e : "error");
@@ -2003,6 +2006,11 @@ const char *mr_lua_exec(lua_State *L, const char *src, size_t len,
         return s_err;
     }
     return NULL;
+}
+
+bool mr_lua_exit_early(void)
+{
+    return s_exec_exited;
 }
 
 const char *mr_lua_call_main(lua_State *L)

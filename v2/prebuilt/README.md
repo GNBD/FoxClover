@@ -1,4 +1,4 @@
-# FoxClover 2.2.2 — prebuilt images
+# FoxClover 2.2.3 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,25 +6,89 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,444,736 | `8e5c74fe2c5471ce1052f8da283a9ab2e14556b32c9571c4c2dbeb087dfbdbdc` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,379,200 | `c01d078ffbb307762692042e5148c450cfb3103e6a247f889c08ce62f2ecb7f9` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,516,208 | `5ba65e7370eb2258f7e43907b42f9ce124b268f6bf74a396ae8a295e04087a40` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,450,672 | `c922e06ff990dde610b827f7485aca96325fe17fab65b3b5fcf899edcd1558e3` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.2` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.2"`). Build number embedded in
-this image: `261230162044` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,290,816 B
-(`0x13B240`) — 11,632 B less than 2.2.1's 1,302,448 B** (new Lua APIs, 5
-built-in languages, flags and docs fit comfortably). `sdkconfig` unchanged
+App version: `2.2.3` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.3"`). Build number embedded in
+this image: `261230170135` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,219,344 B
+(`0x129B10`)** — 71,472 B less than 2.2.2 (the 6 built-in Fox add-ons embedded
+as const RODATA plus the native C catalog downloader). `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
 `foxclover.bin` at `0x10000`.
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.2](https://github.com/GNBD/FoxClover/releases/tag/v2.2.2)
+**GitHub Release:** [FoxClover v2.2.3](https://github.com/GNBD/FoxClover/releases/tag/v2.2.3)
 
-## FoxClover 2.2.2 changes
+## FoxClover 2.2.3 changes
+
+* **6 built-in Fox add-ons replace the 3 old starter scripts** (`signal.lua`,
+  `morse.lua`, `waterfall.lua` removed from `addons.c`):
+  `fox_morse.lua`, `fox_clover_catch.lua`, `fox_breaker.lua`,
+  `fox_snake.lua`, `fox_weather_dx.lua`, `fox_spectrum.lua` (analog dual-needle
+  `METER` page kept untouched). Embedded as `const` RODATA (~64 KiB of Lua
+  source, 0 B internal RAM). First boot installs missing files into
+  `/flash/addons/` and registers every built-in CRC in `.trust` (also on the
+  2.2.2 → 2.2.3 upgrade path) without touching or deleting user `.lua` files.
+  The embedded `fox_weather_dx.lua` (identical to `example-addons/`) keeps
+  `-- @wifi` at the top and builds its URLs from `mr.get_location()` with a
+  neutral Seoul fallback (`37.5665, 126.9780`). `example-addons/index.json`
+  updated (bytes + SHA-256 + description) for that file.
+* **Get Add-ons (Settings ▸ Add-ons ▸ Get Add-ons, top row above Add-on
+  Settings)** — whitelisted catalog downloader written in native C only (Lua
+  stays read-only):
+  - Single hardcoded base
+    `https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/`
+    for `index.json` and validated `<file>.lua` names (lowercase letters,
+    digits, `_ - .`, ends `.lua`, 5..40 chars, no leading `.`, no `..`, no
+    `/ \ ? # %`); redirects only followed inside the same directory.
+  - TLS verified with the ESP-IDF certificate bundle
+    (`esp_crt_bundle_attach`, full bundle enabled in `sdkconfig`).
+  - Size caps: catalog 32 KiB, script 128 KiB; content length rejected before
+    reading and the streaming read is bounded and discarded if exceeded.
+  - SHA-256 of the downloaded bytes computed with `mbedtls_sha256` and
+    compared to the catalog `sha256`; any mismatch (e.g. 1-bit flip) or size
+    mismatch discards the buffer and leaves `/flash` untouched.
+  - Verified bytes are installed atomically (`flashfs_write_file` temp file +
+    rename) and their CRC is registered in `.trust` (single entry per file).
+    The script is **never auto-executed**.
+  - Lists catalog items with localized title, file name, size and
+    `Installed` / `Get`; click downloads + verifies + installs and reports
+    the result; hold returns. Buffer freed on every exit path (success, HTTP
+    error, too large, SHA mismatch, OOM, cancel). PSRAM allocation for the
+    catalog struct; `addons_catalog` allocates/frees all download buffers in
+    PSRAM. When Wi-Fi is off the downloader briefly raises a saved AP as STA
+    (up to 8 s), restores Wi-Fi to off afterwards, and reports
+    `Wi-Fi is off` when nothing is saved (AP-only mode is refused clearly).
+  - All new UI strings translated in KO / RU / DE / PT (DE/PT Latin-1 only,
+    0 duplicate keys; tables now KR 215 / RU 189 / DE 191 / PT 191 keys).
+* **Add-on stability audit**: every `heap_caps_malloc` in `addons.c`,
+  `lua_mr.c` (`http_get`, `fs_read`, `adc_sample`, `fs_list`) and the new
+  downloader frees on every return path. `trust_has()` reads `.trust` into a
+  PSRAM buffer. Fixed a real edge bug: a top-level `mr.exit()` (E_EXIT during
+  the script body) previously returned NULL from `mr_lua_exec()` like success
+  and fell through to `mr_lua_call_main()`; `mr_lua_exit_early()` now stops
+  that. Error screens, 400 ms / 16 KB task-reclaim wait, `orig_mute` restore
+  and `ui_addon_busy()` guards remain as in 2.2.2.
+* **Internal RAM**: +67 B `.bss` total for the new state (catalog pointer,
+  56-byte status line, cursor/kind flags, one bool in `lua_mr.c`); all
+  download/catalog/JSON buffers are PSRAM.
+* **Docs & tests**: `docs/lua-api.md` updated to v2.2.3 (six built-in add-ons,
+  Get Add-ons rules, `.trust` auto-registration); root `README.md` /
+  `README.ko.md` what's-new and version badge; `example-lang-packs/ko.lua`
+  regenerated from KR[] (215 keys). New `test/host/test_v223.py` (catalog
+  allow-list / SHA-256 harness with zig cc, real `index.json` 10-entry hash
+  match, malformed-entry skip, embedded add-on byte-identity, host Lua 5.4
+  syntax check for all 10 example add-ons, mock-`mr` run of the 6 built-ins
+  proving no runtime error and max ~62 cmds / ~190 text bytes per flush
+  against the 512 / 8,192 queue, language table hygiene, version/prebuilt
+  checks). Existing host suites pass with 2.2.3 version assertions.
+
+## FoxClover 2.2.2 changes (previous)
 
 * **Personal coordinates removed**: the weather screen's hardcoded default
   changed from a personal location to a neutral Seoul default

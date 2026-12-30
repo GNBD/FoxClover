@@ -383,8 +383,8 @@ def test_web_ui():
     check('Mini Radio Hub' not in wc and 'MINI-radio' not in wc and
           'Mini Radio' not in wc and 'Mini-radio' not in wc,
           "no legacy branding strings left in web.c")
-    check("WEB_UI_VERSION \"2.2.2\"" in wc or 'WEB_UI_VERSION "2.2.2"' in wc,
-          "web brand version chip is 2.2.2")
+    check("WEB_UI_VERSION \"2.2.3\"" in wc or 'WEB_UI_VERSION "2.2.3"' in wc,
+          "web brand version chip is 2.2.3")
     check("WEB_ROOT_MAIN" not in wc and "WEB_ROOT_JS" not in wc,
           "legacy light radio page removed (/radio serves the SPA)")
     for p in ("Setup - FoxClover", "Licenses - FoxClover", "Docs - FoxClover"):
@@ -425,8 +425,9 @@ def test_addons_menu():
     # static order in R_ADDONS: Add-on Settings is the only static row -> row 1
     i = sh.find("static const sh_entry_t R_ADDONS[]")
     blk = sh[i:sh.find("};", i)]
-    check(blk.count("SH_PAGE") == 1 and "Add-on Settings" in blk,
-          "static Add-ons row is only Add-on Settings (row order: Back, Settings, .lua...)")
+    check(blk.count("SH_PAGE") == 2 and "Add-on Settings" in blk and
+          "Get Add-ons" in blk and blk.find("Get Add-ons") < blk.find("Add-on Settings"),
+          "static Add-ons rows: Get Add-ons on top, then Add-on Settings")
 
 
 # ------------------------------------------------------------------ 14
@@ -445,9 +446,9 @@ def test_lua_32bits():
 def test_version_and_safety():
     print("[build] version, prebuilt, safety")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.2")' in cm and
-          "project(foxclover VERSION 2.2.2)" in cm,
-          "CMakeLists version 2.2.2 / project foxclover")
+    check('set(PROJECT_VER "2.2.3")' in cm and
+          "project(foxclover VERSION 2.2.3)" in cm,
+          "CMakeLists version 2.2.3 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("# CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -466,8 +467,8 @@ def test_version_and_safety():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.2" and proj == "foxclover",
-              "prebuilt foxclover.bin app descriptor: 2.2.2 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.3" and proj == "foxclover",
+              "prebuilt foxclover.bin app descriptor: 2.2.3 / foxclover")
         check(len(d) > 0 and os.path.getsize(p) < 0x380000,
               "app fits app0 with %d B remaining" %
               (0x380000 - os.path.getsize(p)))

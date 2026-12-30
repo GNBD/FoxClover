@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.2"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.3-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.3"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230162044-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230162044">
+  <img src="https://img.shields.io/badge/Build-261230170135-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230170135">
 </p>
 
 <p align="center">
@@ -29,13 +29,12 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
 
-## What's new in 2.2.2
+## What's new in 2.2.3
 
-- **Add-on `SAVE` overlay & flash-wear fix** — the top-bar `SAVE` chip never draws over an add-on screen, and transient tuning (`mr.set_freq`, `set_band`, `set_mode`, `set_vol`, ...) no longer triggers automatic NVS saves while an add-on runs (explicit `mr.save_settings()` / `mr.preset_save()` still save).
-- **Internal RAM moved to PSRAM (~28.4 KiB freed)** — the language string table (`256` strings, key 64 / value 96 bytes) and the display command queue (`512` commands / `8,192` text bytes) now live in PSRAM; `LOW MEM: task` waits up to 400 ms for the previous add-on task/block; FM Stereo menu row restored; add-on error card waits for a button press.
-- **Lua 2.2.2** — 128 KiB script / 1 MiB heap, `mr.http_get()` 64 KiB / 10 s, plus `mr.scroll_rect()`, `mr.text_w()`, `mr.get_lang()`, `mr.get_band_range()`, `mr.get_location()`, `mr.get_solar()`, and the Root-only `mr.adc_sample()` experiment (EXPERIMENTAL / UNVERIFIED on hardware — theory test only).
-- **Languages EN · KO · RU · DE · PT** built in, new `PT` / `BR` flags, neutral Seoul default location, and About page 2/4 with the single approved co-craft credit line (`miniradio Contributors & FoxClover` copyright in About / Web UI / licenses).
-- **Docs & examples** — [`v2/docs/lua-api.md`](v2/docs/lua-api.md), new [`example-lang-packs/`](example-lang-packs/GUIDE.md) (`GUIDE.md`, `GUIDE.ko.md`, `ko.lua`), and updated add-on guides with real-world display/RSQ pitfalls.
+- **6 built-in Fox add-ons** — the three old starter scripts are replaced by `fox_morse.lua`, `fox_clover_catch.lua`, `fox_breaker.lua`, `fox_snake.lua`, `fox_weather_dx.lua` (uses `mr.get_location()` with a neutral Seoul fallback) and `fox_spectrum.lua` (analog VU/needle `METER` page). They are embedded in flash as constants (0 B internal RAM), installed to `/flash/addons/` on first boot, and registered in `.trust`; existing user `.lua` files are left untouched.
+- **Get Add-ons (Settings ▸ Add-ons ▸ Get Add-ons)** — browse the official add-on catalog (`example-addons/index.json`) and install with one press. Native C only (Lua stays read-only), single whitelisted URL (`raw.githubusercontent.com/GNBD/FoxClover/...`), ESP-IDF certificate bundle TLS, 32 KiB catalog / 128 KiB script caps, size + SHA-256 verification, atomic temp-file + rename install, `.trust` CRC registration, and **never auto-runs** the script. Lists `Installed` status; when Wi-Fi is off it briefly raises a saved AP and restores it afterwards.
+- **Add-on stability audit** — every PSRAM buffer in the add-on engine, Lua `mr` API and the new downloader is freed on all exit paths (success, HTTP error, size/SHA mismatch, OOM, cancel); a top-level `mr.exit()` no longer falls through to `main()`; error screens stay until dismissed. New UI strings are translated in KO / RU / DE / PT.
+- **Docs & tests** — `v2/docs/lua-api.md` updated for the built-in 6 add-ons and Get Add-ons; new host suite `test_v223.py` (URL/filename allow-list, SHA-256 match + 1-bit flip rejection, real `index.json` hashes for all 10 entries, embedded add-on equality + Lua syntax/mock-QoS checks, language table hygiene).
 
 ## Screen Gallery
 
@@ -168,7 +167,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 ### Extensibility & Languages
 
-- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (1 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
+- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (1 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Six Fox add-ons ship built in (restored to `/flash/addons/` on first boot) and **Settings ▸ Add-ons ▸ Get Add-ons** installs more from the verified catalog. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
 - **`.layout` runtime layouts** and a `/flash` file manager.
 - **Multilingual support** — **English / 한국어 / Русский / Deutsch / Português** built in, plus `.lua` language packs in `/flash/lang` (5×2 flag picker, PT/BR flags, Latin-1 + Cyrillic + Korean glyphs) with English fallback for missing keys. Language pack guide: [`example-lang-packs/GUIDE.md`](example-lang-packs/GUIDE.md).
 
@@ -266,7 +265,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.2 |
+| `main` | FoxClover 2.2.3 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

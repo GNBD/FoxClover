@@ -303,6 +303,10 @@ void on_encoder(int d)
         s_nav_ms = now;
         addons_settings_move(d);
         break;
+    case HMI_ADDON_GET:
+        s_nav_ms = now;
+        addons_get_move(d);
+        break;
     case HMI_LANG:
         s_nav_ms = now;
         lang_move(d);
@@ -651,6 +655,14 @@ void on_button(bool long_press)
         }
         return;
     }
+    if (s_hmi == HMI_ADDON_GET) {
+        if (long_press) {
+            addons_get_back();
+        } else {
+            addons_get_press();
+        }
+        return;
+    }
     if (s_hmi == HMI_LANG) {
         if (long_press) {
             shell_return();
@@ -828,6 +840,7 @@ void on_button(bool long_press)
     case HMI_FILES_LUA:
     case HMI_FILES_ACTION:
     case HMI_ADDON_SET:
+    case HMI_ADDON_GET:
     case HMI_LANG:
     case HMI_LUA:
     case HMI_WIFI_SAVED:

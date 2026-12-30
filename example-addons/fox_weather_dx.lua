@@ -27,9 +27,21 @@ local CLOUD  = mr.rgb(198, 214, 232)
 local CLOUD_D= mr.rgb(122, 142, 168)
 local WHITE  = mr.rgb(255, 255, 255)
 
--- Default location (Seoul, KR) — edit LAT/LON for your city
+-- Location from FoxClover's weather location (mr.get_location()).
+-- Neutral Seoul default (37.5665, 126.9780) when unset or invalid.
 local LAT = "37.5665"
 local LON = "126.9780"
+do
+  local ok, loc = pcall(mr.get_location)
+  if ok and type(loc) == "table" then
+    local la, lo = tonumber(loc.lat), tonumber(loc.lon)
+    if la and lo and la >= -90 and la <= 90 and lo >= -180 and lo <= 180
+       and not (la == 0 and lo == 0) then
+      LAT = string.format("%.4f", la)
+      LON = string.format("%.4f", lo)
+    end
+  end
+end
 local URL_WX7 = "https://api.open-meteo.com/v1/forecast?latitude=" .. LAT ..
                 "&longitude=" .. LON ..
                 "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,pressure_msl" ..

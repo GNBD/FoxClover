@@ -76,7 +76,7 @@ enum {
     PG_WIFI = 0, PG_TIME, PG_FAV, PG_ATS, PG_EIBI, PG_SPLASH,
     PG_ABOUT, PG_CLOCK, PG_WEATHER, PG_BLERST,
     PG_FILES, PG_FILES_NEW, PG_FILES_REN, PG_FILES_DEL,
-    PG_ADDON_SET, PG_LANG, PG_WHERE, PG_QUICKCFG, PG_BANDS,
+    PG_ADDON_SET, PG_LANG, PG_WHERE, PG_QUICKCFG, PG_BANDS, PG_ADDON_GET,
 };
 
 typedef struct {
@@ -180,8 +180,9 @@ static const sh_entry_t R_FILES[] = {
 };
 
 static const sh_entry_t R_ADDONS[] = {
-    /* 실행형 애드온은 Files 에서 .lua 를 골라 바로 실행한다.
-       여기에는 실행 정책 설정만 둔다. */
+    /* 2.2.3: top row — whitelisted catalog downloader (native C only). */
+    ITEM("Get Add-ons", "Download from the FoxClover catalog", SH_PAGE,
+         PG_ADDON_GET),
     ITEM("Add-on Settings", "Unknown sources and Root", SH_PAGE, PG_ADDON_SET),
 };
 
@@ -952,8 +953,8 @@ static void cat_draw(bool clear_bg, int dx)
     }
     page_dots(pages, page, UI_H - 8);
     if (s_cat == CAT_ADDONS && addons_menu_count() == 0) {
-        /* 빈 /flash/addons 폴더 안내 (Back / Add-on Settings 아래 빈 공간) */
-        display_draw_text(UI_W / 2, 104, tr("No add-ons in /addons"),
+        /* 빈 /flash/addons 폴더 안내 (Back / Get Add-ons / Add-on Settings 아래) */
+        display_draw_text(UI_W / 2, 142, tr("No add-ons in /addons"),
                           DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     }
 }
@@ -1092,6 +1093,7 @@ static void shell_page_open(int page)
     case PG_FILES_REN: files_open(1); break;
     case PG_FILES_DEL: files_open(2); break;
     case PG_ADDON_SET: addons_settings_open(); break;
+    case PG_ADDON_GET: addons_get_open(); break;
     case PG_LANG:    lang_open(); break;
     case PG_WHERE:   where_open(); break;
     case PG_BANDS:   bands_open(); break;

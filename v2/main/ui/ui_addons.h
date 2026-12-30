@@ -18,6 +18,13 @@ void addons_settings_draw(void);
 void addons_settings_move(int d);
 void addons_settings_press(void);
 
+/* FoxClover 2.2.3: Get Add-ons catalog browser (HMI_ADDON_GET). */
+void addons_get_open(void);
+void addons_get_draw(void);
+void addons_get_move(int d);
+void addons_get_press(void);
+void addons_get_back(void);
+
 /* FoxClover 2.2.0: /flash/addons 의 .lua 자동 목록 (Add-ons 메뉴).
    Add-ons 카테고리에 들어갈 때 addons_menu_scan() 으로 다시 읽는다.
    .trust/숨김 파일과 .lua 가 아닌 항목은 제외하고 알파벳순으로 정렬한다. */

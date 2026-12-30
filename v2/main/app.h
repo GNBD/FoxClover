@@ -119,7 +119,9 @@ typedef enum {
     HMI_THEME_CUSTOM,
     /* Extras > Bands (전파·밴드 상태판) + 안전 이동 확인 시트 */
     HMI_BANDS,
-    HMI_BANDS_CONFIRM
+    HMI_BANDS_CONFIRM,
+    /* FoxClover 2.2.3: Add-ons > Get Add-ons (catalog downloader screen) */
+    HMI_ADDON_GET
 } hmi_t;
 
 /* 퀵 메뉴 동작 */

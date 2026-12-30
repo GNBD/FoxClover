@@ -74,6 +74,8 @@ From `l_text()` in `v2/main/lua_mr.c`:
 
 There is no in-between size. `sz = 10`, `11`, `12` or `13` all render the same 16 px SMALL font, so they will not shrink a tight layout — use `8` or below for small text and `26` or above for big text.
 
+For alignment, don't guess with `#s * 6`: in 2.2.2 `mr.text_w(s, sz)` returns the real rendered pixel width for the same font tier, Korean and Cyrillic wide glyphs included (right-align with `x - mr.text_w(s, sz)`).
+
 ```lua
 -- BAD: bg omitted -> a screen-colored box cuts through the card
 mr.rect(6, 24, 308, 42, CARD, 5)
@@ -141,6 +143,20 @@ if r.valid then draw_bar(r.rssi, r.snr) end
 - **No personal data in shared scripts.** Never hardcode your own GPS coordinates, addresses or callsigns in an add-on you publish. Put a clearly marked constant at the top (as `fox_weather_dx.lua` does with its default Seoul `LAT` / `LON`) so each user sets their own location. In 2.2.2, `mr.get_location()` returns `{ lat, lon, name }` from the radio's stored weather/location setting so scripts don't need a hardcoded default at all.
 - **Exit cleanly.** Handle `"long"` in the input loop (or return from the script) and wrap risky calls in `pcall`. A failing add-on shows the first error line on an `ADD-ON ERROR` card and returns to the radio instead of rebooting. In 2.2.2 that card stays on screen until you press the button (click or long press) — it no longer auto-closes after 1.8 s. Restoring radio state (frequency, mute) is your script's job.
 - **Saving settings in 2.2.2.** While an add-on runs, transient tuning calls (`mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol`, …) no longer trigger automatic NVS saves (protected flash lifetime; no `SAVE` chip over the add-on screen). Only explicit `mr.save_settings()` and `mr.preset_save()` save during an add-on; automatic saving resumes after the add-on ends.
+
+## 8. New APIs in 2.2.2 — all 7 at a glance
+
+Seven Lua APIs were added in **FoxClover 2.2.2**. Full argument and return specs plus examples live in [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
+
+| API | Returns | In one line |
+|---|---|---|
+| `mr.scroll_rect(x, y, w, h, dx, dy[, fill_col])` | — | Shifts the pixels inside the rectangle in **one deferred command** (positive dx/dy moves right/down; vacated area takes `fill_col`, default `COLOR_BG`). Made for waterfalls |
+| `mr.text_w(s[, sz])` | pixel width | Width of `s` as `mr.text()` would render it in the same font tier (`sz <= 8` TINY, `9..25` SMALL, `>= 26` LARGE), Korean/Cyrillic wide cells included — use it instead of `#s * 6` for right/center alignment |
+| `mr.get_lang()` | string | Active language code (`"en"`, `"ko"`, `"ru"`, `"de"`, `"pt"`, external pack code) |
+| `mr.get_band_range()` | `min_hz, max_hz, step_hz` | Current band's start, end and default step in Hz — no need to hardcode FM `87.5..108 MHz` or `100 kHz` |
+| `mr.get_location()` | `{ lat=, lon=, name= }` | Stored weather/location setting: `"lat,lon"` as-is, a city name with its last resolved coordinates, or the neutral Seoul default when empty |
+| `mr.get_solar()` | `{ sfi=, kp=, r=, s=, g=, pm10=, pm25=, ok= }` | Cached space-weather and air-quality values only — **never turns on Wi-Fi or starts a fetch**. `ok` is `true` only when SFI or Kp is present; missing fields are `0` |
+| `mr.adc_sample(pin[, count, rate_hz])` | `{ pin=, count=, rate_hz=, samples={ ... } }` or `nil, reason` | **Root only, EXPERIMENTAL / UNVERIFIED on hardware (theory test only)**. Raw 12-bit ADC2 samples on GPIO `11..14` (ADC2_CH0..3). `count` 16..1024, `rate_hz` 100..20000 (clamped, at most ~1 s total; defaults 256 samples at 8000 Hz). Refuses with `nil, "wifi active (ADC2 conflict)"` while Wi-Fi is active |
 
 ## Reference
 

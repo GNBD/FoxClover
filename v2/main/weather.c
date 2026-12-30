@@ -39,9 +39,10 @@ static bool          s_wx_cached;
 /* 마지막 요청이 왜 실패했는지 (화면 표시용 짧은 사유). */
 static char          s_wx_why[24];
 
-static char  s_place[40] = "POHANG";
-static float s_lat = 36.0704f;
-static float s_lon = 129.3348f;
+/* Neutral public default (Seoul). No personal coordinates in shared code. */
+static char  s_place[40] = "SEOUL";
+static float s_lat = 37.5665f;
+static float s_lon = 126.9780f;
 
 static char  s_temp[16] = "";
 static char  s_feels[16] = "";
@@ -510,10 +511,10 @@ static void weather_task(void *arg)
             s_lon = lo;
         }
     } else if (s_weather_location[0]) {
-        if (strcmp(s_weather_location, "POHANG") == 0) {
-            s_lat = 36.0704f;
-            s_lon = 129.3348f;
-            snprintf(s_place, sizeof(s_place), "POHANG");
+        if (strcmp(s_weather_location, "SEOUL") == 0) {
+            s_lat = 37.5665f;
+            s_lon = 126.9780f;
+            snprintf(s_place, sizeof(s_place), "SEOUL");
         } else {
             geocode_place(s_weather_location);
         }
@@ -627,7 +628,7 @@ void weather_open(void)
     s_nav_ms = now_ms();
     s_anim_ms = now_ms();
     if (s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "POHANG");
+        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
     }
     weather_start(false);
     solar_kick();

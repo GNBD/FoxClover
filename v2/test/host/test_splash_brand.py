@@ -290,12 +290,12 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.2.1")
+    print("[6] version 2.2.2")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.1")' in cm, 'PROJECT_VER is "2.2.1"')
-    check("project(foxclover VERSION 2.2.1)" in cm,
-          "project is foxclover, version 2.2.1")
-    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.1\)\s*$", cm, re.M)
+    check('set(PROJECT_VER "2.2.2")' in cm, 'PROJECT_VER is "2.2.2"')
+    check("project(foxclover VERSION 2.2.2)" in cm,
+          "project is foxclover, version 2.2.2")
+    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.2\)\s*$", cm, re.M)
           is not None, "PROJECT_NAME is foxclover")
 
 
@@ -314,8 +314,8 @@ def test_naming():
     misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
     check('"FoxClover"' in misc and 'GNBD miniradio' not in misc,
           "About (GitHub page) shows FoxClover")
-    check('"MIT - miniradio Contributors"' in misc,
-          "licence line 'MIT - miniradio Contributors' untouched")
+    check('"MIT - miniradio Contributors & FoxClover"' in misc,
+          "licence line updated to miniradio Contributors & FoxClover")
     addons = read(os.path.join(MAIN, "addons.c"))
     check('CQ DE FOXCLOVER' in addons and 'CQ DE MINIRADIO' not in addons,
           "Morse beacon sends CQ DE FOXCLOVER")

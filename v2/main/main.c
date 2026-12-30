@@ -197,10 +197,23 @@ void mark_change(void)
 {
     s_ui.preset_slot = preset_index_for_freq(s_ui.freq_hz, s_ui.band_idx);
     s_ui.ats_slot = ats_index_for_freq(s_ui.freq_hz, s_ui.band_idx);
+    /* FoxClover 2.2.2: while an add-on runs, transient tuning/RF calls
+       (mr.set_freq / set_band / set_mode / set_vol ...) must not dirty NVS
+       (0.8 s quiet / 15 s periodic save = flash wear + SAVE chip over add-on).
+       Explicit saves call mark_change_force() instead. */
+    if (addons_capture_input() && !s_explicit_save) {
+        return;
+    }
     s_dirty = true;
     s_change_ms = now_ms();
     /* 2.2.1: Sleep timer 는 고정 카운트다운이다. 볼륨/튜닝/저장 같은 일반
        상호작용은 s_sleep_deadline 을 절대 건드리지 않는다. */
+}
+
+void mark_change_force(void)
+{
+    s_explicit_save = true;
+    mark_change();
 }
 
 /* 2.2.1: Sleep timer 설정은 이 함수로만 바뀐다 (0 = 끄기, 1..100 분).
@@ -1057,7 +1070,7 @@ void reload_state_after_import(void)
     if (storage_load_weather_location(s_weather_location,
                                       sizeof(s_weather_location)) != ESP_OK ||
         s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "POHANG");
+        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
     }
     radio_hicut_load();
     if (cpu_apply(s_cpu_mhz) != ESP_OK) {
@@ -1118,7 +1131,7 @@ void app_main(void)
     if (storage_load_weather_location(s_weather_location,
                                       sizeof(s_weather_location)) != ESP_OK ||
         s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "POHANG");
+        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
     }
     storage_settings_t settings;
     esp_err_t settings_err = storage_load_settings(&settings);

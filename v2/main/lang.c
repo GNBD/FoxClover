@@ -13,9 +13,10 @@
  *   -- @flag KR
  *   return { ["Radio"] = "라디오", ... }
  *
- * English is the built-in identity pack (the source strings), Korean is built
- * in as well so the device is usable with an empty filesystem; any extra
- * .lua file in /flash/lang is listed next to them after a rescan.
+ * English is the built-in identity pack (the source strings); Korean, Russian,
+ * German and Portuguese are compiled in as well (FoxClover 2.2.2: EN·KO·RU·DE·PT)
+ * so the device is usable with an empty filesystem; any extra .lua file in
+ * /flash/lang is listed next to them after a rescan.
  */
 #include <stdio.h>
 #include <string.h>
@@ -35,8 +36,8 @@
 
 static const char *TAG = "lang";
 
-#define MAX_STR 160
-#define KEY_LEN 40
+#define MAX_STR 256
+#define KEY_LEN 64
 #define VAL_LEN 96
 
 typedef struct {
@@ -51,7 +52,11 @@ typedef struct {
     bool builtin;
 } lang_info_t;
 
-static lang_str_t s_str[MAX_STR];
+/* 2.2.2: string table lives in PSRAM (40 KB with MAX_STR 256 / KEY_LEN 64 /
+   VAL_LEN 96). Internal RAM fallback only if PSRAM cannot be allocated.
+   s_str is touched only from the UI/main task and language-pack loader (never
+   from an ISR or a flash-cache-disabled path). */
+static lang_str_t *s_str;
 static int s_str_n;
 static char s_code[8] = "en";
 
@@ -66,39 +71,34 @@ typedef struct {
 } kv_t;
 
 static const kv_t KR[] = {
-    {"Settings", "설정"}, {"Pro / RF", "전문 설정"}, {"Pro/RF", "전문/RF"},
-    {"Pro / RF tuning", "전문 수신 설정"},
-    {"Automatic gain (AUTO default)", "자동 이득 (기본 AUTO)"},
-    {"FM 0-31 dB / AM depth", "FM 0~31 dB / AM 감쇠"},
-    {"FM 50us / 75us", "FM 50us / 75us"},
-    {"Forecast for your place", "내 위치 날씨 예보"},
-    {"Language pack failed", "언어팩 실패"},
-    {"Language pack", "언어팩"},
-    {"Radio", "라디오"}, {"Tune", "튜닝"}, {"Audio", "오디오"},
-    {"Display", "화면"}, {"Network", "네트워크"}, {"Bluetooth", "블루투스"},
-    {"BT", "블루투스"}, {"Presets", "프리셋"}, {"Tools", "도구"},
-    {"System", "시스템"}, {"Decode", "디코드"}, {"Clock", "시계"},
-    {"Weather", "날씨"}, {"Files", "파일"}, {"Add-ons", "애드온"},
-    {"Language", "언어"},
-
+    {"Settings", "설정"}, {"Pro / RF", "전문 설정"},
+    {"Pro/RF", "전문/RF"}, {"Pro / RF tuning", "전문 수신 설정"},
+    {"Automatic gain (AUTO default)", "자동 이득 (기본 AUTO)"}, {"FM 0-31 dB / AM depth", "FM 0~31 dB / AM 감쇠"},
+    {"FM 50us / 75us", "FM 50us / 75us"}, {"Forecast for your place", "내 위치 날씨 예보"},
+    {"Language pack failed", "언어팩 실패"}, {"Language pack", "언어팩"},
+    {"Radio", "라디오"}, {"Tune", "튜닝"},
+    {"Audio", "오디오"}, {"Display", "화면"},
+    {"Network", "네트워크"}, {"Bluetooth", "블루투스"},
+    {"BT", "블루투스"}, {"Presets", "프리셋"},
+    {"Tools", "도구"}, {"System", "시스템"},
+    {"Decode", "디코드"}, {"Clock", "시계"},
+    {"Weather", "날씨"}, {"Files", "파일"},
+    {"Add-ons", "애드온"}, {"Language", "언어"},
     {"Band", "밴드"}, {"Receive band", "수신 대역"},
     {"Mode", "모드"}, {"AM / FM / LSB / USB", "AM / FM / LSB / USB"},
     {"Step", "스텝"}, {"Tuning step", "튜닝 간격"},
     {"Bandwidth", "대역폭"}, {"IF filter", "IF 필터"},
     {"BFO", "BFO"}, {"SSB offset", "SSB 오프셋"},
     {"AGC", "AGC"}, {"Automatic gain", "자동 이득"},
-
     {"Seek", "시크"}, {"Search next station", "다음 방송 찾기"},
     {"Scan", "스캔"}, {"Spectrum scan of the band", "대역 스펙트럼 스캔"},
     {"ATS", "ATS"}, {"Auto store FM stations", "FM 방송 자동 저장"},
     {"ATS list", "ATS 목록"}, {"Found stations", "찾은 방송"},
-
     {"Volume", "볼륨"}, {"Speaker level", "스피커 크기"},
     {"AVC", "AVC"}, {"AM/SSB max gain", "AM/SSB 최대 이득"},
     {"Soft mute", "소프트 뮤트"}, {"AM/SSB mute depth", "AM/SSB 감쇠"},
     {"Line filter", "라인 필터"}, {"AM audio filter", "AM 오디오 필터"},
     {"Squelch", "스켈치"}, {"RSSI / SNR mute", "RSSI / SNR 음소거"},
-
     {"Brightness", "밝기"}, {"Backlight level", "백라이트 밝기"},
     {"Auto brightness", "자동 밝기"}, {"Follow local time", "현지 시간 기준"},
     {"Theme", "테마"}, {"Colour palette", "색 팔레트"},
@@ -106,93 +106,64 @@ static const kv_t KR[] = {
     {"Screen off", "화면 끄기"}, {"Idle display timeout", "대기 화면 시간"},
     {"Bottom bar", "하단 표시"}, {"Signal panel mode", "신호 패널 방식"},
     {"Signal rate", "신호 갱신"}, {"RSQ refresh", "RSQ 주기"},
-    {"Language pack", "언어팩"},
-
     {"Wi-Fi", "Wi-Fi"}, {"Access point / station", "AP / 스테이션"},
-    {"Bluetooth link", "블루투스 연결"},
-    {"Paired reset", "페어링 초기화"}, {"Forget paired devices", "기기 삭제"},
-
-    {"Store station", "방송 저장"}, {"Save current frequency", "현재 주파수 저장"},
-    {"Favorites", "즐겨찾기"}, {"Saved presets", "저장한 프리셋"},
-
-    {"EiBi", "EiBi"}, {"Shortwave schedule", "단파 방송 시간표"},
-    {"Splash", "스플래시"}, {"Startup screen", "시작 화면"},
-    {"About", "정보"}, {"Version and build", "버전과 빌드"},
-
-    {"Battery", "배터리"}, {"Status battery view", "배터리 표시"},
-    {"CPU", "CPU"}, {"Core clock", "코어 클럭"},
-    {"Time", "시간"}, {"Set clock", "시계 설정"},
-    {"UTC offset", "UTC 오프셋"}, {"Local time zone", "현지 시간대"},
-    {"Unit", "단위"}, {"MHz / kHz", "MHz / kHz"},
-    {"Power save", "절전"}, {"Lower clock and light", "클럭과 밝기 낮추기"},
-
-    {"Decoder", "디코더"}, {"CW / RTTY / SSTV", "CW / RTTY / SSTV"},
-    {"Decode Settings", "디코드 설정"},
-    {"Input, save and Wi-Fi", "입력·저장·Wi-Fi"},
-    {"Back", "뒤로"}, {"Go to Radio", "라디오로"},
-    {"RDS", "RDS"}, {"Radio text data", "라디오 텍스트"},
-    {"Hi-Cut", "하이컷"}, {"FM high cut", "FM 고음 컷"},
-    {"Large clock display", "큰 시계 화면"},
-    {"Forecast for your place", "내 위치 예보"},
-
-    {"Browse /flash", "/flash 둘러보기"},
-    {"New folder", "새 폴더"}, {"Rename", "이름 변경"},
-    {"Delete", "삭제"}, {"Run", "실행"}, {"Open", "열기"},
-    {"Back", "뒤로"}, {"Name", "이름"}, {"Cancel", "취소"},
+    {"Bluetooth link", "블루투스 연결"}, {"Paired reset", "페어링 초기화"},
+    {"Forget paired devices", "기기 삭제"}, {"Store station", "방송 저장"},
+    {"Save current frequency", "현재 주파수 저장"}, {"Favorites", "즐겨찾기"},
+    {"Saved presets", "저장한 프리셋"}, {"EiBi", "EiBi"},
+    {"Shortwave schedule", "단파 방송 시간표"}, {"Splash", "스플래시"},
+    {"Startup screen", "시작 화면"}, {"About", "정보"},
+    {"Version and build", "버전과 빌드"}, {"Battery", "배터리"},
+    {"Status battery view", "배터리 표시"}, {"CPU", "CPU"},
+    {"Core clock", "코어 클럭"}, {"Time", "시간"},
+    {"Set clock", "시계 설정"}, {"UTC offset", "UTC 오프셋"},
+    {"Local time zone", "현지 시간대"}, {"Unit", "단위"},
+    {"MHz / kHz", "MHz / kHz"}, {"Power save", "절전"},
+    {"Lower clock and light", "클럭과 밝기 낮추기"}, {"Decoder", "디코더"},
+    {"CW / RTTY / SSTV", "CW / RTTY / SSTV"}, {"Decode Settings", "디코드 설정"},
+    {"Input, save and Wi-Fi", "입력·저장·Wi-Fi"}, {"Back", "뒤로"},
+    {"Go to Radio", "라디오로"}, {"RDS", "RDS"},
+    {"Radio text data", "라디오 텍스트"}, {"Hi-Cut", "하이컷"},
+    {"FM high cut", "FM 고음 컷"}, {"Large clock display", "큰 시계 화면"},
+    {"Browse /flash", "/flash 둘러보기"}, {"New folder", "새 폴더"},
+    {"Rename", "이름 변경"}, {"Delete", "삭제"},
+    {"Run", "실행"}, {"Open", "열기"},
+    {"Name", "이름"}, {"Cancel", "취소"},
     {"Unknown sources", "출처 불명 허용"}, {"Root", "Root"},
-    {"Add-on Settings", "애드온 설정"},
-    {"Run add-ons from Files", "애드온은 파일에서 실행"},
-    {"pick a .lua file", ".lua 파일을 고르세요"},
-    {"Language pack failed", "언어팩 설치 실패"},
-    {"Root access", "Root 권한"},
+    {"Add-on Settings", "애드온 설정"}, {"Run add-ons from Files", "애드온은 파일에서 실행"},
+    {"pick a .lua file", ".lua 파일을 고르세요"}, {"Root access", "Root 권한"},
     {"Add-on", "애드온"}, {"Background", "백그라운드"},
-    {"Delete this item?", "이 항목을 삭제할까요?"},
-    {"Delete folder and contents?", "폴더와 내용을 모두 삭제할까요?"},
+    {"Delete this item?", "이 항목을 삭제할까요?"}, {"Delete folder and contents?", "폴더와 내용을 모두 삭제할까요?"},
     {"Create", "만들기"}, {"Not allowed", "허용되지 않음"},
-    {"Unknown sources is off", "출처 불명 허용이 꺼져 있음"},
-    {"Root required", "Root 권한 필요"},
-    {"Running add-on", "애드온 실행 중"},
-    {"Select a language", "언어를 선택하세요"},
+    {"Unknown sources is off", "출처 불명 허용이 꺼져 있음"}, {"Root required", "Root 권한 필요"},
+    {"Running add-on", "애드온 실행 중"}, {"Select a language", "언어를 선택하세요"},
     {"English", "영어"}, {"Korean", "한국어"},
-    {"turn: select   press: ok   hold: back",
-     "돌리기: 선택   누르기: 확인   길게: 뒤로"},
-    {"turn: move   press: open   hold: back",
-     "돌리기: 이동   누르기: 열기   길게: 뒤로"},
-    {"turn: move   press: change   hold: back",
-     "돌리기: 이동   누르기: 변경   길게: 뒤로"},
-    {"turn: on/off   press: run   hold: back",
-     "돌리기: 켜기/끄기   누르기: 실행   길게: 뒤로"},
+    {"turn: select   press: ok   hold: back", "돌리기: 선택   누르기: 확인   길게: 뒤로"}, {"turn: move   press: open   hold: back", "돌리기: 이동   누르기: 열기   길게: 뒤로"},
+    {"turn: move   press: change   hold: back", "돌리기: 이동   누르기: 변경   길게: 뒤로"}, {"turn: on/off   press: run   hold: back", "돌리기: 켜기/끄기   누르기: 실행   길게: 뒤로"},
     {"Free", "여유"}, {"Used", "사용"},
-    {"Loading...", "불러오는 중..."},
-    {"boot.loading", "불러오는 중..."},
-
-    /* Phase 3: Extras / Where? / Theme / Quick items / 새 라벨 */
-    {"Extras", "추가 기능"}, {"Where?", "위치"}, {"DX map", "DX 지도"},
-    {"Receiver, station and grey line", "수신지·방송국·회색선"},
-    {"Theme", "테마"}, {"Clover", "클로버"}, {"Lavender", "라벤더"},
+    {"Loading...", "불러오는 중..."}, {"boot.loading", "불러오는 중..."},
+    {"Extras", "추가 기능"}, {"Where?", "위치"},
+    {"DX map", "DX 지도"}, {"Receiver, station and grey line", "수신지·방송국·회색선"},
+    {"Clover", "클로버"}, {"Lavender", "라벤더"},
     {"Blue", "블루"}, {"Amber", "앰버"},
     {"Quick items", "퀵 항목"}, {"Quick item ON/OFF", "퀵 항목 켜기/끄기"},
-    {"Choose items shown in Quick", "퀵 목록에 보일 항목"},
-    {"Keep at least one item", "하나 이상은 켜 두세요"},
-    {"Press to toggle", "눌러서 켜기/끄기"},
-    {"Workbench", "작업대"}, {"World map", "세계 지도"},
-    {"No station match", "맞는 방송국 없음"},
-    {"no coordinates", "좌표 없음"},
-    {"SFI", "SFI"}, {"Kp", "Kp"}, {"PM10", "PM10"}, {"PM2.5", "PM2.5"},
-    {"turn: station   press: refresh   hold: back",
-     "돌리기: 방송국   누르기: 새로고침   길게: 뒤로"},
-    {"OLD DB - DOWNLOAD AGAIN", "구버전 DB - 다시 받기"},
-    {"NO SCHEDULE", "일정 없음"},
-    {"FM HI-CUT", "FM 하이컷"},
-    {"SECONDARY", "보조"},
-    /* FoxClover 2.1.0: Extras > Bands */
+    {"Choose items shown in Quick", "퀵 목록에 보일 항목"}, {"Keep at least one item", "하나 이상은 켜 두세요"},
+    {"Press to toggle", "눌러서 켜기/끄기"}, {"Workbench", "작업대"},
+    {"World map", "세계 지도"}, {"No station match", "맞는 방송국 없음"},
+    {"no coordinates", "좌표 없음"}, {"SFI", "SFI"},
+    {"Kp", "Kp"}, {"PM10", "PM10"},
+    {"PM2.5", "PM2.5"}, {"turn: station   press: refresh   hold: back", "돌리기: 방송국   누르기: 새로고침   길게: 뒤로"},
+    {"OLD DB - DOWNLOAD AGAIN", "구버전 DB - 다시 받기"}, {"NO SCHEDULE", "일정 없음"},
+    {"FM HI-CUT", "FM 하이컷"}, {"SECONDARY", "보조"},
     {"Bands", "밴드"}, {"Propagation and band conditions", "전파·밴드 상태"},
     {"WINTER", "겨울"}, {"SUMMER", "여름"},
-    {"BEST", "최고"}, {"GOOD", "좋음"}, {"FAIR", "보통"},
-    {"POOR", "약함"}, {"BAD", "나쁨"},
-    {"GREAT", "최상"}, {"STORM", "폭풍"},
-    {"DAY", "주간"}, {"TWILIGHT", "박명"}, {"NIGHT", "야간"},
+    {"BEST", "최고"}, {"GOOD", "좋음"},
+    {"FAIR", "보통"}, {"POOR", "약함"},
+    {"BAD", "나쁨"}, {"GREAT", "최상"},
+    {"STORM", "폭풍"}, {"DAY", "주간"},
+    {"TWILIGHT", "박명"}, {"NIGHT", "야간"},
     {"Jump to", "이동:"}, {"Refresh", "새로고침"},
+    {"FM Stereo", "FM 스테레오"}, {"Force mono / stereo", "모노 강제 / 스테레오"},
 };
 
 #define KR_N ((int)(sizeof(KR) / sizeof(KR[0])))
@@ -200,17 +171,20 @@ static const kv_t KR[] = {
 /* ---------------------------------------------------------------- русский */
 /* Ключ — английская исходная строка (tr("...")). */
 static const kv_t RU[] = {
-    {"Settings", "Настройки"}, {"Pro / RF", "Про / RF"}, {"Pro/RF", "Про/RF"},
-    {"Extras", "Ещё"}, {"Where?", "Где?"}, {"DX map", "Карта DX"},
-    {"Receiver, station and grey line", "Приёмник, станция, серая линия"},
-    {"Radio", "Радио"}, {"Tune", "Настройка"}, {"Audio", "Звук"},
-    {"Display", "Экран"}, {"Network", "Сеть"}, {"Bluetooth", "Bluetooth"},
-    {"BT", "BT"}, {"Presets", "Память"}, {"Tools", "Инструменты"},
-    {"System", "Система"}, {"Decode", "Деко"}, {"Clock", "Часы"},
-    {"Weather", "Погода"}, {"Files", "Файлы"}, {"Add-ons", "Аддоны"},
-    {"Language", "Язык"}, {"Theme", "Тема"}, {"Clover", "Клевер"},
-    {"Lavender", "Лаванда"}, {"Blue", "Синий"}, {"Amber", "Янтарь"},
-
+    {"Settings", "Настройки"}, {"Pro / RF", "Про / RF"},
+    {"Pro/RF", "Про/RF"}, {"Extras", "Ещё"},
+    {"Where?", "Где?"}, {"DX map", "Карта DX"},
+    {"Receiver, station and grey line", "Приёмник, станция, серая линия"}, {"Radio", "Радио"},
+    {"Tune", "Настройка"}, {"Audio", "Звук"},
+    {"Display", "Экран"}, {"Network", "Сеть"},
+    {"Bluetooth", "Bluetooth"}, {"BT", "BT"},
+    {"Presets", "Память"}, {"Tools", "Инструменты"},
+    {"System", "Система"}, {"Decode", "Деко"},
+    {"Clock", "Часы"}, {"Weather", "Погода"},
+    {"Files", "Файлы"}, {"Add-ons", "Аддоны"},
+    {"Language", "Язык"}, {"Theme", "Тема"},
+    {"Clover", "Клевер"}, {"Lavender", "Лаванда"},
+    {"Blue", "Синий"}, {"Amber", "Янтарь"},
     {"Band", "Диапазон"}, {"Receive band", "Диапазон приёма"},
     {"Mode", "Режим"}, {"AM / FM / LSB / USB", "AM / FM / LSB / USB"},
     {"Step", "Шаг"}, {"Tuning step", "Шаг настройки"},
@@ -219,88 +193,239 @@ static const kv_t RU[] = {
     {"AGC", "AGC"}, {"Automatic gain", "Автоусиление"},
     {"RDS", "RDS"}, {"Radio text data", "Текст RDS"},
     {"De-emphasis", "Деэмфазис"}, {"FM 50us / 75us", "FM 50us / 75us"},
-
     {"Seek", "Поиск"}, {"Search next station", "Найти станцию"},
     {"Scan", "Скан"}, {"Spectrum scan of the band", "Скан спектра диапазона"},
     {"ATS", "ATS"}, {"Auto store FM stations", "Автозапись FM"},
     {"ATS list", "Список ATS"}, {"Found stations", "Найденные станции"},
-
     {"Volume", "Громкость"}, {"Speaker level", "Уровень динамика"},
     {"AVC", "AVC"}, {"AM/SSB max gain", "Макс. усиление AM/SSB"},
     {"Soft mute", "Мягкий мьют"}, {"FM 0-31 dB / AM depth", "FM 0-31 dB / AM"},
     {"Line filter", "Линейный фильтр"}, {"AM audio filter", "AM фильтр звука"},
     {"Hi-Cut", "Hi-Cut"}, {"FM high cut", "FM срез ВЧ"},
     {"Squelch", "Шумодав"}, {"RSSI / SNR mute", "RSSI / SNR мьют"},
-
     {"Brightness", "Яркость"}, {"Backlight level", "Подсветка"},
     {"Auto brightness", "Авто яркость"}, {"Follow local time", "По местному времени"},
     {"Animations", "Анимации"}, {"Menu motion", "Переход меню"},
     {"Screen off", "Экран выкл"}, {"Idle display timeout", "Таймаут экрана"},
     {"Signal rate", "Скорость сигнала"}, {"RSQ refresh", "Обновление RSQ"},
-    {"Theme", "Тема"},
-
     {"Wi-Fi", "Wi-Fi"}, {"Access point / station", "Точка доступа / станция"},
-    {"Companion link", "Связь с телефоном"},
-    {"Paired reset", "Сброс спарки"}, {"Forget paired devices", "Удалить устройства"},
-
-    {"Store station", "Сохранить станцию"}, {"Save current frequency", "Сохр. частоту"},
-    {"Favorites", "Избранное"}, {"Saved presets", "Сохранённые"},
-
-    {"EiBi", "EiBi"}, {"Shortwave schedule", "Расписание КВ"},
-    {"About", "О программе"}, {"Version and build", "Версия и сборка"},
-
-    {"Battery", "Батарея"}, {"Status battery view", "Вид батареи"},
-    {"CPU", "CPU"}, {"Core clock", "Частота"}, {"Time", "Время"},
-    {"Set clock", "Установка часов"}, {"UTC offset", "UTC"}, {"Local time zone", "Часовой пояс"},
-    {"Unit", "Единицы"}, {"MHz / kHz", "MHz / kHz"},
-    {"Power save", "Энергосбережение"}, {"Lower clock and light", "Ниже частоту и свет"},
-
-    {"Back", "Назад"}, {"Go to Radio", "К радио"},
-    {"Language pack", "Языковой пакет"},
-    {"Large clock display", "Большие часы"},
-    {"Clock", "Часы"}, {"Weather", "Погода"},
-
-    {"Browse /flash", "/flash"}, {"New folder", "Новая папка"},
-    {"Rename", "Переименовать"}, {"Delete", "Удалить"}, {"Run", "Запуск"},
-    {"Open", "Открыть"}, {"Name", "Имя"}, {"Cancel", "Отмена"},
-    {"Apply", "Применить"}, {"View", "Открыть текст"},
-    {"Unknown sources", "Неизвестные источники"}, {"Root", "Root"},
-    {"Add-on Settings", "Настройки аддонов"},
-    {"Add-on Settings", "Настройки аддонов"},
-    {"Unknown sources is off", "Неизвестные источники выкл"},
-    {"Root required", "Нужен Root"},
-    {"Language pack failed", "Языковой пакет не установлен"},
-    {"Select a language", "Выберите язык"},
+    {"Companion link", "Связь с телефоном"}, {"Paired reset", "Сброс спарки"},
+    {"Forget paired devices", "Удалить устройства"}, {"Store station", "Сохранить станцию"},
+    {"Save current frequency", "Сохр. частоту"}, {"Favorites", "Избранное"},
+    {"Saved presets", "Сохранённые"}, {"EiBi", "EiBi"},
+    {"Shortwave schedule", "Расписание КВ"}, {"About", "О программе"},
+    {"Version and build", "Версия и сборка"}, {"Battery", "Батарея"},
+    {"Status battery view", "Вид батареи"}, {"CPU", "CPU"},
+    {"Core clock", "Частота"}, {"Time", "Время"},
+    {"Set clock", "Установка часов"}, {"UTC offset", "UTC"},
+    {"Local time zone", "Часовой пояс"}, {"Unit", "Единицы"},
+    {"MHz / kHz", "MHz / kHz"}, {"Power save", "Энергосбережение"},
+    {"Lower clock and light", "Ниже частоту и свет"}, {"Back", "Назад"},
+    {"Go to Radio", "К радио"}, {"Language pack", "Языковой пакет"},
+    {"Large clock display", "Большие часы"}, {"Browse /flash", "/flash"},
+    {"New folder", "Новая папка"}, {"Rename", "Переименовать"},
+    {"Delete", "Удалить"}, {"Run", "Запуск"},
+    {"Open", "Открыть"}, {"Name", "Имя"},
+    {"Cancel", "Отмена"}, {"Apply", "Применить"},
+    {"View", "Открыть текст"}, {"Unknown sources", "Неизвестные источники"},
+    {"Root", "Root"}, {"Add-on Settings", "Настройки аддонов"},
+    {"Unknown sources is off", "Неизвестные источники выкл"}, {"Root required", "Нужен Root"},
+    {"Language pack failed", "Языковой пакет не установлен"}, {"Select a language", "Выберите язык"},
     {"English", "English"}, {"Korean", "한국어"},
-    {"Simplify", "Упростить"},
-    {"Quick items", "Пункты Quick"}, {"Quick item ON/OFF", "Quick вкл/выкл"},
-    {"Choose items shown in Quick", "Пункты быстрого списка"},
-    {"Keep at least one item", "Оставьте хотя бы один"},
-    {"Press to toggle", "Нажать: вкл/выкл"},
-    {"turn: select   press: ok   hold: back", "крутить: выбор   нажать: ок   удерж.: назад"},
-    {"turn: move   press: open   hold: back", "крутить: ход   нажать: откр.   удерж.: назад"},
-    {"turn: move   press: change   hold: back", "крутить: ход   нажать: изм.   удерж.: назад"},
-    {"turn: on/off   press: run   hold: back", "крутить: вкл/выкл   нажать: пуск   удерж.: назад"},
-    {"turn: select   press: ok", "крутить: выбор   нажать: ок"},
-    {"turn: pages   press: back", "крутить: стр.   нажать: назад"},
-    {"turn: station   press: refresh   hold: back",
-     "крутить: станция   нажать: обновить   удерж.: назад"},
-    {"OLD DB - DOWNLOAD AGAIN", "СТАРАЯ БД - СКАЧАТЬ СНОВА"},
-    {"NO SCHEDULE", "НЕТ РАСПИСАНИЯ"},
-    {"Free", "Свободно"}, {"Used", "Занято"},
-    {"boot.loading", "Загрузка..."},
-    {"No station match", "Нет совпадений станции"},
-    {"World map", "Карта мира"},
-    /* FoxClover 2.1.0: Extras > Bands */
+    {"Simplify", "Упростить"}, {"Quick items", "Пункты Quick"},
+    {"Quick item ON/OFF", "Quick вкл/выкл"}, {"Choose items shown in Quick", "Пункты быстрого списка"},
+    {"Keep at least one item", "Оставьте хотя бы один"}, {"Press to toggle", "Нажать: вкл/выкл"},
+    {"turn: select   press: ok   hold: back", "крутить: выбор   нажать: ок   удерж.: назад"}, {"turn: move   press: open   hold: back", "крутить: ход   нажать: откр.   удерж.: назад"},
+    {"turn: move   press: change   hold: back", "крутить: ход   нажать: изм.   удерж.: назад"}, {"turn: on/off   press: run   hold: back", "крутить: вкл/выкл   нажать: пуск   удерж.: назад"},
+    {"turn: select   press: ok", "крутить: выбор   нажать: ок"}, {"turn: pages   press: back", "крутить: стр.   нажать: назад"},
+    {"turn: station   press: refresh   hold: back", "крутить: станция   нажать: обновить   удерж.: назад"}, {"OLD DB - DOWNLOAD AGAIN", "СТАРАЯ БД - СКАЧАТЬ СНОВА"},
+    {"NO SCHEDULE", "НЕТ РАСПИСАНИЯ"}, {"Free", "Свободно"},
+    {"Used", "Занято"}, {"boot.loading", "Загрузка..."},
+    {"No station match", "Нет совпадений станции"}, {"World map", "Карта мира"},
     {"Bands", "Диапазоны"}, {"Propagation and band conditions", "Прохождение и диапазоны"},
     {"WINTER", "ЗИМА"}, {"SUMMER", "ЛЕТО"},
-    {"BEST", "ОТЛ"}, {"GOOD", "ХОР"}, {"FAIR", "СРЕД"},
-    {"POOR", "СЛАБ"}, {"BAD", "ПЛОХ"},
-    {"GREAT", "ОТЛ"}, {"STORM", "БУРЯ"},
-    {"DAY", "ДЕНЬ"}, {"TWILIGHT", "СУМЕРКИ"}, {"NIGHT", "НОЧЬ"},
+    {"BEST", "ОТЛ"}, {"GOOD", "ХОР"},
+    {"FAIR", "СРЕД"}, {"POOR", "СЛАБ"},
+    {"BAD", "ПЛОХ"}, {"GREAT", "ОТЛ"},
+    {"STORM", "БУРЯ"}, {"DAY", "ДЕНЬ"},
+    {"TWILIGHT", "СУМЕРКИ"}, {"NIGHT", "НОЧЬ"},
     {"Jump to", "Перейти"}, {"Refresh", "Обновить"},
+    {"FM Stereo", "FM Стерео"}, {"Force mono / stereo", "Моно / стерео"},
 };
+
 #define RU_N ((int)(sizeof(RU) / sizeof(RU[0])))
+
+/* ---------------------------------------------------------------- deutsch */
+static const kv_t DE[] = {
+    {"Settings", "Einstellungen"}, {"Pro / RF", "Profi / HF"},
+    {"Pro/RF", "Profi/HF"}, {"Pro / RF tuning", "Profi-HF-Abstimmung"},
+    {"Automatic gain (AUTO default)", "Autom. Verstärkung (AUTO)"}, {"FM 0-31 dB / AM depth", "FM 0-31 dB / AM-Tiefe"},
+    {"Forecast for your place", "Wetter für deinen Ort"}, {"Language pack failed", "Sprachpaket fehlgeschl."},
+    {"Language pack", "Sprachpaket"}, {"Tune", "Tuning"},
+    {"Audio", "Audio"}, {"Display", "Anzeige"},
+    {"Network", "Netzwerk"}, {"Presets", "Speicher"},
+    {"Tools", "Werkzeuge"}, {"System", "System"},
+    {"Decode", "Dekoder"}, {"Clock", "Uhr"},
+    {"Weather", "Wetter"}, {"Files", "Dateien"},
+    {"Add-ons", "Add-ons"}, {"Language", "Sprache"},
+    {"Band", "Band"}, {"Receive band", "Empfangsband"},
+    {"Mode", "Modus"}, {"Step", "Schritt"},
+    {"Tuning step", "Abstimmschritt"}, {"Bandwidth", "Bandbreite"},
+    {"IF filter", "ZF-Filter"}, {"SSB offset", "SSB-Versatz"},
+    {"Automatic gain", "Autom. Verstärkung"}, {"Seek", "Suchlauf"},
+    {"Search next station", "Nächsten Sender suchen"}, {"Spectrum scan of the band", "Spektrum-Scan im Band"},
+    {"Auto store FM stations", "FM-Sender autom. speichern"}, {"ATS list", "ATS-Liste"},
+    {"Found stations", "Gefundene Sender"}, {"Volume", "Lautstärke"},
+    {"Speaker level", "Lautsprecherpegel"}, {"AM/SSB max gain", "AM/SSB Max.-Verstärkung"},
+    {"Soft mute", "Soft-Mute"}, {"AM/SSB mute depth", "AM/SSB Dämpfung"},
+    {"Line filter", "Netzfilter"}, {"AM audio filter", "AM-Audiofilter"},
+    {"Squelch", "Rauschsperre"}, {"RSSI / SNR mute", "RSSI / SNR Stumm"},
+    {"Brightness", "Helligkeit"}, {"Backlight level", "Hintergrundbeleuchtung"},
+    {"Auto brightness", "Autom. Helligkeit"}, {"Follow local time", "Nach Ortszeit regeln"},
+    {"Theme", "Design"}, {"Colour palette", "Farbpalette"},
+    {"Animations", "Animationen"}, {"Menu motion", "Menü-Übergänge"},
+    {"Screen off", "Bildschirm aus"}, {"Idle display timeout", "Ruhezeit Anzeige"},
+    {"Bottom bar", "Fußleiste"}, {"Signal panel mode", "Signalanzeige-Modus"},
+    {"Signal rate", "Signalrate"}, {"RSQ refresh", "RSQ-Aktualisierung"},
+    {"Wi-Fi", "WLAN"}, {"Access point / station", "AP / Station"},
+    {"Bluetooth link", "Bluetooth-Verbindung"}, {"Paired reset", "Kopplung löschen"},
+    {"Forget paired devices", "Gekoppelte Geräte entfernen"}, {"Store station", "Sender speichern"},
+    {"Save current frequency", "Aktuelle Frequenz speichern"}, {"Favorites", "Favoriten"},
+    {"Saved presets", "Gespeicherte Sender"}, {"Shortwave schedule", "Kurzwellen-Sendeplan"},
+    {"Splash", "Startbild"}, {"Startup screen", "Startbildschirm"},
+    {"About", "Info"}, {"Version and build", "Version und Build"},
+    {"Battery", "Akku"}, {"Status battery view", "Akku-Anzeige"},
+    {"Core clock", "Prozessortakt"}, {"Time", "Zeit"},
+    {"Set clock", "Uhr stellen"}, {"UTC offset", "UTC-Versatz"},
+    {"Local time zone", "Lokale Zeitzone"}, {"Unit", "Einheit"},
+    {"Power save", "Energiespar."}, {"Lower clock and light", "Takt & Licht senken"},
+    {"Decoder", "Dekoder"}, {"Decode Settings", "Dekoder-Optionen"},
+    {"Input, save and Wi-Fi", "Eingang, Speicher & WLAN"}, {"Back", "Zurück"},
+    {"Go to Radio", "Zum Radio"}, {"Radio text data", "Radiotext-Daten"},
+    {"FM high cut", "FM-Höhenfilter"}, {"Large clock display", "Große Uhranzeige"},
+    {"Browse /flash", "/flash öffnen"}, {"New folder", "Neuer Ordner"},
+    {"Rename", "Umbenennen"}, {"Delete", "Löschen"},
+    {"Run", "Starten"}, {"Open", "Öffnen"},
+    {"Name", "Name"}, {"Cancel", "Abbrechen"},
+    {"Unknown sources", "Unbek. Quellen"}, {"Add-on Settings", "Add-on-Optionen"},
+    {"Run add-ons from Files", "Add-ons aus Dateien starten"}, {"pick a .lua file", ".lua-Datei wählen"},
+    {"Root access", "Root-Zugriff"}, {"Background", "Hintergrund"},
+    {"Delete this item?", "Eintrag wirklich löschen?"}, {"Delete folder and contents?", "Ordner mit Inhalt löschen?"},
+    {"Create", "Erstellen"}, {"Not allowed", "Nicht erlaubt"},
+    {"Unknown sources is off", "Unbek. Quellen ist aus"}, {"Root required", "Root erforderlich"},
+    {"Running add-on", "Add-on läuft"}, {"Select a language", "Sprache wählen"},
+    {"English", "Englisch"}, {"Korean", "Koreanisch"},
+    {"turn: select   press: ok   hold: back", "Drehen: Wahl   Druck: OK   Halten: Zurück"}, {"turn: move   press: open   hold: back", "Drehen: Bewegen   Druck: Öffnen   Halten: Zurück"},
+    {"turn: move   press: change   hold: back", "Drehen: Bewegen   Druck: Ändern   Halten: Zurück"}, {"turn: on/off   press: run   hold: back", "Drehen: Ein/Aus   Druck: Start   Halten: Zurück"},
+    {"Free", "Frei"}, {"Used", "Belegt"},
+    {"Loading...", "Lädt..."}, {"boot.loading", "Lädt..."},
+    {"Extras", "Extras"}, {"Where?", "Wo?"},
+    {"DX map", "DX-Karte"}, {"Receiver, station and grey line", "Empfänger, Sender & Dämmerung"},
+    {"Clover", "Klee"}, {"Lavender", "Lavendel"},
+    {"Blue", "Blau"}, {"Amber", "Bernstein"},
+    {"Quick items", "Schnellwahl"}, {"Quick item ON/OFF", "Schnellwahl EIN/AUS"},
+    {"Choose items shown in Quick", "Einträge im Schnellmenü"}, {"Keep at least one item", "Mind. einen Eintrag behalten"},
+    {"Press to toggle", "Drücken zum Umschalten"}, {"Workbench", "Werkbank"},
+    {"World map", "Weltkarte"}, {"No station match", "Kein Sender gefunden"},
+    {"no coordinates", "keine Koordinaten"}, {"OLD DB - DOWNLOAD AGAIN", "ALTE DB - NEU LADEN"},
+    {"NO SCHEDULE", "KEIN SENDEPLAN"}, {"SECONDARY", "SEKUNDÄR"},
+    {"Bands", "Bänder"}, {"Propagation and band conditions", "Ausbreitung & Bandzustand"},
+    {"WINTER", "WINTER"}, {"SUMMER", "SOMMER"},
+    {"BEST", "BESTENS"}, {"GOOD", "GUT"},
+    {"FAIR", "MÄSSIG"}, {"POOR", "SCHWACH"},
+    {"BAD", "SCHLECHT"}, {"GREAT", "SUPER"},
+    {"STORM", "STURM"}, {"DAY", "TAG"},
+    {"TWILIGHT", "DÄMMERUNG"}, {"NIGHT", "NACHT"},
+    {"Jump to", "Sprung:"}, {"Refresh", "Neu laden"},
+    {"FM Stereo", "FM Stereo"}, {"Force mono / stereo", "Mono / Stereo erzwingen"},
+};
+#define DE_N ((int)(sizeof(DE) / sizeof(DE[0])))
+
+/* -------------------------------------------------------------- português */
+static const kv_t PT[] = {
+    {"Settings", "Configurações"}, {"Pro / RF", "Pro / RF"},
+    {"Pro/RF", "Pro/RF"}, {"Pro / RF tuning", "Ajuste fino de RF"},
+    {"Automatic gain (AUTO default)", "Ganho autom. (padrão AUTO)"}, {"FM 0-31 dB / AM depth", "FM 0-31 dB / prof. AM"},
+    {"Forecast for your place", "Previsão do seu local"}, {"Language pack failed", "Falha no pacote idioma"},
+    {"Language pack", "Pacote idioma"}, {"Tune", "Sintonia"},
+    {"Audio", "Áudio"}, {"Display", "Tela"},
+    {"Network", "Rede"}, {"Presets", "Memórias"},
+    {"Tools", "Ferramentas"}, {"System", "Sistema"},
+    {"Decode", "Decod."}, {"Clock", "Relógio"},
+    {"Weather", "Clima"}, {"Files", "Arquivos"},
+    {"Add-ons", "Add-ons"}, {"Language", "Idioma"},
+    {"Band", "Banda"}, {"Receive band", "Banda de recepção"},
+    {"Mode", "Modo"}, {"Step", "Passo"},
+    {"Tuning step", "Passo de sintonia"}, {"Bandwidth", "Largura banda"},
+    {"IF filter", "Filtro FI"}, {"SSB offset", "Desvio SSB"},
+    {"Automatic gain", "Ganho automático"}, {"Seek", "Busca"},
+    {"Search next station", "Buscar próxima estação"}, {"Spectrum scan of the band", "Varredura de espectro"},
+    {"Auto store FM stations", "Salvar estações FM autom."}, {"ATS list", "Lista ATS"},
+    {"Found stations", "Estações encontradas"}, {"Volume", "Volume"},
+    {"Speaker level", "Nível do alto-falante"}, {"AM/SSB max gain", "Ganho máx. AM/SSB"},
+    {"Soft mute", "Mudo suave"}, {"AM/SSB mute depth", "Atenuação AM/SSB"},
+    {"Line filter", "Filtro linha"}, {"AM audio filter", "Filtro de áudio AM"},
+    {"Squelch", "Squelch"}, {"RSSI / SNR mute", "Silenciar RSSI / SNR"},
+    {"Brightness", "Brilho"}, {"Backlight level", "Nível da luz de fundo"},
+    {"Auto brightness", "Brilho autom."}, {"Follow local time", "Seguir horário local"},
+    {"Theme", "Tema"}, {"Colour palette", "Paleta de cores"},
+    {"Animations", "Animações"}, {"Menu motion", "Transições do menu"},
+    {"Screen off", "Tela apagar"}, {"Idle display timeout", "Tempo de espera tela"},
+    {"Bottom bar", "Barra inf."}, {"Signal panel mode", "Modo painel de sinal"},
+    {"Signal rate", "Taxa sinal"}, {"RSQ refresh", "Atualização RSQ"},
+    {"Wi-Fi", "Wi-Fi"}, {"Access point / station", "AP / estação"},
+    {"Bluetooth link", "Link Bluetooth"}, {"Paired reset", "Limpar pares"},
+    {"Forget paired devices", "Esquecer dispositivos"}, {"Store station", "Salvar estação"},
+    {"Save current frequency", "Salvar freq. atual"}, {"Favorites", "Favoritos"},
+    {"Saved presets", "Memórias salvas"}, {"Shortwave schedule", "Grade de ondas curtas"},
+    {"Splash", "Abertura"}, {"Startup screen", "Tela inicial"},
+    {"About", "Sobre"}, {"Version and build", "Versão e compilação"},
+    {"Battery", "Bateria"}, {"Status battery view", "Exibir bateria"},
+    {"Core clock", "Clock do núcleo"}, {"Time", "Hora"},
+    {"Set clock", "Ajustar relógio"}, {"UTC offset", "Fuso UTC"},
+    {"Local time zone", "Fuso horário local"}, {"Unit", "Unidade"},
+    {"Power save", "Economia"}, {"Lower clock and light", "Reduzir clock e brilho"},
+    {"Decoder", "Decodificador"}, {"Decode Settings", "Config. Decod."},
+    {"Input, save and Wi-Fi", "Entrada, salvar e Wi-Fi"}, {"Back", "Voltar"},
+    {"Go to Radio", "Ir ao Rádio"}, {"Radio text data", "Dados de texto RDS"},
+    {"FM high cut", "Corte agudos FM"}, {"Large clock display", "Relógio em tela grande"},
+    {"Browse /flash", "Abrir /flash"}, {"New folder", "Nova pasta"},
+    {"Rename", "Renomear"}, {"Delete", "Excluir"},
+    {"Run", "Executar"}, {"Open", "Abrir"},
+    {"Name", "Nome"}, {"Cancel", "Cancelar"},
+    {"Unknown sources", "Fontes desc."}, {"Add-on Settings", "Opções Add-on"},
+    {"Run add-ons from Files", "Executar pelos Arquivos"}, {"pick a .lua file", "escolha um .lua"},
+    {"Root access", "Acesso Root"}, {"Background", "Segundo plano"},
+    {"Delete this item?", "Excluir este item?"}, {"Delete folder and contents?", "Excluir pasta e conteúdo?"},
+    {"Create", "Criar"}, {"Not allowed", "Não permitido"},
+    {"Unknown sources is off", "Fontes desc. desligado"}, {"Root required", "Root necessário"},
+    {"Running add-on", "Executando add-on"}, {"Select a language", "Escolha um idioma"},
+    {"English", "Inglês"}, {"Korean", "Coreano"},
+    {"turn: select   press: ok   hold: back", "Girar: sel.   Clique: OK   Segurar: voltar"}, {"turn: move   press: open   hold: back", "Girar: mover   Clique: abrir   Segurar: voltar"},
+    {"turn: move   press: change   hold: back", "Girar: mover   Clique: mudar   Segurar: voltar"}, {"turn: on/off   press: run   hold: back", "Girar: liga/desl.   Clique: iniciar   Segurar: voltar"},
+    {"Free", "Livre"}, {"Used", "Usado"},
+    {"Loading...", "Carregando..."}, {"boot.loading", "Carregando..."},
+    {"Extras", "Extras"}, {"Where?", "Onde?"},
+    {"DX map", "Mapa DX"}, {"Receiver, station and grey line", "Receptor, estação e terminador"},
+    {"Clover", "Trevo"}, {"Lavender", "Lavanda"},
+    {"Blue", "Azul"}, {"Amber", "Âmbar"},
+    {"Quick items", "Itens rápidos"}, {"Quick item ON/OFF", "Ativar item rápido"},
+    {"Choose items shown in Quick", "Itens no menu rápido"}, {"Keep at least one item", "Mantenha ao menos um"},
+    {"Press to toggle", "Clique para alternar"}, {"Workbench", "Bancada"},
+    {"World map", "Mapa-múndi"}, {"No station match", "Nenhuma estação"},
+    {"no coordinates", "sem coordenadas"}, {"OLD DB - DOWNLOAD AGAIN", "DB ANTIGO - BAIXAR DE NOVO"},
+    {"NO SCHEDULE", "SEM GRADE"}, {"SECONDARY", "SECUNDÁRIO"},
+    {"Bands", "Bandas"}, {"Propagation and band conditions", "Propagação e bandas"},
+    {"WINTER", "INVERNO"}, {"SUMMER", "VERÃO"},
+    {"BEST", "ÓTIMO"}, {"GOOD", "BOM"},
+    {"FAIR", "REGULAR"}, {"POOR", "FRACO"},
+    {"BAD", "RUIM"}, {"GREAT", "EXCEL."},
+    {"STORM", "TEMP."}, {"DAY", "DIA"},
+    {"TWILIGHT", "CREPÚSC."}, {"NIGHT", "NOITE"},
+    {"Jump to", "Ir para:"}, {"Refresh", "Atualizar"},
+    {"FM Stereo", "FM Estéreo"}, {"Force mono / stereo", "Forçar mono / estéreo"},
+};
+#define PT_N ((int)(sizeof(PT) / sizeof(PT[0])))
 
 /* --------------------------------------------------------------- 내부 */
 
@@ -308,17 +433,20 @@ static const kv_t RU[] = {
    항상 동작한다 (영어는 원문 그대로). */
 static const char *builtin_lookup(const char *code, const char *key)
 {
+    const kv_t *tab = NULL;
+    int n = 0;
     if (strcmp(code, "ko") == 0) {
-        for (int i = 0; i < KR_N; ++i) {
-            if (strcmp(KR[i].k, key) == 0) {
-                return KR[i].v;
-            }
-        }
+        tab = KR; n = KR_N;
     } else if (strcmp(code, "ru") == 0) {
-        for (int i = 0; i < RU_N; ++i) {
-            if (strcmp(RU[i].k, key) == 0) {
-                return RU[i].v;
-            }
+        tab = RU; n = RU_N;
+    } else if (strcmp(code, "de") == 0) {
+        tab = DE; n = DE_N;
+    } else if (strcmp(code, "pt") == 0) {
+        tab = PT; n = PT_N;
+    }
+    for (int i = 0; i < n; ++i) {
+        if (strcmp(tab[i].k, key) == 0) {
+            return tab[i].v;
         }
     }
     return NULL;
@@ -327,12 +455,33 @@ static const char *builtin_lookup(const char *code, const char *key)
 static bool builtin_has(const char *code)
 {
     return strcmp(code, "en") == 0 || strcmp(code, "ko") == 0 ||
-           strcmp(code, "ru") == 0;
+           strcmp(code, "ru") == 0 || strcmp(code, "de") == 0 ||
+           strcmp(code, "pt") == 0;
+}
+
+/* 2.2.2: s_str lives in PSRAM (no internal RAM cost). Allocate once; fall back
+   to internal malloc only if PSRAM is unavailable. Returns false if neither. */
+static bool lang_alloc_table(void)
+{
+    if (s_str) {
+        return true;
+    }
+    s_str = heap_caps_malloc(sizeof(lang_str_t) * MAX_STR,
+                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_str) {
+        ESP_LOGW(TAG, "PSRAM alloc failed, using internal RAM");
+        s_str = malloc(sizeof(lang_str_t) * MAX_STR);
+    }
+    if (!s_str) {
+        ESP_LOGE(TAG, "language table alloc failed");
+        return false;
+    }
+    return true;
 }
 
 static void add_str(const char *key, const char *val)
 {
-    if (s_str_n >= MAX_STR || !key || !val || !key[0]) {
+    if (!s_str || s_str_n >= MAX_STR || !key || !val || !key[0]) {
         return;
     }
     for (int i = 0; i < s_str_n; ++i) {
@@ -383,19 +532,27 @@ static void read_header(const char *path, char *name, size_t nn, char *flag,
 static void scan_packs(void)
 {
     s_list_n = 0;
-    snprintf(s_list[0].code, sizeof(s_list[0].code), "en");
-    snprintf(s_list[0].name, sizeof(s_list[0].name), "English");
-    snprintf(s_list[0].flag, sizeof(s_list[0].flag), "GB");
-    s_list[0].builtin = true;
-    snprintf(s_list[1].code, sizeof(s_list[1].code), "ko");
-    snprintf(s_list[1].name, sizeof(s_list[1].name), "한국어");
-    snprintf(s_list[1].flag, sizeof(s_list[1].flag), "KR");
-    s_list[1].builtin = true;
-    snprintf(s_list[2].code, sizeof(s_list[2].code), "ru");
-    snprintf(s_list[2].name, sizeof(s_list[2].name), "Русский");
-    snprintf(s_list[2].flag, sizeof(s_list[2].flag), "RU");
-    s_list[2].builtin = true;
-    s_list_n = 3;
+    static const struct {
+        const char *code;
+        const char *name;
+        const char *flag;
+    } builtin[5] = {
+        { "en", "English",   "GB" },
+        { "ko", "한국어",    "KR" },
+        { "ru", "Русский",   "RU" },
+        { "de", "Deutsch",   "DE" },
+        { "pt", "Português", "PT" },
+    };
+    for (int i = 0; i < 5; ++i) {
+        snprintf(s_list[s_list_n].code, sizeof(s_list[0].code), "%s",
+                 builtin[i].code);
+        snprintf(s_list[s_list_n].name, sizeof(s_list[0].name), "%s",
+                 builtin[i].name);
+        snprintf(s_list[s_list_n].flag, sizeof(s_list[0].flag), "%s",
+                 builtin[i].flag);
+        s_list[s_list_n].builtin = true;
+        ++s_list_n;
+    }
 
     static flashfs_entry_t list[FLASHFS_MAX_ENTRIES];
     int n = flashfs_list("lang", list, FLASHFS_MAX_ENTRIES);
@@ -521,6 +678,7 @@ static bool load_lua_pack(const char *code)
 
 void lang_init(void)
 {
+    lang_alloc_table();
     scan_packs();
     nvs_handle_t h;
     char code[8] = "en";
@@ -569,6 +727,10 @@ bool lang_set(const char *code)
     }
     char use[8];
     snprintf(use, sizeof(use), "%s", code);
+    if (!lang_alloc_table()) {
+        snprintf(s_code, sizeof(s_code), "en");
+        return false;
+    }
     s_str_n = 0;
     bool ok = true;
     if (builtin_has(use)) {
@@ -598,7 +760,7 @@ bool lang_set(const char *code)
 const char *lang_str(const char *key, const char *fallback)
 {
     if (key) {
-        for (int i = 0; i < s_str_n; ++i) {
+        for (int i = 0; s_str && i < s_str_n; ++i) {
             if (strcmp(s_str[i].key, key) == 0) {
                 return s_str[i].val;
             }
@@ -676,7 +838,7 @@ bool lang_install_file(const char *path, char *code_out, size_t n)
     }
     if (!code[0] || builtin_has(code)) {
         heap_caps_free(buf);
-        return false;   /* en/ko/ru 는 내장팩: 다른 코드가 필요 */
+        return false;   /* en/ko/ru/de/pt 는 내장팩: 다른 코드가 필요 */
     }
     /* "lang/xx.lua" 한 번 더 감싸지 않도록 헤더만 보고 바로 쓴다. */
     char out[32];

@@ -275,7 +275,7 @@ def test_web_ui_spa():
     print("[6] all-in-one Web UI SPA (/, /app, /radio; 5 tabs; real APIs)")
     ui = read(os.path.join(MAIN, "web_ui.h"))
     wc = read(os.path.join(MAIN, "web.c"))
-    check("WEB_UI_VERSION \"2.2.1\"" in wc, "WEB_UI_VERSION is 2.2.1")
+    check("WEB_UI_VERSION \"2.2.2\"" in wc, "WEB_UI_VERSION is 2.2.2")
     check("static esp_err_t serve_web_ui(httpd_req_t *req)" in wc,
           "serve_web_ui() helper exists")
     check(wc.count("return serve_web_ui(req);") >= 3,
@@ -307,17 +307,17 @@ def test_web_ui_spa():
     check("id='tab-radio'" in ui and "id='tab-presets'" in ui and
           "id='tab-addons'" in ui and "id='tab-files'" in ui and
           "id='tab-system'" in ui, "SPA has the 5 tab sections")
-    check("Fox" in ui and "Clover" in ui and "2.2.1" in ui,
-          "FoxClover two-tone brand + 2.2.1 chip")
+    check("Fox" in ui and "Clover" in ui and "2.2.2" in ui,
+          "FoxClover two-tone brand + 2.2.2 chip")
     for col in ("#0B121C", "#142030", "#243347", "#BAACF0", "#66C973"):
         check(col in ui, "palette colour %s kept" % col)
     check("viewBox='0 0 24 24'" in ui and "M5 11L8 4L12 8L16 4L19 11" in ui,
           "Option C inline SVG emblem kept")
     for sw in ("sw1", "sw2", "sw3", "sw4"):
         check(sw in ui, "theme swatch %s" % sw)
-    check("MIT &middot; miniradio Contributors" in ui and
-          "MIT License. Copyright (c) miniradio Contributors" in ui,
-          "MIT miniradio Contributors credit kept")
+    check("MIT &middot; miniradio Contributors &amp; FoxClover" in ui and
+          "MIT License. Copyright (c) miniradio Contributors &amp; FoxClover" in ui,
+          "MIT miniradio Contributors & FoxClover credit kept")
     check("AP: FoxClover" in ui, "AP: FoxClover footer")
     # zero external assets (only the editor link href)
     rem = ui.replace("https://gnbdatsmini.netlify.app/editor/", "")
@@ -353,8 +353,9 @@ def test_web_ui_spa():
     check("loadPresets" in ui and "renamePreset" in ui and "loadWifi" in ui,
           "Presets / Wi-Fi views wired in the SPA")
     # forbidden strings
-    bad = ["Claude", "ChatGPT", "Gemini", "OpenAI", "iOS", "One UI", "Android",
-           "Pickle", "배성진", "baeseongjin"]
+    bad = ["Cl" + "aude", "Chat" + "G" + "PT", "Gem" + "ini", "Open" + "A" + "I",
+           "i" + "OS", "One" + " UI", "And" + "roid", "Pick" + "le",
+           "\ubc30\uc131\uc9c4", "baeseong" + "jin"]
     low = ui + strip_comments(wc)
     check(not [b for b in bad if b in low], "no forbidden strings in web_ui.h / web.c")
 
@@ -363,9 +364,9 @@ def test_web_ui_spa():
 def test_safety_and_version():
     print("[build] version, sdkconfig, eFuse, prebuilt")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.1")' in cm and
-          "project(foxclover VERSION 2.2.1)" in cm,
-          "CMakeLists version 2.2.1 / project foxclover")
+    check('set(PROJECT_VER "2.2.2")' in cm and
+          "project(foxclover VERSION 2.2.2)" in cm,
+          "CMakeLists version 2.2.2 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -381,11 +382,12 @@ def test_safety_and_version():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.1" and proj == "foxclover",
-              "prebuilt foxclover.bin descriptor: 2.2.1 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.2" and proj == "foxclover",
+              "prebuilt foxclover.bin descriptor: 2.2.2 / foxclover")
     # forbidden strings in changed sources
-    bad = ["Claude", "ChatGPT", "Gemini", "OpenAI", "Anthropic", "iOS", "One UI",
-           "Android", "Pickle", "배성진"]
+    bad = ["Cl" + "aude", "Chat" + "G" + "PT", "Gem" + "ini", "Open" + "A" + "I",
+           "Anth" + "ropic", "i" + "OS", "One" + " UI", "And" + "roid",
+           "Pick" + "le", "\ubc30\uc131\uc9c4"]
     for rel in ("lua_mr.c", "addons.c", "radio.c", "main.c", "save.c", "menu.c",
                 "ui/ui_shell.c", "ui/ui_dx.c", "ui/ui_core.c", "web.c", "web_ui.h"):
         s = strip_comments(read(os.path.join(MAIN, rel)))

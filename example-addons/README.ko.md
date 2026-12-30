@@ -2,9 +2,9 @@
 
 FoxClover에서 바로 실행하는 작은 Lua 애드온 모음입니다.
 
-> **베타.** 애드온은 FoxClover 샌드박스에서 실행되는 실행형 Lua 앱입니다. 애드온이 화면을 쓰는 동안 라디오는 백그라운드에서 계속 재생되고, 스크립트 상한은 64 KiB이며, 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 전체 실시간 API(`mr.read_rsq()`, `mr.get_eibi()`, `mr.get_time()`)를 쓰려면 **FoxClover v2.2.1 이상**을 권장합니다. API 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
+> **베타.** 애드온은 FoxClover 샌드박스에서 실행되는 실행형 Lua 앱입니다. 애드온이 화면을 쓰는 동안 라디오는 백그라운드에서 계속 재생되고, 스크립트 상한은 2.2.2에서 128 KiB(2.2.1은 64 KiB)이며, 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 전체 실시간 API(`mr.read_rsq()`, `mr.get_eibi()`, `mr.get_time()`)를 쓰려면 **FoxClover v2.2.2 이상**을 권장합니다. API 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
 >
-> **직접 애드온을 만드나요?** [애드온 개발 가이드 — 규칙과 실제 함정](GUIDE.ko.md) ([English](GUIDE.md))을 먼저 읽어 보세요: 화면 명령 큐 192개 제한, 글꼴 3종류와 `mr.text(..., bg)`, `mr.http_get()` 상한, `mr.set_band()`/`mr.set_mode()` 오류, RSQ 타이밍과 음소거 복원, 메모리 한계, 하드웨어 경계를 다룹니다.
+> **직접 애드온을 만드나요?** [애드온 개발 가이드 — 규칙과 실제 함정](GUIDE.ko.md) ([English](GUIDE.md))을 먼저 읽어 보세요: 화면 명령 큐 512개 제한(2.2.1은 192개), 글꼴 3종류와 `mr.text(..., bg)`, `mr.http_get()` 상한, `mr.set_band()`/`mr.set_mode()` 오류, RSQ 타이밍과 음소거 복원, 메모리 한계, 하드웨어 경계를 다룹니다.
 
 ## 애드온 목록 (10)
 

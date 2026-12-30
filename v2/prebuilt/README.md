@@ -1,4 +1,4 @@
-# FoxClover 2.2.1 — prebuilt images
+# FoxClover 2.2.2 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,25 +6,104 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,433,104 | `2addccf87677ef84ea6c0c4d9d6fc6dfc8e786c34fca152adea955a702c50651` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,367,568 | `a59a0fbdca9aaeffe6a614772abc532e8ae38c0bad4dbc655e40cce0ab03ce12` |
-| `bootloader.bin` | `0x0` | 22,496 | `776725963132267e3a13bb1349e5150ff48e87edc2a12b0e4a61c2406972c256` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,444,736 | `8e5c74fe2c5471ce1052f8da283a9ab2e14556b32c9571c4c2dbeb087dfbdbdc` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,379,200 | `c01d078ffbb307762692042e5148c450cfb3103e6a247f889c08ce62f2ecb7f9` |
+| `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.1` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`). Build number embedded in this image:
-`261229222346` (shown on the splash and About pages). CPU default clock:
-160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,302,448 B
-(`0x13DFB0`) — +11,088 B more free than 2.2.0's 1,291,360 B** (legacy Hub
-and duplicate server-rendered web pages removed, one unified SPA instead).
-`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); bootloader and
-partition table binaries unchanged — `foxclover-merged.bin` is assembled at
-`0x0` from the unchanged `bootloader.bin`, `partition-table.bin`,
-`ota_data_initial.bin` and `foxclover.bin` at `0x10000`.
-`lobject.c.obj` keeps `%d` / `%.7g` (no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.1](https://github.com/GNBD/FoxClover/releases/tag/v2.2.1)
+App version: `2.2.2` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.2"`). Build number embedded in
+this image: `261230162044` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,290,816 B
+(`0x13B240`) — 11,632 B less than 2.2.1's 1,302,448 B** (new Lua APIs, 5
+built-in languages, flags and docs fit comfortably). `sdkconfig` unchanged
+(`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
+bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
+from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
+`foxclover.bin` at `0x10000`.
+`lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
+**GitHub Release:** [FoxClover v2.2.2](https://github.com/GNBD/FoxClover/releases/tag/v2.2.2)
 
-## FoxClover 2.2.1 changes
+## FoxClover 2.2.2 changes
+
+* **Personal coordinates removed**: the weather screen's hardcoded default
+  changed from a personal location to a neutral Seoul default
+  (`37.5665, 126.9780`, `"SEOUL"`), including the main screen and weather
+  prompt fallbacks. `mr.get_location()` reads the stored setting (or that
+  neutral default).
+* **Add-on `SAVE` overlay & flash-wear fix**: `ui_topbar_slot_redraw()`,
+  `ui_notif_push()` and `ui_notif_tick()` now stand down while an add-on owns
+  the screen (no `SAVE` chip over add-on pixels). `mark_change()` no longer
+  marks settings dirty during add-on transient tuning/RF calls
+  (`mr.set_freq`, `set_band`, `set_mode`, `set_vol`, ...), so no 0.8 s/15 s
+  NVS save loop while scanning. Explicit `mr.save_settings()` and
+  `mr.preset_save()` call `mark_change_force()` and still save during an add-on;
+  `save_flush()` pauses automatic saves until the add-on ends.
+* **Internal RAM moved to PSRAM (~28.4 KiB freed static BSS)**:
+  - `lang.c` string table `s_str` now allocated in PSRAM (`MAX_STR 160 → 256`,
+    `KEY_LEN 40 → 64`, `VAL_LEN 96`; 40,960 B in PSRAM instead of 21,760 B
+    internal RAM).
+  - `display.cpp` command queue `s_cmd` and text buffer `s_text` now in PSRAM
+    (`DISPLAY_CMD_MAX 192 → 512`, `DISPLAY_TEXT_MAX 3072 → 8192`; 19,456 B in
+    PSRAM instead of 7,296 B internal RAM). ELF confirms `s_str` and
+    `s_cmd`/`s_text` are 4-byte pointer symbols in `.bss` (size 4 each).
+  - Total internal static RAM freed: **29,056 B (28.4 KiB)**; PSRAM buffers
+    added: 58,816 B (57.4 KiB).
+* **`LOW MEM: task` root fix**: `addons_run_path()` waits up to **400 ms** for
+  the previous `addon_app` task to be reclaimed and for the largest internal
+  free block to reach 16 KB before creating the next task; the 16 → 12 → 10 KB
+  stack ladder stays and the failure message reports honest free + largest-block
+  bytes (`LOW MEM: task (16K need, free N, blk M)`).
+* **FM Stereo menu row restored** next to RDS / De-emphasis (`REQ_FM`,
+  `TG_STEREO`); translations added to all built-in tables.
+* **Add-on error card** no longer auto-closes after 1.8 s — it waits for a
+  button click or long press (`press button: return to radio`).
+* **Lua limits**: script cap **128 KiB** (PSRAM), Lua heap **1 MiB** (PSRAM),
+  `mr.http_get()` body cap **64 KiB** with **10 s** inactivity timeout (buffer
+  allocated in PSRAM per call and freed on every path), `mr.fs_read()` up to
+  128 KiB.
+* **7 new `mr.*` APIs**:
+  - `mr.scroll_rect(x, y, w, h, dx, dy[, fill_col])` — one deferred display
+    command shifting pixels inside the clipped rectangle (PSRAM queue); pure
+    bounds/shift math in `components/display/scroll_rect_math.h` host-tested.
+  - `mr.text_w(s[, sz])` — rendered pixel width matching `mr.text()` font tiers.
+  - `mr.get_lang()` — current language code.
+  - `mr.get_band_range()` — `min_hz, max_hz, step_hz` of the current band.
+  - `mr.get_location()` — `{ lat, lon, name }` from the stored weather setting.
+  - `mr.get_solar()` — cached `{ sfi, kp, r, s, g, pm10, pm25, ok }` without
+    enabling Wi-Fi or fetching.
+  - `mr.adc_sample(pin[, count, rate_hz])` — **Root only, EXPERIMENTAL /
+    UNVERIFIED on hardware (theory test only)**. Reads raw ADC2 samples on
+    GPIO 11..14 (`GPIO11 = ADC2_CH0`), count 16..1024, rate 100..20000 (clamped,
+    ≤ ~1 s), PSRAM buffer ≤ 2 KiB; refuses while Wi-Fi is active with
+    `nil, "wifi active (ADC2 conflict)"`. Bounds math in `main/adc_theory.h` is
+    host-tested; on-device timing/accuracy is not yet verified.
+* **Built-in languages: EN · KO · RU · DE · PT** (English / 한국어 / Русский /
+  Deutsch / Português) compiled in (DE/PT verified ASCII + Latin-1 only, 186 /
+  160 / 162 / 162 entries, 0 duplicate keys). `KR` and `RU` tables deduplicated.
+  Language selector shows 5 built-ins in row 1 and external `/flash/lang` packs
+  in row 2.
+* **New flags `PT` and `BR`** (24×16 palette pixel art, added to `UI_FLAGS`,
+  generator `tools/gen-flags.py` updated).
+* **About page 2/4**: single approved co-craft credit line
+  (`Co-crafted with ...`, centered TINY at y=140 inside the panel — fits 308 px
+  width). Internal copyright texts updated to
+  `miniradio Contributors & FoxClover` in About, Web UI, licenses and UI Editor.
+  Version strings and build id bumped to 2.2.2 / `261230162044`.
+* **Docs & examples**: `docs/lua-api.md` updated (FoxClover v2.2.2, new limits,
+  limits stack 16 → 12 → 10 KiB, 7 new APIs, `adc_sample` marked unverified,
+  five built-in languages). New public `example-lang-packs/` with `GUIDE.md`,
+  `GUIDE.ko.md` and `ko.lua` (canonical 186-key template generated from
+  `lang.c` KR[]). `example-addons/GUIDE.md` / `GUIDE.ko.md` updated to v2.2.2
+  limits and three third-party test findings (`read_rsq().valid` should not
+  gate weak-signal rendering; never redraw the whole screen every frame; avoid
+  per-tile `mr.flush()` on initial draw/wavefront batching).
+* **Tests**: `test/host/test_v222.py` added (weather coords, SAVE guard,
+  PSRAM/limits, compiled C harnesses for `adc_theory.h` and
+  `scroll_rect_math.h`, PT/BR flags, About fit, docs/examples, hygiene); all
+  host suites updated to 2.2.2 and neutral Seoul coordinates.
+
+## FoxClover 2.2.1 changes (previous)
 
 * **Real-time RSQ for Lua add-ons**: new `addon_rsq_refresh()` (`radio.c`) reads
   the chip (`si4732_fm_rsq` / `si4732_am_rsq`) when `s_radio_ok` with a
@@ -409,13 +488,15 @@ Always keep a 16 MB full-flash backup before writing `0x0`.
   files open the paged viewer.
 * Lua 5.4.7 add-on engine: execution-only apps (`-- @name`, optional
   `-- @wifi`), exclusive mode (BLE, Wi-Fi and stream audio stopped; Wi-Fi only
-  when declared). Lua heap in PSRAM only (512 KiB cap, no internal-RAM
-  fallback), script buffer in PSRAM, 12 KiB task stack in internal RAM
-  (16 KiB → 12 KiB → 10 KiB fallback), 8M-instruction hook budget and `pcall` error return to
-  the radio with a visible reason. Idle memory = 0.
-* Languages: English / 한국어 / Русский compiled in, plus `.lua` language
-  packs in `/flash/lang` with a 5x2 flag picker, English fallback for missing
-  keys, UTF-8 safe `..` truncation.
+  when declared). Lua heap in PSRAM only (1 MiB cap in 2.2.2, no internal-RAM
+  fallback), script buffer in PSRAM (128 KiB cap), 16 KiB task stack in
+  internal RAM (16 KiB → 12 KiB → 10 KiB fallback, up to 400 ms reclaim wait),
+  display command queue 512 commands / 8,192 text bytes in PSRAM,
+  8M-instruction hook budget and `pcall` error return to the radio with a
+  visible reason. Idle memory = 0.
+* Languages: English / 한국어 / Русский / Deutsch / Português compiled in, plus
+  `.lua` language packs in `/flash/lang` with a 5x2 flag picker (12 flags incl.
+  PT / BR), English fallback for missing keys, UTF-8 safe `..` truncation.
 * Wi-Fi screen (`OFF AP STA SAVED SCAN`), 15 s background rescan, saved-SSID
   auto connect in NVS, 6/16 RX buffers + BA window 6 + `TCP_OOSEQ_MAX_PBUFS=4`
   so web pages answer in AP and STA; 8 KB httpd stack.

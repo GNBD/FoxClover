@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.1-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.1"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.2"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261229155625-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229155625">
+  <img src="https://img.shields.io/badge/Build-261230162044-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230162044">
 </p>
 
 <p align="center">
@@ -29,14 +29,13 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
 
-## What's new in 2.1.1
+## What's new in 2.2.2
 
-- **One name everywhere — FoxClover.** `PROJECT_NAME` / app descriptor `project_name` is now `foxclover` (the build produces `foxclover.bin`), and the remaining user-facing miniradio strings were unified: setup welcome, About, the add-on loading screen and the Morse beacon (`CQ DE FOXCLOVER`).
-- **About emblem** — the About page mark is now a rounded badge with a fox-ear roofline, four-leaf clover and radio wave arcs.
-- **BLE advertising name** is now **`FoxClover`** (was `miniradio`).
-- **Wi-Fi AP SSID** is now **`FoxClover`** (was `MINI-radio`).
-- **Prebuilt filenames**: `miniradio-v2.bin` → `foxclover.bin` and `miniradio-v2-merged.bin` → `foxclover-merged.bin`. The older `miniradio-v2*.bin` names were used up to 2.1.0.
-- The legacy embedded Web UI pages (`web.c` / `web_ui.h`) and generated web editor assets are untouched in 2.1.1 (they still carry old `MINI-radio` text) until the Web UI redesign.
+- **Add-on `SAVE` overlay & flash-wear fix** — the top-bar `SAVE` chip never draws over an add-on screen, and transient tuning (`mr.set_freq`, `set_band`, `set_mode`, `set_vol`, ...) no longer triggers automatic NVS saves while an add-on runs (explicit `mr.save_settings()` / `mr.preset_save()` still save).
+- **Internal RAM moved to PSRAM (~28.4 KiB freed)** — the language string table (`256` strings, key 64 / value 96 bytes) and the display command queue (`512` commands / `8,192` text bytes) now live in PSRAM; `LOW MEM: task` waits up to 400 ms for the previous add-on task/block; FM Stereo menu row restored; add-on error card waits for a button press.
+- **Lua 2.2.2** — 128 KiB script / 1 MiB heap, `mr.http_get()` 64 KiB / 10 s, plus `mr.scroll_rect()`, `mr.text_w()`, `mr.get_lang()`, `mr.get_band_range()`, `mr.get_location()`, `mr.get_solar()`, and the Root-only `mr.adc_sample()` experiment (EXPERIMENTAL / UNVERIFIED on hardware — theory test only).
+- **Languages EN · KO · RU · DE · PT** built in, new `PT` / `BR` flags, neutral Seoul default location, and About page 2/4 with the single approved co-craft credit line (`miniradio Contributors & FoxClover` copyright in About / Web UI / licenses).
+- **Docs & examples** — [`v2/docs/lua-api.md`](v2/docs/lua-api.md), new [`example-lang-packs/`](example-lang-packs/GUIDE.md) (`GUIDE.md`, `GUIDE.ko.md`, `ko.lua`), and updated add-on guides with real-world display/RSQ pitfalls.
 
 ## Screen Gallery
 
@@ -119,10 +118,10 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
     </tr>
     <tr>
       <td width="50%" align="center" valign="top">
-        <img src="docs/images/i18n.png" alt="FoxClover Language sample — the same words in English, Korean and Russian with anti-aliased 4bpp fonts" width="100%">
+        <img src="docs/images/i18n.png" alt="FoxClover Language sample — the same words in English, Korean, Russian, German and Portuguese with anti-aliased 4bpp fonts" width="100%">
         <br>
-        <b>Languages — EN / KO / RU (Beta)</b><br>
-        <sub>Built-in English, 한국어 and Русский with anti-aliased wide glyphs</sub>
+        <b>Languages — EN / KO / RU / DE / PT</b><br>
+        <sub>Built-in English, 한국어, Русский, Deutsch and Português with anti-aliased wide glyphs</sub>
       </td>
       <td width="50%" align="center" valign="top">
         <img src="docs/images/splash-wipe.png" alt="FoxClover splash screen — left-to-right colour wipe of the FoxClover wordmark, no loading bar" width="100%">
@@ -169,15 +168,15 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 ### Extensibility & Languages
 
-- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (512 KiB cap), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Example add-ons and install guide: [`example-addons/`](example-addons/README.md).
+- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (1 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
 - **`.layout` runtime layouts** and a `/flash` file manager.
-- **Multilingual support (Beta)** — **English / 한국어 / Русский** built in, plus `.lua` language packs in `/flash/lang` with English fallback for missing keys. *(Language pack guide coming to /docs.)*
+- **Multilingual support** — **English / 한국어 / Русский / Deutsch / Português** built in, plus `.lua` language packs in `/flash/lang` (5×2 flag picker, PT/BR flags, Latin-1 + Cyrillic + Korean glyphs) with English fallback for missing keys. Language pack guide: [`example-lang-packs/GUIDE.md`](example-lang-packs/GUIDE.md).
 
 ### Zero-bloat Performance
 
 - No digital text decoders and no built-in OTA — the build stays small and quiet.
 - Dirty-rectangle-only flushes; idle screens redraw nothing.
-- The embedded Web UI is still the legacy page — its redesign is next on the roadmap.
+- One unified embedded Web UI (SPA) for radio, presets, add-ons, files and system.
 
 ## Controls
 
@@ -267,20 +266,13 @@ python3 v2/test/host/test_v210_bands.py
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.1.1 |
+| `main` | FoxClover 2.2.2 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |
 | `main/`, `components/`, `docs/`, `nuttx/` | old miniradio 1.x source line |
 | [`v2/docs/ui.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/ui.md) | screen-by-screen UI specification |
 | [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua add-on API |
-
-## Roadmap
-
-Honest and short:
-
-- **Web UI redesign** — `web.c` / `web_ui.h` overhaul and asset cleanup. The embedded page is still the legacy blue UI.
-- That's it. No built-in OTA is planned.
 
 ## License & Credits
 

@@ -133,11 +133,11 @@ def test_dx_math():
         b = r2d(math.atan2(y, x))
         return b + 360.0 if b < 0 else b
 
-    # Pohang (weather default 36.0704, 129.3348) -> Mainflingen (50.0, 9.0)
-    d = dist(36.0704, 129.3348, 50.0, 9.0)
-    b = bearing(36.0704, 129.3348, 50.0, 9.0)
-    check(8500 < d < 9000, "Pohang->Mainflingen ~%.0f km (expected ~8.7k)" % d)
-    check(320 < b < 330, "Pohang->Mainflingen bearing %.1f deg (NNW)" % b)
+    # Seoul (neutral weather default 37.5665, 126.9780) -> Mainflingen (50.0, 9.0)
+    d = dist(37.5665, 126.9780, 50.0, 9.0)
+    b = bearing(37.5665, 126.9780, 50.0, 9.0)
+    check(8500 < d < 9000, "Seoul->Mainflingen ~%.0f km (expected ~8.5k)" % d)
+    check(320 < b < 330, "Seoul->Mainflingen bearing %.1f deg (NNW)" % b)
     # 1 degree of longitude on the equator = 111.19 km
     check(abs(dist(0, 0, 0, 1) - 111.19) < 0.2, "equator 1 deg lon = 111.19 km")
     check(abs(bearing(0, 0, 1, 0)) < 1e-6 and abs(bearing(0, 0, 0, -1) - 270) < 1e-6,

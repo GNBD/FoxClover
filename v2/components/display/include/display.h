@@ -175,6 +175,13 @@ uint16_t display_draw_text(int16_t x, int16_t y, const char *text,
 /** @brief 텍스트 폭(px) (현재 폰트 메트릭 기준) */
 uint16_t display_text_width(const char *text, display_font_t font);
 
+/** @brief 캐시를 쓰지 않는 텍스트 폭(px) — 다른 태스크(Lua mr.text_w)용 */
+uint16_t display_text_width_raw(const char *text, display_font_t font);
+
+/** @brief 사각형 안의 픽셀을 (dx,dy) 만큼 밀고 빈 곳을 fill 로 채운다 */
+esp_err_t display_scroll_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                              int16_t dx, int16_t dy, uint16_t fill);
+
 /** @brief 배율을 적용한 텍스트 출력 */
 uint16_t display_draw_text_scaled(int16_t x, int16_t y, const char *text,
                                   display_font_t font, uint16_t fg, uint16_t bg,

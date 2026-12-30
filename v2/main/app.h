@@ -312,6 +312,7 @@ extern const char *const QA_LABELS[QA_COUNT];
 
 extern uint32_t s_change_ms;
 extern bool     s_dirty;
+extern bool     s_explicit_save;
 extern uint32_t s_vol_ms;
 extern bool     s_vol_from_menu;
 extern bool     s_vol_osd;
@@ -404,6 +405,8 @@ void set_step_idx_cur(int idx);   /* 현재 밴드에 스텝 인덱스 저장 */
 uint32_t eff_step_hz(void);
 void sync_step(void);
 void mark_change(void);
+/* 2.2.2: explicit save request — marks dirty even while an add-on is running */
+void mark_change_force(void);
 void toast(const char *text);
 bool toast_active(void);
 void toast_redraw(void);

@@ -3,8 +3,8 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Language — 5x2 flag grid. Built-in English and Korean plus every .lua pack
- * found in /flash/lang. Picking one loads it and stores the choice in NVS.
+ * Language — 5x2 flag grid. Five built-in languages (EN·KO·RU·DE·PT) plus every
+ * .lua pack found in /flash/lang. Picking one loads it and stores it in NVS.
  */
 #include <stdio.h>
 #include <string.h>

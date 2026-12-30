@@ -55,6 +55,7 @@
 #include "hmi.h"
 #include "ui_shell.h"
 #include "ui_tokens.h"
+#include "addons.h"
 
 /* ------------------------------------------------------- 설정 스냅샷 */
 
@@ -190,6 +191,7 @@ void do_save(void)
     }
     s_save_ms = now_ms();
     s_dirty = false;
+    s_explicit_save = false;
     s_tune_save_pending = false;
 }
 
@@ -201,6 +203,12 @@ void save_flush(uint32_t now)
 {
     if (s_seeking || s_ats == ATS_SEEK) {
         /* Seek/ATS 진행 중에는 NVS 저장을 미룸 */
+        return;
+    }
+    /* FoxClover 2.2.2: pause automatic saving while an add-on owns the screen
+       so scanning/tuning add-ons cannot wear flash. Explicit mr.save_settings()
+       / mr.preset_save() set s_explicit_save and are allowed through. */
+    if (addons_capture_input() && !s_explicit_save) {
         return;
     }
     if (!s_dirty) {

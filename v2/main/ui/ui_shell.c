@@ -111,6 +111,8 @@ static const sh_entry_t R_RADIO[] = {
     ITEM("Bandwidth", "IF filter",      SH_OPT, RM_BW),
     ITEMR("BFO",      "SSB offset",     SH_OPT, RM_BFO, REQ_SSB),
     ITEMR("RDS",      "Radio text data", SH_TGL, TG_RDS, REQ_FM),
+    /* 2.2.2: restored FM Stereo row (TG_STEREO / RM_STEREO already existed) */
+    ITEMR("FM Stereo", "Force mono / stereo", SH_TGL, TG_STEREO, REQ_FM),
     ITEMR("De-emphasis", "FM 50us / 75us", SH_TGL, TG_DEEMPH, REQ_FM),
     ITEM("AGC",       "Automatic gain", SH_OPT, RM_AGC),
 };

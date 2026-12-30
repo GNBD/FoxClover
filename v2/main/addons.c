@@ -57,6 +57,12 @@ extern uint32_t s_input_lock;
 #define ADDON_STACK_BYTES    (16 * 1024)
 #define ADDON_STACK_FALLBACK (12 * 1024)
 #define ADDON_STACK_MIN      (10 * 1024)
+/* 2.2.2: the previous addon_app task frees its internal-RAM stack via
+   vTaskDelete(NULL) asynchronously (IDLE task). Wait up to this long for the
+   largest internal block to reach 16 KB before creating the next task. */
+#define ADDON_RECLAIM_WAIT_MS 400u
+static volatile bool s_task_live;
+static bool s_task_ran;
 
 static bool s_unknown;
 static bool s_root;
@@ -485,8 +491,9 @@ void addons_toast(const char *msg)
     display_flush();
 }
 
-/* 애드온 오류 화면: 크래시/긴 무응답 대신 읽기 쉬운 메시지와 안내를 띄우고
-   1.8 초(또는 길게 누르기) 뒤 라디오로 돌아간다. */
+/* 애드온 오류 화면: 크래시/긴 무응답 대신 읽기 쉬운 메시지를 띄우고
+   2.2.2: 자동으로 사라지지 않는다 — 사용자가 버튼을 눌러야(클릭/길게) 라디오로
+   돌아간다. 오류 문구를 읽을 시간을 충분히 주기 위해서다. */
 static void addons_error_screen(const char *msg)
 {
     if (!msg || !*msg) {
@@ -511,12 +518,19 @@ static void addons_error_screen(const char *msg)
         display_draw_text(UI_W / 2, (int16_t)(58 + i * 13), line,
                           DISPLAY_FONT_TINY, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
     }
-    display_draw_text(UI_W / 2, 118, "returning to radio...",
+    display_draw_text(UI_W / 2, 118, "press button: return to radio",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
                       DISPLAY_DATUM_TC);
     display_flush();
-    uint32_t t0 = now_ms();
-    while ((uint32_t)(now_ms() - t0) < 1800u && !s_app_exit) {
+    for (;;) {
+        if (s_app_exit) {
+            break;                  /* 강제 종료(길게 누르기 포함) */
+        }
+        int code;
+        if (addons_take_input(&code) &&
+            (code == ADDON_IN_CLICK || code == ADDON_IN_LONG)) {
+            break;                  /* 버튼 클릭/길게 누르기로 닫기 */
+        }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -747,6 +761,7 @@ done:
     heap_caps_free(job);
     s_app_done = true;
     s_app_active = false;
+    s_task_live = false;
     ESP_LOGI(TAG, "add-on finished (heap %u, psram %u)",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
@@ -807,10 +822,40 @@ bool addons_run_path(const char *path)
              (int)wifi, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 
-    /* 스택(12 KB)과 TCB 는 내부 RAM 에서 잡는다(xTaskCreate 의 기본 캡).
-       실패하면 10 KB 로 한 번만 줄여 보고, 그래도 안 되면 실행하지 않는다.
-       우선순위는 UI 메인 루프(1)와 같게 둔다: 높이면 화면/입력 처리가 밀린다. */
+    /* 2.2.2: wait for the previous addon_app task's stack/TCB to be reclaimed
+       by vTaskDelete(NULL) (IDLE task) and for a >=16 KB internal block.
+       Waits at most 400 ms; if still tight, the 16 -> 12 -> 10 KB ladder runs
+       and the failure message reports the honest free/largest block sizes. */
+    if (s_task_ran) {
+        uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
+        for (;;) {
+            if (!s_task_live &&
+                heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL |
+                                                 MALLOC_CAP_8BIT) >=
+                    ADDON_STACK_BYTES) {
+                break;
+            }
+            if ((uint32_t)(esp_timer_get_time() / 1000) - t0 >=
+                ADDON_RECLAIM_WAIT_MS) {
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL |
+                                             MALLOC_CAP_8BIT) < ADDON_STACK_BYTES) {
+            ESP_LOGW(TAG, "internal block %u B after %u ms reclaim wait",
+                     (unsigned)heap_caps_get_largest_free_block(
+                         MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                     (unsigned)ADDON_RECLAIM_WAIT_MS);
+        }
+    }
+
+    /* 스택(16 KB)과 TCB 는 내부 RAM 에서 잡는다(xTaskCreate 의 기본 캡).
+       실패하면 12 KB -> 10 KB 순서로 줄여 보고, 그래도 안 되면 실행하지
+       않는다. 우선순위는 UI 메인 루프(1)와 같게 둔다: 높이면 화면/입력
+       처리가 밀린다. */
     s_app_active = true;
+    s_task_live = true;
     TaskHandle_t th = NULL;
     BaseType_t rc = xTaskCreate(app_task, "addon_app", ADDON_STACK_BYTES,
                                 job, 1, &th);
@@ -828,16 +873,22 @@ bool addons_run_path(const char *path)
     }
     if (rc != pdPASS) {
         s_app_active = false;
+        s_task_live = false;
         heap_caps_free(job->src);
         heap_caps_free(job);
         addons_restore_system();
-        snprintf(s_err, sizeof(s_err), "LOW MEM: task (heap %u B)",
-                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        snprintf(s_err, sizeof(s_err), "LOW MEM: task (16K need, free %u, blk %u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(
+                     MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
         addons_toast(s_err);
         return false;
     }
-    ESP_LOGI(TAG, "add-on start %s (heap %u, psram %u)", path,
+    s_task_ran = true;
+    ESP_LOGI(TAG, "add-on start %s (heap %u, blk %u, psram %u)", path,
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(
+                 MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     /* 웹/콘솔에서도 실행되므로 애드온이 화면을 소유하도록 상태를 바꾼다. */
     s_hmi = HMI_LUA;

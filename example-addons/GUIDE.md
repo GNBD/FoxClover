@@ -1,19 +1,25 @@
-# FoxClover Add-on Development Guide — Rules & Real Pitfalls (v2.2.1)
+# FoxClover Add-on Development Guide — Rules & Real Pitfalls (v2.2.2)
 
-Practical rules for Lua add-ons that run reliably on **FoxClover v2.2.1**. Every limit below was checked against the current firmware source (`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`) and [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
+Practical rules for Lua add-ons that run reliably on **FoxClover v2.2.2**. Every limit below was checked against the current firmware source (`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`) and [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
 
-## 1. The display command queue drops above 192 commands (`DISPLAY_CMD_MAX = 192`)
+## 1. Display command queue: 512 commands in 2.2.2 (192 in 2.2.1) — batch, don't redraw everything
 
-An add-on task does not own the screen. Every draw call (`mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.flush`) is pushed into a display command queue (`v2/components/display/display.cpp:301`). The UI task drains that queue separately, and the queue holds **192 commands**.
+An add-on task does not own the screen. Every draw call (`mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.scroll_rect`, `mr.flush`) is pushed into a display command queue (`v2/components/display/display.cpp`). The UI task drains that queue separately.
 
-If more than 192 commands are waiting at once, the overflow is **dropped silently** (`s_cmd_dropped++`). On screen that looks like dashed or missing lines, text that never appears, partial frames, and lag.
+- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` commands, `DISPLAY_TEXT_MAX = 8,192` text bytes, both in PSRAM.
+- **FoxClover 2.2.1:** `DISPLAY_CMD_MAX = 192` commands, `DISPLAY_TEXT_MAX = 3072` text bytes.
 
-- Draw static chrome once (first frame or page change), then redraw only what changed.
-- Keep one batch comfortably under the limit — **roughly 140–150 commands** is a safe ceiling.
-- For a heavy first frame, split it: draw a chunk, call `mr.flush()`, then draw the next chunk.
+If more commands are waiting than the queue holds, the overflow is **dropped silently** (`s_cmd_dropped++`). On screen that looks like dashed or missing lines, text that never appears, partial frames, and lag.
+
+**Three real-world rules (found in third-party add-on testing):**
+
+1. **Never redraw the whole screen every frame** — especially in a polling loop that runs every few hundred ms. Draw the static layout (header, cards, labels, footer) once, then redraw only the changed rectangles/text on each tick. Redrawing everything each frame makes rendering noticeably sluggish and floods the queue.
+2. **Avoid per-tile `mr.flush()` during the initial screen draw.** If you flush inside a loop while drawing tiles/cards one by one, they visibly pop in sequentially. Batch the static frame first, then call `mr.flush()` once. Only if the static frame is huge should you split it into about **2 chunks of <= 140–150 commands** (a safe ceiling for the old 192-command queue in 2.2.1) and flush between them. 2.2.2's 512-command / 8,192-byte queue gives much more headroom, but batching still avoids sequential pop-in.
+3. **For scrolling regions use `mr.scroll_rect(x, y, w, h, dx, dy[, fill_col])`.** It shifts the pixels inside the rectangle in **one deferred command** (positive dx/dy moves right/down; vacated area is filled with `fill_col`, default `COLOR_BG`) — ideal for waterfalls. Do not redraw every row.
 
 ```lua
--- BAD: one frame queues 250+ commands; the tail is dropped
+-- BAD: one frame queues 250+ commands; the tail is dropped on 2.2.1
+-- and the frame turns sluggish on 2.2.2
 for i = 1, 60 do
   mr.rect(8 + i * 5, 40, 4, 90, CARD2, 0)
   mr.rect(8 + i * 5, 40, 4, rssi * 2, col, 0)
@@ -23,7 +29,19 @@ mr.flush()
 ```
 
 ```lua
--- GOOD: background once, then only the two bars that moved
+-- BAD: flushing inside the tile loop makes tiles pop in one by one
+for i = 1, 20 do
+  draw_tile(i)
+  mr.flush()          -- visible sequential pop-in
+end
+```
+
+```lua
+-- GOOD: draw the whole static frame first, flush once
+for i = 1, 20 do draw_tile(i) end   -- if this exceeds ~140-150 cmds,
+mr.flush()                          -- split into 2 chunks and flush between them
+
+-- GOOD: per-tick updates only redraw the two bars that moved
 if need_bg then
   for i = 1, 60 do mr.rect(8 + i * 5, 40, 4, 90, CARD2, 0) end
   mr.flush()          -- ~60 cmds, then the UI task drains them
@@ -31,6 +49,13 @@ if need_bg then
 end
 draw_bar(prev_i)      -- ~3 cmds
 draw_bar(cur_i)       -- ~3 cmds
+mr.flush()
+```
+
+```lua
+-- GOOD: waterfall scrolls with one command instead of redrawing rows
+mr.scroll_rect(VIEW_X, TOP, VIEW_W, VIEW_H, 0, 1, BG)  -- shift down 1 px
+mr.rect(NEW_X, TOP, 1, VIEW_H, signal_col, 0)          -- draw only the new row/col
 mr.flush()
 ```
 
@@ -62,10 +87,10 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 ## 3. `mr.http_get()` size / timeout limits, and `/flash` is read-only
 
 - `mr.http_get(url[, max])` returns `body, status, reason`.
-- `max` is the body cap: **default 4,096 bytes**, clamped to 64..**16,384 bytes**. A larger response is truncated, so JSON over 16 KB will not parse as one object. Ask for only what you need (`mr.http_get(url, 512)`) or choose endpoints with smaller payloads.
-- The HTTP client's `timeout_ms` is **8000 ms** — an inactivity/read wait, not a total-duration cap. A server that stays silent for 8 s fails with a short reason; up to 3 redirects (301/302/303/307/308) are followed.
+- `max` is the body cap: **default 4,096 bytes**, clamped to 64..**65,536 bytes (64 KiB)** in **2.2.2** (it was 16,384 bytes in 2.2.1). The response buffer is allocated in PSRAM on call and freed before returning. A larger response is truncated, so JSON over 64 KB will not parse as one object. Ask for only what you need (`mr.http_get(url, 512)`) or choose endpoints with smaller payloads.
+- The HTTP client's `timeout_ms` is **10,000 ms (10 s)** in **2.2.2** (it was 8,000 ms in 2.2.1) — an inactivity/read wait, not a total-duration cap. A server that stays silent for 10 s fails with a short reason; up to 3 redirects (301/302/303/307/308) are followed.
 - Network needs Wi-Fi: put `-- @wifi` at the top of the file (or call `mr.wifi_on()`). In add-on mode Wi-Fi is off by default, and `http_get` returns `nil, "Wi-Fi is off"` when it is not up.
-- `/flash` is **read-only from Lua**: `mr.fs_write`, `mr.fs_append`, `mr.fs_remove` and `mr.fs_mkdir` always return `nil, "read-only add-on"`. Add-ons cannot persist CSV or config files; keep state in RAM for the run. Upload files through the Web UI **Files** tab / `/api/files`.
+- `/flash` is **read-only from Lua**: `mr.fs_write`, `mr.fs_append`, `mr.fs_remove` and `mr.fs_mkdir` always return `nil, "read-only add-on"`. Add-ons cannot persist CSV or config files; keep state in RAM for the run. Upload files through the Web UI **Files** tab / `/api/files`. `mr.fs_read()` returns up to **128 KiB** in 2.2.2 (64 KiB in 2.2.1).
 
 ## 4. `mr.set_band(i)` raises an error; prefer string mode names
 
@@ -83,26 +108,43 @@ end
 ## 5. Live RSQ, tuning settle time, and mute hygiene
 
 - `mr.read_rsq()` returns `{ rssi =, snr =, valid =, freq_hz = }` (FoxClover **2.2.1+**; on 2.2.0 use `mr.get_rssi()` / `mr.get_snr()`). It reads RSSI and SNR from the SI4732 in one RSQ_STATUS command. The value is cached for 20 ms, and the cache is invalidated immediately when `mr.set_freq`, `mr.set_band` or `mr.set_mode` changes tuning.
+- **Do NOT gate RSSI/SNR meter or waterfall rendering behind `r.valid`.** On weak stations `r.valid` can be `false` even while `rssi` and `snr` are useful live readings. Show the numbers and bars directly — use `r.valid` only if you want an extra "tuned station" badge.
+
+```lua
+-- GOOD: always render the live numbers/bars; valid is only a badge hint
+local r = mr.read_rsq()
+local rssi, snr = r.rssi or 0, r.snr or 0
+draw_bar(rssi, snr)                    -- show weak signals too
+if r.valid then draw_badge("TUNED") end
+
+-- BAD: hides every weak signal behind the flag
+if r.valid then draw_bar(r.rssi, r.snr) end
+```
+
 - After `mr.set_freq(hz)`, let the tuner settle for **~22–30 ms** (`mr.sleep(22)` to `mr.sleep(30)`) before reading RSQ. The example scanners use 22–28 ms per step; reading too early can return the previous channel's value.
 - Mute while sweeping: `mr.set_mute(true)` before the scan, then restore `mr.set_mute(orig_mute)` and `mr.set_freq(orig_freq)` when the user leaves the sweep page or exits.
-- FoxClover 2.2.1 restores the pre-add-on **mute** state when an add-on ends, but frequency and volume changes stay as the add-on left them. Save `orig_freq = mr.get_freq()` and `orig_mute = mr.get_mute()` at startup and restore them yourself on `"long"`.
+- FoxClover 2.2.1+ restores the pre-add-on **mute** state when an add-on ends, but frequency and volume changes stay as the add-on left them. Save `orig_freq = mr.get_freq()` and `orig_mute = mr.get_mute()` at startup and restore them yourself on `"long"`.
 
 ## 6. Memory fragmentation: `LOW MEM: task`
 
-- The Lua heap (PSRAM, cap **512 KiB**, `LUA_MEM_LIMIT`) and the script buffer (PSRAM, **64 KiB** max, `ADDON_SCRIPT_MAX`) have room; the bottleneck is the add-on FreeRTOS task stack, which must come from **internal RAM**. `addons.c` tries **16 KB → 12 KB → 10 KB** and gives up with `LOW MEM: task (heap N B)` if none fits.
-- Internal RAM returns asynchronously. Starting several add-ons quickly back-to-back, or launching right after Wi-Fi/BLE was shut down, can hit this even though each script is small. Wait a moment between launches; the firmware already pauses 50 ms after taking Wi-Fi/BLE down.
-- Keep scripts compact (well under 64 KiB) and do not allocate in the draw loop: build tables once, reuse them, avoid string-concatenation-heavy loops. Each run has an **8,000,000 instruction budget**; exceeding it ends the add-on with `E_BUDGET`.
+- The Lua heap (PSRAM, cap **1 MiB** in 2.2.2 — 512 KiB in 2.2.1, `LUA_MEM_LIMIT`) and the script buffer (PSRAM, **128 KiB** max in 2.2.2 — 64 KiB in 2.2.1, `ADDON_SCRIPT_MAX`) have room; the bottleneck is the add-on FreeRTOS task stack, which must come from **internal RAM**. `addons.c` tries **16 KB → 12 KB → 10 KB** and gives up with `LOW MEM: task (16K need, free N, blk M)` if none fits.
+- In 2.2.2, `addons_run_path()` waits up to **400 ms** for the previous `addon_app` task to be reclaimed (`vTaskDelete` via the idle task) and for the largest internal free block to reach **16 KB** before creating the next task. If it is still tight, the stack ladder runs and the error message reports the honest free / largest-block bytes.
+- Internal RAM still returns asynchronously. Starting several add-ons quickly back-to-back, or launching right after Wi-Fi/BLE was shut down, can hit this even though each script is small. Wait a moment between launches; the firmware pauses 50 ms after taking Wi-Fi/BLE down.
+- Keep scripts compact (well under 128 KiB) and do not allocate in the draw loop: build tables once, reuse them, avoid string-concatenation-heavy loops. Each run has an **8,000,000 instruction budget**; exceeding it ends the add-on with `E_BUDGET`.
 
 ## 7. Hardware boundaries and public distribution rules
 
 - **No audio capture in Lua.** On the stock board the SI4732's audio output goes to the amplifier and is not wired to an ESP32-S3 ADC input, so an add-on cannot sample audio. Audio FFTs and digital-mode decoders are not possible in Lua; spectrum, waterfall and VU tools are built from RF readings (RSSI/SNR via `mr.read_rsq()`), not audio.
-- **GPIO / ADC (Root only).** Usable pins are 11, 12, 13, 14, 22, 23, 24, 25. GPIO11 is `ADC2_CH0` on the ESP32-S3, and ADC2 is shared with the Wi-Fi radio — ADC reads on GPIO11 can fail or conflict while Wi-Fi is active.
+- **GPIO (Root only).** Usable GPIO pins are 11, 12, 13, 14, 22, 23, 24, 25.
+- **ADC2 test sampler (Root only, EXPERIMENTAL / UNVERIFIED on hardware — theory test only).** `mr.adc_sample(pin[, count, rate_hz])` in 2.2.2 reads raw ADC2 samples on GPIO 11..14 (`GPIO11 = ADC2_CH0`). `count` 16..1024, `rate_hz` 100..20000 (clamped, at most ~1 s). ADC2 is shared with the Wi-Fi radio, so with Wi-Fi active it refuses with `nil, "wifi active (ADC2 conflict)"`; turn Wi-Fi off (or don't use `-- @wifi`) first. Hardware timing and accuracy have not been verified on a device yet.
 - **Unknown sources.** Anyone installing a third-party `.lua` must first turn on **Add-ons → Add-on Settings → Unknown sources**. While it is off, the add-on is blocked with `Unknown sources is off`. Root is not required for these examples; Root-only calls return `nil, "root required: <api>"` without stopping the script.
-- **No personal data in shared scripts.** Never hardcode your own GPS coordinates, addresses or callsigns in an add-on you publish. Put a clearly marked constant at the top (as `fox_weather_dx.lua` does with its default Seoul `LAT` / `LON`) so each user sets their own location.
-- **Exit cleanly.** Handle `"long"` in the input loop (or return from the script) and wrap risky calls in `pcall`. In 2.2.1 a failing add-on shows the first error line on screen and returns to the radio instead of rebooting, but restoring radio state (frequency, mute) is your script's job.
+- **No personal data in shared scripts.** Never hardcode your own GPS coordinates, addresses or callsigns in an add-on you publish. Put a clearly marked constant at the top (as `fox_weather_dx.lua` does with its default Seoul `LAT` / `LON`) so each user sets their own location. In 2.2.2, `mr.get_location()` returns `{ lat, lon, name }` from the radio's stored weather/location setting so scripts don't need a hardcoded default at all.
+- **Exit cleanly.** Handle `"long"` in the input loop (or return from the script) and wrap risky calls in `pcall`. A failing add-on shows the first error line on an `ADD-ON ERROR` card and returns to the radio instead of rebooting. In 2.2.2 that card stays on screen until you press the button (click or long press) — it no longer auto-closes after 1.8 s. Restoring radio state (frequency, mute) is your script's job.
+- **Saving settings in 2.2.2.** While an add-on runs, transient tuning calls (`mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol`, …) no longer trigger automatic NVS saves (protected flash lifetime; no `SAVE` chip over the add-on screen). Only explicit `mr.save_settings()` and `mr.preset_save()` save during an add-on; automatic saving resumes after the add-on ends.
 
 ## Reference
 
 - API reference: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
 - Typography: [`v2/docs/ui.md`](../v2/docs/ui.md) (Typography & icons)
-- Firmware source: `v2/components/display/display.cpp` (command queue), `v2/main/lua_mr.c` (Lua bindings), `v2/main/addons.c` (task stack, script cap, exit restore)
+- Language packs: [`example-lang-packs/GUIDE.md`](../example-lang-packs/GUIDE.md)
+- Firmware source: `v2/components/display/display.cpp` + `scroll_rect_math.h` (command queue, scroll), `v2/main/lua_mr.c` (Lua bindings), `v2/main/addons.c` (task stack, script cap, exit restore), `v2/main/adc_theory.h` (ADC2 test sampler bounds)

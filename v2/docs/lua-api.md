@@ -1,4 +1,4 @@
-# miniradio v2 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.2 — Lua 애드온 API (`mr` 모듈)
 
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
@@ -9,11 +9,17 @@
   Wi-Fi·음원)은 멈춰 애드온이 화면과 입력을 독점하고, 끝나면 메인 라디오로
   돌아온다.
 - 애드온 하나 = FreeRTOS 태스크 하나. **Lua 힙과 스크립트 버퍼는 PSRAM**,
-  **태스크 스택(12 KiB, 내부 RAM 이 빠듯하면 10 KiB)은 내부 RAM** 에서 잡고
+  **태스크 스택(16 KiB, 실패 시 12 KiB → 10 KiB)은 내부 RAM** 에서 잡고
   끝날 때 전부 돌려준다. 스택을 PSRAM 에 두면 LittleFS/NVS/Wi-Fi 처럼 SPI
   플래시 캐시를 내리는 호출에서 바로 패닉하므로 내부 RAM 을 쓴다. 실행 중이
-  아닐 때 애드온이 쓰는 메모리는 상태 플래그 몇 바이트뿐이다.
-- 스크립트 파일 상한 64 KiB (그 이상은 Files 에서 실행되지 않는다).
+  아닐 때 애드온이 쓰는 메모리는 상태 플래그 몇 바이트뿐이다. 이전 애드온
+  태스크의 스택이 실제로 회수될 때까지 최대 400 ms 기다린 뒤 새 태스크를
+  만든다(`LOW MEM: task` 완화).
+- 스크립트 파일 상한 **128 KiB** (그 이상은 Files 에서 실행되지 않는다).
+- Lua 힙 상한 **1 MiB** (PSRAM 전용, 내부 RAM 폴백 없음).
+- 화면 지연 명령 큐 **512개 / 8,192자** — 그리기 명령은 한 번에 약 140–150개
+  안쪽으로 나눠 보내는 편이 좋다. 워터폴처럼 큰 사각형을 한 칸씩 미는
+  작업은 `mr.scroll_rect()` 한 명령으로 처리한다.
 - 쓸 수 있는 표준 라이브러리는 `base`, `table`, `string`, `math`, `utf8` 다.
 - 한 번 실행에 8,000,000 명령까지 돈다. 넘으면 `E_BUDGET` 오류로 끝난다.
 
@@ -67,7 +73,8 @@ end
    - `mrwifi [scan]` : Wi-Fi 진단, `mrcrash` : 패닉/오류 화면 경로 확인(개발용)
    - 경로는 `/flash` 밖으로 나갈 수 없다.
 4. 첫 부팅 때 `signal.lua`, `morse.lua`, `waterfall.lua` 가 `/flash/addons` 에,
-   `ko.lua`·`ru.lua` 언어팩 예제가 `/flash/lang` 에 자동으로 만들어진다.
+   빈 `/flash/lang` 폴더가 자동으로 만들어진다. 내장 5개국(EN·KO·RU·DE·PT)은
+   펌웨어에 들어 있어 파일이 필요 없고, 예제 언어팩은 `example-lang-packs/` 에 있다.
 
 ---
 
@@ -119,6 +126,10 @@ end
 | `mr.get_stereo()` / `mr.set_stereo(b)` | bool | `false` = 모노 고정 |
 | `mr.get_rds()` | PS, RT | FM 이 아니거나 PS 를 못 받았으면 `nil, nil` |
 | `mr.get_batt()` | mV, % | 배터리를 못 읽으면 `nil` |
+| `mr.get_band_range()` | `min_hz, max_hz, step_hz` | 2.2.2: 현재 대역의 시작·끝·기본 스텝(Hz) |
+| `mr.get_lang()` | 문자열 | 2.2.2: 현재 언어 코드 (`"en"`, `"ko"`, `"ru"`, `"de"`, `"pt"`, 외부 팩 코드) |
+| `mr.get_location()` | `{lat=, lon=, name=}` | 2.2.2: 기기에 저장된 날씨/위치 설정. `"lat,lon"` 은 그대로, 도시 이름은 마지막으로 찾은 좌표, 비어 있으면 서울 기본값 |
+| `mr.get_solar()` | `{sfi=, kp=, r=, s=, g=, pm10=, pm25=, ok=}` | 2.2.2: 캐시된 우주날씨·대기질 값만 읽는다. **Wi-Fi 를 켜거나 새로 받지 않는다**. `ok` = SFI 또는 Kp 있음 |
 
 ### 프리셋
 
@@ -140,6 +151,7 @@ end
 | `mr.get_theme()` / `mr.set_theme(v)` | 일반 | 아래 표 참고 |
 | `mr.save_settings()` | **Root** | 지금 값을 즉시 저장 (플래시 쓰기는 메인 루프가 한다) |
 | `mr.power_off()` | **Root** | 앰프·라디오·백라이트 OFF |
+| `mr.adc_sample(pin[, count, rate_hz])` | **Root** | **EXPERIMENTAL / UNVERIFIED (이론·호스트 테스트만)** — 아래 9.1 참고 |
 
 테마 번호: `0`(또는 `3`) Light, `1` Black, `2` White, `4` Dark, `5` Green,
 `7` Blue, `8` Amber, `9` Coral. `6` 은 커스텀 레이아웃 전용이라 애드온에서는
@@ -159,6 +171,8 @@ end
 | `mr.pixel(x,y,color)` | 점 |
 | `mr.toast(msg)` | 화면 아래 알림 (그리기 권한 없이도 됨) |
 | `mr.flush()` | 그린 부분을 패널로 전송 |
+| `mr.scroll_rect(x,y,w,h,dx,dy[,fill])` | 2.2.2: 사각형 안의 픽셀을 `(dx,dy)` 만큼 밀고 빈 곳을 `fill`(기본 `COLOR_BG`)로 채운다. 화면 밖은 잘리고, `abs(dx)>=w` 또는 `abs(dy)>=h` 면 사각형 전체를 채운다. 지연 명령 **1개**로 처리한다(워터폴용) |
+| `mr.text_w(s[,sz])` | 2.2.2: `mr.text()` 와 같은 글꼴 단계(`sz<=8` TINY, `9..25` SMALL, `>=26` LARGE)로 렌더링했을 때의 픽셀 폭. 한글·키릴 넓은 글자 포함 |
 
 `size`: `8` 이하 = 작은 글자(8px), `26` 이상 = 큰 글자(32px), 그 사이는 보통
 글자(16px). 기본값은 15(보통 글자).
@@ -229,7 +243,7 @@ end
 | 함수 | 설명 |
 |---|---|
 | `mr.fs_list([dir])` | `{{name=, size=, dir=, lua=}, ...}` (기본 `addons`) |
-| `mr.fs_read(path)` | 문자열 (최대 64 KiB), 실패하면 `nil, "read failed"` |
+| `mr.fs_read(path)` | 문자열 (최대 128 KiB), 실패하면 `nil, "read failed"` |
 | `mr.fs_size(path)` | 바이트, 없으면 −1 |
 | `mr.fs_write(path, data[, append])` | 항상 `nil, "read-only add-on"` |
 | `mr.fs_append(path, data)` | 위와 같음 |
@@ -252,7 +266,8 @@ API(11장)나 파일 관리자에서 한다. 일반 권한은 `/flash/addons` �
 | `mr.wifi_status()` | `{mode="off"\|"ap"\|"sta", ssid=, ip=, rssi=}` |
 | `mr.http_get(url[, max])` | 본문 문자열, HTTP 상태, 실패 사유. Wi-Fi 가 꺼져 있으면 `nil, "Wi-Fi is off"` |
 
-- `max` 는 본문 상한(기본 4096, 64~16384 로 자름).
+- `max` 는 본문 상한(기본 4096, 64~**65536** 로 자름; 2.2.2 에서 16 KiB → 64 KiB). 응답 버퍼는 요청 때만 PSRAM 에 잡았다가 돌려준다.
+- HTTP 무응답 타임아웃은 **10초**(`timeout_ms = 10000`, 2.2.2 에서 8초 → 10초).
 - 세 번째 값은 성공이면 `nil`, 실패면 `"open failed (-1)"`, `"http 404"`,
   `"empty body"` 같은 짧은 사유다. 두 값만 받아 쓰던 스크립트도 그대로 돈다.
 - `http_get` 은 URL 을 그대로 쓴다. `https://` 는 인증서 번들로 검증하고,
@@ -348,6 +363,24 @@ end
 `nil, "<pin> is reserved on this board"` 로 거부한다. I²C 주소는 `0x08`~`0x77`
 이고 `0x11`(SI4732) 은 막는다.
 
+### 9.1 `mr.adc_sample(pin[, count, rate_hz])` — Root 전용, EXPERIMENTAL / UNVERIFIED (이론·호스트 테스트만)
+
+> **EXPERIMENTAL / UNVERIFIED on hardware (theory test only).** 2.2.2 에서
+> API·인자 검증·호스트 테스트만 마쳤고 실제 기기에서의 타이밍·정확도는 아직
+> 확인하지 않았다. CW 샘플링 감지용 실험으로만 써 본다.
+
+- `pin`: ADC2 핀 **11..14** 만 허용 (ESP32-S3 `GPIO11 = ADC2_CH0` … `GPIO14 = ADC2_CH3`).
+- `count`: 기본 256, **16..1024** 로 자름. `rate_hz`: 기본 8000, **100..20000** 로 자름.
+  전체 캡처는 약 1초 이하가 되도록 `count <= rate_hz` 로 한 번 더 제한한다.
+- **Wi-Fi 가 켜져 있으면(`s_wifi_mode != 0`) 거부**: `nil, "wifi active (ADC2 conflict)"`.
+  ADC2 는 Wi-Fi 하드웨어와 공유하므로 Wi-Fi 를 끄거나 `-- @wifi` 를 쓰지 않는
+  애드온에서만 시도한다. 핀 허용 밖이면 `nil, "pin not ADC2 (11..14)"`.
+- 성공: `{ pin=, count=, rate_hz=, samples={ raw, ... } }` — 12비트 원시값(0..4095).
+  버퍼는 PSRAM 에 최대 2 KiB(1024×2B)만 잡고 끝나면 해제한다. 루프 중 종료
+  요청이 오면 `E_EXIT` 로 빠진다. 샘플 사이는 64개마다 `taskYIELD()` 로 메인
+  루프에 양보한다.
+- 실패: `nil, "adc busy"`, `nil, "adc config failed"`, `nil, "adc read failed"`, `nil, "no memory"`.
+
 ---
 
 ## 10. 언어팩 (`/flash/lang`)
@@ -364,13 +397,23 @@ return {
 }
 ```
 
-- 기본 언어는 **영어**다. 한글은 `ko` 팩을 선택했을 때만 나온다.
-  `/flash/lang/*.lua` 를 추가하면 Settings ▸ System ▸ Language 의 5×2 국기
-  화면에 함께 나온다. 키가 없는 항목은 영어로 떨어진다.
+- **내장 언어 5개국**: `en` · `ko` · `ru` · `de` · `pt` (English / 한국어 /
+  Русский / Deutsch / Português). 컴파일 내장이라 `/flash/lang` 에 파일이 없어도
+  항상 동작하고, 5×2 국기 화면의 첫 줄을 채운다. `/flash/lang/*.lua` 를
+  추가하면 같은 화면의 나머지 칸에 함께 나온다. 키가 없는 항목은 영어로 떨어진다.
+- 팩 한도: 문자열 **256개**, 키 **64바이트**, 값 **96바이트** 까지 저장한다
+  (`MAX_STR 256`, `KEY_LEN 64`, `VAL_LEN 96`). 문자열 표는 PSRAM 에 둔다.
+- 국기 코드: `KR GB US JP CN DE FR IT ES RU PT BR`. 이 밖의 코드는 회색 대체
+  아이콘으로 보인다.
 - 파일 관리자에서 `.lua` 를 고르고 **Language pack** 을 누르면 헤더의
   `-- @lang <코드>` (없으면 파일 이름)를 코드로 `/flash/lang/<코드>.lua` 에
-  설치한다. 같은 코드가 있으면 덮어쓴다.
-- 한글은 16×16 비트맵(NanumGothic 기반, OFL)으로 그린다.
+  설치한다. 같은 코드가 있으면 덮어쓴다. 내장 5개 코드는 설치 대상에서 제외한다.
+- 글자: 라틴-1 유럽어(`U+00A0..U+00FF`, `ä ö ü ß ç ã é …`), 키릴(러시아어),
+  한글 16×16 비트맵(NanumGothic 기반, OFL)을 그린다. 일본어 가나·한자는 내장
+  글꼴이 없다.
+- 언어팩 작성·설치 방법은 **[`example-lang-packs/GUIDE.ko.md`](../../example-lang-packs/GUIDE.ko.md)**
+  (English: [`GUIDE.md`](../../example-lang-packs/GUIDE.md)), 전체 키 템플릿은
+  [`example-lang-packs/ko.lua`](../../example-lang-packs/ko.lua) 에 있다.
 - 부팅 스플래시의 진행 문구는 `boot.loading` 키를 탄다. 영어 기본값은
   `Loading...`, `ko` 팩에서는 `불러오는 중...` 이다. 언어 설정이 없거나 팩을
   읽기 전(부트 극초반)에는 영어 기본값 `Loading...` 을 그대로 쓴다.
@@ -392,7 +435,7 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
 | `POST /api/files/copy?src=/flash/a.txt&dst=/flash/sub` | 폴더로 복사 |
 | `POST /api/files/move?src=/flash/a.txt&dst=/flash/sub` | 폴더로 이동/이름 변경 |
 | `GET /api/addons` | `/flash/addons` 의 `.lua` 목록 (`file`, `name`, `trusted`) |
-| `POST /api/addons/upload?name=x.lua` | 애드온 업로드 (최대 64 KiB) |
+| `POST /api/addons/upload?name=x.lua` | 애드온 업로드 (최대 128 KiB) |
 | `POST /api/addons/run?file=x.lua` | 실행 (메인 루프에 요청만 넣고 바로 응답) |
 | `POST /api/addons/delete?file=x.lua` | 삭제 |
 
@@ -410,12 +453,21 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
 - 애드온 태스크는 우선순위가 UI 메인 루프와 같고, 한 번에 하나만 돈다.
   화면 그리기는 메인 루프가 대신 처리하므로 그리는 중에도 입력이 밀리지 않는다.
 - 실행 중에는 BLE·Wi-Fi·음원 스트림을 멈춘다(`-- @wifi` 예외).
-- 실행을 시작할 때 Wi-Fi/BLE 를 내린 뒤 50 ms 쉬고 Lua 태스크를 띄운다.
-  태스크 스택은 내부 RAM 12 KiB(실패 시 10 KiB)라, 독점 모드 진입으로 내부
-  RAM 이 회수된 뒤에 잡힌다.
+- 실행을 시작할 때 Wi-Fi/BLE 를 내린 뒤 50 ms 쉬고, 이전 애드온 태스크의 스택이
+  회수되길 최대 400 ms 기다린 뒤(내부 RAM 가장 큰 블록 16 KiB 목표) Lua 태스크를
+  띄운다. 태스크 스택은 내부 RAM 16 KiB(실패 시 12 KiB → 10 KiB)라, 독점 모드
+  진입으로 내부 RAM 이 회수된 뒤에 잡힌다.
 - 스크립트는 `addons_run_path()` 가 한 번만 읽어 CRC·`-- @wifi` 검사에 쓰고
   그 버퍼를 그대로 태스크에 넘긴다(태스크가 플래시를 다시 읽지 않는다).
 - 끝나거나 길게 눌러 나가면 Lua 상태·태스크 스택·스크립트 버퍼를 모두
   해제하고 메인 라디오 화면으로 돌아간다.
 - 오류로 끝나면 첫 줄을 토스트와 시리얼 로그(`addon: <파일>: ...`)로 남긴다.
   문법 오류는 `E_SYNTAX: ...`, 실행 오류는 `E_RUNTIME: ...` 로 표시된다.
+  화면의 `ADD-ON ERROR` 카드는 자동으로 닫히지 않는다 — 버튼을 누르거나(짧게/길게)
+  눌러야 라디오로 돌아간다(2.2.2).
+- 애드온이 도는 동안 `mr.set_freq()`·`set_band()`·`set_mode()`·`set_vol()` 같은
+  잦은 조작은 자동 저장(`mark_change()` → 0.8초/15초 NVS 저장)을 켜지 않는다
+  (플래시 수명 보호, 상단바 `SAVE` 칩이 애드온 화면을 덮지 않음). **명시적 저장**
+  `mr.save_settings()` 와 `mr.preset_save()` 만 예외로 저장된다. 자동 저장은
+  애드온이 끝난 뒤로 미뤄진다.
+- 상단바 알림 슬롯과 `SAVE` 칩은 애드온이 화면을 소유한 동안 그리지 않는다.

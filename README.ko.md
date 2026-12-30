@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.1.1-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.1.1"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.2"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261229155625-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261229155625">
+  <img src="https://img.shields.io/badge/Build-261230162044-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230162044">
 </p>
 
 <p align="center">
@@ -29,14 +29,13 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
 
-## 2.1.1 새 소식
+## 2.2.2 새 소식
 
-- **이름을 전부 FoxClover로 통일** — `PROJECT_NAME`과 앱 디스크립터의 `project_name`이 `foxclover`가 되어 빌드 결과가 `foxclover.bin`입니다. 남아 있던 사용자 표시 문자열도 통일했습니다: 첫 부팅 환영 화면, About, 애드온 로딩 화면, 모스 비컨(`CQ DE FOXCLOVER`).
-- **About 엠블럼** — About 화면의 마크가 라운드 배지 + 여우귀 지붕선 + 네잎클로버 + 라디오 웨이브 호로 바뀌었습니다.
-- **BLE 광고 이름**이 **`FoxClover`**입니다(이전 `miniradio`).
-- **Wi-Fi AP SSID**가 **`FoxClover`**입니다(이전 `MINI-radio`).
-- **사전 빌드 파일명**: `miniradio-v2.bin` → `foxclover.bin`, `miniradio-v2-merged.bin` → `foxclover-merged.bin`. 예전 `miniradio-v2*.bin` 이름은 2.1.0까지 사용했습니다.
-- 예전 내장 Web UI 페이지(`web.c` / `web_ui.h`)와 생성된 웹 에디터 에셋은 2.1.1에서 손대지 않았습니다(아직 예전 `MINI-radio` 문구가 남아 있음). Web UI 개편 때 함께 정리합니다.
+- **애드온 `SAVE` 덮개·플래시 마모 수정** — 애드온 화면 위에 상단바 `SAVE` 칩이 그려지지 않고, 애드온 실행 중 잦은 조작(`mr.set_freq`, `set_band`, `set_mode`, `set_vol` 등)이 자동 NVS 저장을 켜지 않습니다(명시적 `mr.save_settings()` / `mr.preset_save()`는 저장됨).
+- **내부 RAM을 PSRAM으로 (~28.4 KiB 확보)** — 언어 문자열 표(256개, 키 64 / 값 96바이트)와 화면 명령 큐(512개 / 8,192글자 바이트)를 PSRAM에 두었습니다. `LOW MEM: task`는 이전 태스크 회수를 최대 400 ms 기다리고, FM Stereo 메뉴 행 복원, 애드온 오류 카드는 버튼을 눌러야 닫힙니다.
+- **Lua 2.2.2** — 스크립트 128 KiB / 힙 1 MiB, `mr.http_get()` 64 KiB / 10초, 그리고 `mr.scroll_rect()`, `mr.text_w()`, `mr.get_lang()`, `mr.get_band_range()`, `mr.get_location()`, `mr.get_solar()`, Root 전용 `mr.adc_sample()` 실험(EXPERIMENTAL / UNVERIFIED — 이론·호스트 테스트만).
+- **내장 언어 EN · KO · RU · DE · PT**, 새 `PT` / `BR` 국기, 중립 서울 기본 위치, About 2/4쪽에 승인된 단일 공동 제작 문구와 `miniradio Contributors & FoxClover` 저작권 표기.
+- **문서·예제** — [`v2/docs/lua-api.md`](v2/docs/lua-api.md), 새 [`example-lang-packs/`](example-lang-packs/GUIDE.ko.md)(`GUIDE.md`, `GUIDE.ko.md`, `ko.lua`), 실제 테스트에서 나온 화면·RSQ 함정을 반영한 애드온 가이드 갱신.
 
 ## 화면 갤러리
 
@@ -119,10 +118,10 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
     </tr>
     <tr>
       <td width="50%" align="center" valign="top">
-        <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
+        <img src="docs/images/i18n.png" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어, 독일어, 포르투갈어로 안티앨리어싱 4bpp 글꼴로 표시" width="100%">
         <br>
-        <b>언어 — EN / KO / RU (베타)</b><br>
-        <sub>English, 한국어, Русский 내장, 안티앨리어싱 와이드 글리프</sub>
+        <b>언어 — EN / KO / RU / DE / PT</b><br>
+        <sub>English, 한국어, Русский, Deutsch, Português 내장, 안티앨리어싱 와이드 글리프</sub>
       </td>
       <td width="50%" align="center" valign="top">
         <img src="docs/images/splash-wipe.png" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" width="100%">
@@ -169,15 +168,15 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 ### 확장성과 언어
 
-- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 512 KiB), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
+- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 1 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
 - **`.layout` 런타임 레이아웃**과 `/flash` 파일 관리자.
-- **다국어 지원 (베타)** — **English / 한국어 / Русский** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드와 빠진 키의 English 폴백. *(언어팩 제작 가이드는 추후 사이트 /docs에 추가 예정.)*
+- **다국어 지원** — **English / 한국어 / Русский / Deutsch / Português** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드(5×2 국기 선택, PT/BR 국기, Latin-1·키릴·한글 글리프)와 빠진 키의 English 폴백. 언어팩 가이드: [`example-lang-packs/GUIDE.ko.md`](example-lang-packs/GUIDE.ko.md).
 
 ### 군더더기 없는 성능
 
 - 디지털 텍스트 디코더와 내장 OTA가 없어 빌드가 작고 조용합니다.
 - 바뀐 영역만 다시 그리며, 대기 화면은 아무것도 다시 그리지 않습니다.
-- 내장 Web UI는 아직 예전 화면이며 개편이 다음 로드맵입니다.
+- 라디오·프리셋·애드온·파일·시스템을 하나로 묶은 내장 Web UI(SPA).
 
 ## 조작
 
@@ -267,20 +266,13 @@ python3 v2/test/host/test_v210_bands.py
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.1.1 |
+| `main` | FoxClover 2.2.2 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |
 | `main/`, `components/`, `docs/`, `nuttx/` | 예전 miniradio 1.x 소스 라인 |
 | [`v2/docs/ui.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/ui.md) | 화면별 UI 명세 |
 | [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua 애드온 API |
-
-## 로드맵
-
-짧고 솔직하게:
-
-- **Web UI 개편** — `web.c` / `web_ui.h` 개편과 에셋 정리. 내장 페이지는 아직 예전 파랑 화면입니다.
-- 그게 전부입니다. 내장 OTA 계획은 없습니다.
 
 ## 라이선스 및 크레딧
 

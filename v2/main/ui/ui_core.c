@@ -604,6 +604,11 @@ void ui_topbar_slot_redraw(void)
     if (s_boot_splash) {
         return;
     }
+    /* FoxClover 2.2.2: never draw the top-bar slot over an add-on screen.
+       (SAVE chips pushed during an add-on were overwriting add-on pixels) */
+    if (ui_addon_busy()) {
+        return;
+    }
     if (!s_tb.valid) {
         return;
     }
@@ -683,6 +688,10 @@ void ui_notif_push(const char *text, uint16_t fg, uint16_t bg, uint16_t ms,
     if (!text || !*text || ms == 0) {
         return;
     }
+    /* 2.2.2: add-on owns the whole screen; keep the slot untouched. */
+    if (ui_addon_busy()) {
+        return;
+    }
     if (s_nq_showing && strcmp(s_nq_cur.text, text) == 0) {
         /* 같은 알림이 이미 떠 있다: 겹쳐 쌓지 않고 표시 시간만 연장 */
         s_nq_start = now_ms();
@@ -715,6 +724,9 @@ void ui_notif_push(const char *text, uint16_t fg, uint16_t bg, uint16_t ms,
 /* 메인 루프가 매 바퀴 부른다. 표시 중인 알림이 끝났을 때만 true (슬롯 재그림). */
 bool ui_notif_tick(uint32_t now)
 {
+    if (ui_addon_busy()) {
+        return false;           /* 2.2.2: leave notifications for after add-on */
+    }
     if (!s_nq_showing) {
         return false;
     }

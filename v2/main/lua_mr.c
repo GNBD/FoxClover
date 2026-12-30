@@ -25,6 +25,8 @@
 #include "esp_timer.h"
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"
+#include "esp_rom_sys.h"
+#include "esp_adc/adc_oneshot.h"
 #include "driver/gpio.h"
 
 #include "lauxlib.h"
@@ -46,13 +48,16 @@
 #include "audio_stream.h"
 #include "eibi.h"
 #include "hmi.h"
+#include "solar.h"
+#include "weather.h"
+#include "adc_theory.h"
 #include "lua_mr.h"
 
 #define LUA_MEM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #define LUA_MAX_INSTRUCTIONS 8000000
 /* Lua VM 힙 상한 (PSRAM). 넘으면 Lua 메모리 오류로 pcall 이 잡고 라디오로 복귀.
    내부 RAM 으로의 폴백은 하지 않는다 — 라디오 코어 메모리를 지키기 위해. */
-#define LUA_MEM_LIMIT (512u * 1024u)
+#define LUA_MEM_LIMIT (1024u * 1024u)
 static size_t s_lua_mem_used;
 
 typedef struct {
@@ -72,7 +77,7 @@ static void *psram_alloc(void *ud, void *ptr, size_t osize, size_t nsize)
     /* Lua 5.4 allocator contract: when ptr == NULL, osize is a type tag
        (LUA_TSTRING, ...), NOT a block size. Only a non-NULL block has an
        accounted size of osize. Counting the tag as freed bytes under-counted
-       live usage and let actual PSRAM drift past the 512 KiB cap. */
+       live usage and let actual PSRAM drift past the 1 MiB cap (2.2.2). */
     size_t old = (ptr != NULL) ? osize : 0;
 
     if (nsize == 0) {
@@ -722,7 +727,7 @@ static int l_preset_save(lua_State *L)
         storage_save_names(&s_pnames);
     }
     storage_save_presets(&s_presets);
-    mark_change();
+    mark_change_force();        /* 2.2.2: explicit save inside an add-on */
     lua_pushboolean(L, true);
     return 1;
 }
@@ -1006,8 +1011,9 @@ static int l_save_settings(lua_State *L)
     if (!ctx(L)->root) {
         return deny_root(L, "save_settings");
     }
-    /* flash 쓰기는 메인 루프가 한다(애드온 스택은 PSRAM). */
-    mark_change();
+    /* flash 쓰기는 메인 루프가 한다.
+       2.2.2: explicit save — bypasses the add-on auto-save guard. */
+    mark_change_force();
     lua_pushboolean(L, true);
     return 1;
 }
@@ -1522,7 +1528,7 @@ static int l_http_get(lua_State *L)
     const char *url = luaL_checkstring(L, 1);
     int cap = lua_isnumber(L, 2) ? (int)lua_tointeger(L, 2) : 4096;
     if (cap < 64) { cap = 64; }
-    if (cap > 16384) { cap = 16384; }
+    if (cap > 65536) { cap = 65536; }
     if (s_wifi_mode == 0) {
         lua_pushnil(L);
         lua_pushstring(L, "Wi-Fi is off");
@@ -1541,7 +1547,7 @@ static int l_http_get(lua_State *L)
     }
     esp_http_client_config_t cfg = {
         .url = url,
-        .timeout_ms = 8000,
+        .timeout_ms = 10000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 1024,
         .user_agent = "FoxClover/2.2",
@@ -1621,6 +1627,242 @@ static int l_http_get(lua_State *L)
     return 3;
 }
 
+/* ------------------------------------------------- 2.2.2 new APIs */
+
+/* mr.scroll_rect(x, y, w, h, dx, dy[, fill_col]) — one deferred command: shift
+   pixels inside the clipped rectangle (positive dx/dy = right/down) and fill
+   the vacated area with fill_col (default UI_BG). Bounds are clamped inside
+   display_scroll_rect(); |dx| >= w or |dy| >= h fills the whole rect. */
+static int l_scroll_rect(lua_State *L)
+{
+    if (!ctx(L)->app) {
+        return deny_app(L);
+    }
+    int x = (int)luaL_checkinteger(L, 1);
+    int y = (int)luaL_checkinteger(L, 2);
+    int w = (int)luaL_checkinteger(L, 3);
+    int h = (int)luaL_checkinteger(L, 4);
+    int dx = (int)luaL_checkinteger(L, 5);
+    int dy = (int)luaL_checkinteger(L, 6);
+    uint16_t fill = (uint16_t)color_arg(L, 7, UI_BG);
+    if (w <= 0 || h <= 0) {
+        return 0;
+    }
+    if (w > 4096) { w = 4096; }
+    if (h > 4096) { h = 4096; }
+    if (x < -32768) { x = -32768; }
+    if (x > 32767) { x = 32767; }
+    if (y < -32768) { y = -32768; }
+    if (y > 32767) { y = 32767; }
+    if (dx < -32768) { dx = -32768; }
+    if (dx > 32767) { dx = 32767; }
+    if (dy < -32768) { dy = -32768; }
+    if (dy > 32767) { dy = 32767; }
+    display_scroll_rect((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
+                        (int16_t)dx, (int16_t)dy, fill);
+    return 0;
+}
+
+/* mr.text_w(s[, sz]) — rendered pixel width matching mr.text() font tiers:
+   sz <= 8 TINY, 9..25 SMALL, >= 26 LARGE, including Korean/Cyrillic cells. */
+static int l_text_w(lua_State *L)
+{
+    const char *s = luaL_checkstring(L, 1);
+    int sz = lua_isnumber(L, 2) ? (int)lua_tointeger(L, 2) : 15;
+    display_font_t f = (sz <= 8) ? DISPLAY_FONT_TINY
+                     : (sz >= 26) ? DISPLAY_FONT_LARGE
+                     : DISPLAY_FONT_SMALL;
+    lua_pushinteger(L, (lua_Integer)display_text_width_raw(s, f));
+    return 1;
+}
+
+/* mr.get_lang() — current language code ("en", "ko", "ru", "de", "pt", ...) */
+static int l_get_lang(lua_State *L)
+{
+    lua_pushstring(L, lang_code());
+    return 1;
+}
+
+/* mr.get_band_range() — min_hz, max_hz, step_hz for the current band */
+static int l_get_band_range(lua_State *L)
+{
+    int idx = (int)s_ui.band_idx;
+    if (idx < 0 || (size_t)idx >= band_count) {
+        idx = 0;
+    }
+    lua_pushinteger(L, (lua_Integer)band_table[idx].min_hz);
+    lua_pushinteger(L, (lua_Integer)band_table[idx].max_hz);
+    lua_pushinteger(L, (lua_Integer)band_table[idx].step_hz);
+    return 3;
+}
+
+/* mr.get_location() -> { lat=, lon=, name= }. Reads the stored weather
+   location: "lat,lon" is parsed directly, a city name uses the last resolved
+   coordinates, and an empty setting returns the neutral Seoul default. */
+static int l_get_location(lua_State *L)
+{
+    float lat = weather_lat();
+    float lon = weather_lon();
+    const char *name = s_weather_location;
+    if (strchr(name, ',')) {
+        float la = lat, lo = lon;
+        if (sscanf(name, "%f,%f", &la, &lo) == 2) {
+            lat = la;
+            lon = lo;
+        }
+    } else if (name[0] == '\0') {
+        name = "SEOUL";
+        lat = 37.5665f;
+        lon = 126.9780f;
+    }
+    lua_newtable(L);
+    lua_pushnumber(L, (lua_Number)lat);
+    lua_setfield(L, -2, "lat");
+    lua_pushnumber(L, (lua_Number)lon);
+    lua_setfield(L, -2, "lon");
+    lua_pushstring(L, name);
+    lua_setfield(L, -2, "name");
+    return 1;
+}
+
+/* mr.get_solar() -> { sfi=, kp=, r=, s=, g=, pm10=, pm25=, ok= }.
+   Reads the cached solar/space-weather values only — never turns on Wi-Fi
+   and never starts a fetch. ok = true when SFI or Kp is available. */
+static int l_get_solar(lua_State *L)
+{
+    bool have_sfi = solar_have_sfi();
+    bool have_kp = solar_have_kp();
+    lua_newtable(L);
+    lua_pushinteger(L, have_sfi ? (lua_Integer)solar_sfi() : 0);
+    lua_setfield(L, -2, "sfi");
+    lua_pushnumber(L, have_kp ? (lua_Number)solar_kp() : 0);
+    lua_setfield(L, -2, "kp");
+    lua_pushinteger(L, solar_have_r() ? (lua_Integer)solar_r() : 0);
+    lua_setfield(L, -2, "r");
+    lua_pushinteger(L, solar_have_s() ? (lua_Integer)solar_s() : 0);
+    lua_setfield(L, -2, "s");
+    lua_pushinteger(L, solar_have_g() ? (lua_Integer)solar_g() : 0);
+    lua_setfield(L, -2, "g");
+    bool have_pm = solar_have_pm();
+    lua_pushnumber(L, have_pm ? (lua_Number)solar_pm10() : 0);
+    lua_setfield(L, -2, "pm10");
+    lua_pushnumber(L, have_pm ? (lua_Number)solar_pm25() : 0);
+    lua_setfield(L, -2, "pm25");
+    lua_pushboolean(L, have_sfi || have_kp);
+    lua_setfield(L, -2, "ok");
+    return 1;
+}
+
+/* mr.adc_sample(pin[, count, rate_hz]) -> { pin=, count=, rate_hz=,
+                                               samples={ raw, ... } }
+   Root only, EXPERIMENTAL / UNVERIFIED on hardware (theory test only).
+   Reads raw 12-bit ADC2 samples on GPIO 11..14 (GPIO11 = ADC2_CH0). ADC2
+   conflicts with Wi-Fi, so it refuses with nil, "wifi active (ADC2 conflict)"
+   while s_wifi_mode != 0. count 16..1024, rate_hz 100..20000 (clamped), at
+   most ~1 s of samples; buffer is PSRAM-bounded (<= 2 KiB). Hardware timing
+   and accuracy have NOT been verified on a device yet. */
+static int l_adc_sample(lua_State *L)
+{
+    if (!ctx(L)->root) {
+        return deny_root(L, "adc_sample");
+    }
+    int pin = (int)luaL_checkinteger(L, 1);
+    int count = lua_isnumber(L, 2) ? (int)lua_tointeger(L, 2) : 256;
+    int rate = lua_isnumber(L, 3) ? (int)lua_tointeger(L, 3) : 8000;
+    adc_sample_plan_t plan = adc_sample_plan(pin, count, rate,
+                                              s_wifi_mode != 0);
+    if (!plan.ok) {
+        lua_pushnil(L);
+        lua_pushstring(L, plan.err ? plan.err : "bad arguments");
+        return 2;
+    }
+    adc_unit_t unit;
+    adc_channel_t chan;
+    if (adc_oneshot_io_to_channel(plan.pin, &unit, &chan) != ESP_OK ||
+        unit != ADC_UNIT_2) {
+        lua_pushnil(L);
+        lua_pushstring(L, "not an ADC2 pin");
+        return 2;
+    }
+    adc_oneshot_unit_handle_t h = NULL;
+    adc_oneshot_unit_init_cfg_t ucfg = { .unit_id = unit };
+    if (adc_oneshot_new_unit(&ucfg, &h) != ESP_OK) {
+        lua_pushnil(L);
+        lua_pushstring(L, "adc busy");
+        return 2;
+    }
+    adc_oneshot_chan_cfg_t ccfg = {
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    if (adc_oneshot_config_channel(h, chan, &ccfg) != ESP_OK) {
+        adc_oneshot_del_unit(h);
+        lua_pushnil(L);
+        lua_pushstring(L, "adc config failed");
+        return 2;
+    }
+    uint16_t *buf = heap_caps_malloc(plan.bytes,
+                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) {
+        adc_oneshot_del_unit(h);
+        lua_pushnil(L);
+        lua_pushstring(L, "no memory");
+        return 2;
+    }
+    int got = 0;
+    bool exited = false;
+    const int64_t step_us = 1000000 / plan.rate_hz;
+    int64_t next = esp_timer_get_time();
+    for (int i = 0; i < plan.count; ++i) {
+        if (addons_exit_requested()) {
+            exited = true;
+            break;
+        }
+        int raw = 0;
+        if (adc_oneshot_read(h, chan, &raw) != ESP_OK) {
+            break;
+        }
+        buf[i] = (uint16_t)raw;
+        got = i + 1;
+        if ((i & 63) == 63) {
+            taskYIELD();          /* let the main loop/service WDT run */
+        }
+        next += step_us;
+        int64_t now = esp_timer_get_time();
+        if (next > now) {
+            esp_rom_delay_us((uint32_t)(next - now));
+        } else {
+            next = now;
+        }
+    }
+    adc_oneshot_del_unit(h);
+    if (exited) {
+        heap_caps_free(buf);
+        return luaL_error(L, "E_EXIT");
+    }
+    if (got == 0) {
+        heap_caps_free(buf);
+        lua_pushnil(L);
+        lua_pushstring(L, "adc read failed");
+        return 2;
+    }
+    lua_newtable(L);
+    lua_pushinteger(L, plan.pin);
+    lua_setfield(L, -2, "pin");
+    lua_pushinteger(L, got);
+    lua_setfield(L, -2, "count");
+    lua_pushinteger(L, plan.rate_hz);
+    lua_setfield(L, -2, "rate_hz");
+    lua_createtable(L, got, 0);
+    for (int i = 0; i < got; ++i) {
+        lua_pushinteger(L, buf[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, "samples");
+    heap_caps_free(buf);
+    return 1;
+}
+
 /* ------------------------------------------------------------- 등록 */
 
 static const luaL_Reg s_radio_funcs[] = {
@@ -1668,6 +1910,10 @@ static const luaL_Reg s_radio_funcs[] = {
     {"line", l_line}, {"pixel", l_pixel}, {"circle", l_circle},
     {"fill_circle", l_fill_circle}, {"toast", l_toast}, {"flush", l_flush},
     {"rgb", l_rgb},
+    {"scroll_rect", l_scroll_rect}, {"text_w", l_text_w},
+    {"get_lang", l_get_lang}, {"get_band_range", l_get_band_range},
+    {"get_location", l_get_location}, {"get_solar", l_get_solar},
+    {"adc_sample", l_adc_sample},
     {NULL, NULL}
 };
 

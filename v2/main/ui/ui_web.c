@@ -411,7 +411,7 @@ static const char UI_MOVED_HTML[] =
 "<circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/>"
 "</svg></span>"
 "<span class='brand'><span class='fx'>Fox</span><span class='cl'>Clover</span></span>"
-"<span class='ver'>UI Editor &middot; 2.2.1</span></header>"
+"<span class='ver'>UI Editor &middot; 2.2.2</span></header>"
 "<div class='card'><h1>UI Editor moved to the web</h1>"
 "<p>The built-in browser editor was removed from the firmware to keep FoxClover small and fast. "
 "Edit 320x170 layouts in the web editor, then drop the <code>.layout</code> file on the radio.</p>"
@@ -423,7 +423,7 @@ static const char UI_MOVED_HTML[] =
 "<li>On the radio open <b>Settings &rarr; Display &rarr; Theme &rarr; Custom Layout</b>.</li>"
 "<li>Every <code>*.layout</code> in <code>/flash/ui/</code> is listed automatically &mdash; pick one to apply it.</li>"
 "<li>The existing <code>/api/ui/*</code> layout upload and activate endpoints stay available.</li></ul></div>"
-"<div class='foot'>AP: FoxClover &middot; MIT &middot; miniradio Contributors</div>"
+"<div class='foot'>AP: FoxClover &middot; MIT &middot; miniradio Contributors &amp; FoxClover</div>"
 "</div></body></html>";
 
 static esp_err_t asset_handler(httpd_req_t *req)

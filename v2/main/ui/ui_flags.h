@@ -220,6 +220,46 @@ static const char *const UI_FLAG_RU[UI_FLAG_H] = {
     "rrrrrrrrrrrrrrrrrrrrrrrr",
 };
 
+/* FoxClover 2.2.2: Portugal (green/red + armillary ring + shield) */
+static const char *const UI_FLAG_PT[UI_FLAG_H] = {
+    "ggggggggggrrrrrrrrrrrrrr",
+    "ggggggggggrrrrrrrrrrrrrr",
+    "ggggggggggrrrrrrrrrrrrrr",
+    "gggggggggyyrrrrrrrrrrrrr",
+    "gggggggyyyyyyrrrrrrrrrrr",
+    "ggggggyywwwwwyrrrrrrrrrr",
+    "ggggggyywbbbwyrrrrrrrrrr",
+    "gggggyygwbbbwyyrrrrrrrrr",
+    "gggggyygwbbbwyyrrrrrrrrr",
+    "ggggggyywbbbwyrrrrrrrrrr",
+    "ggggggyywbbbwyrrrrrrrrrr",
+    "gggggggywwwwwrrrrrrrrrrr",
+    "gggggggggyyrrrrrrrrrrrrr",
+    "ggggggggggrrrrrrrrrrrrrr",
+    "ggggggggggrrrrrrrrrrrrrr",
+    "ggggggggggrrrrrrrrrrrrrr",
+};
+
+/* FoxClover 2.2.2: Brazil (green field, yellow diamond, blue globe) */
+static const char *const UI_FLAG_BR[UI_FLAG_H] = {
+    "gggggggggggggggggggggggg",
+    "gggggggggggggggggggggggg",
+    "ggggggggggyyyygggggggggg",
+    "ggggggggyyyyyyyygggggggg",
+    "gggggggyyyyyyyyyyggggggg",
+    "gggggyyyyybbbbyyyyyggggg",
+    "ggggyyyyybbbbbwyyyyygggg",
+    "ggyyyyyyybbwwwwyyyyyyygg",
+    "ggyyyyyyywwwwwbyyyyyyygg",
+    "ggggyyyyywwbbbbyyyyygggg",
+    "gggggyyyyybbbbyyyyyggggg",
+    "gggggggyyyyyyyyyyggggggg",
+    "ggggggggyyyyyyyygggggggg",
+    "ggggggggggyyyygggggggggg",
+    "gggggggggggggggggggggggg",
+    "gggggggggggggggggggggggg",
+};
+
 typedef struct {
     const char *code;
     const char *const *rows;
@@ -236,5 +276,7 @@ static const ui_flag_t UI_FLAGS[] = {
     { "IT", UI_FLAG_IT },
     { "ES", UI_FLAG_ES },
     { "RU", UI_FLAG_RU },
+    { "PT", UI_FLAG_PT },
+    { "BR", UI_FLAG_BR },
 };
 #define UI_FLAG_COUNT ((int)(sizeof(UI_FLAGS) / sizeof(UI_FLAGS[0])))

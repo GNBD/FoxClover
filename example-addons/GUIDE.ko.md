@@ -1,19 +1,25 @@
-# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.1)
+# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.2)
 
-**FoxClover v2.2.1**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다.
+**FoxClover v2.2.2**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다.
 
-## 1. 화면 명령 큐는 192개를 넘으면 버려집니다 (`DISPLAY_CMD_MAX = 192`)
+## 1. 화면 명령 큐: 2.2.2는 512개 (2.2.1은 192개) — 한 번에 모아 그리고 전체 재그리기는 피하세요
 
-애드온 태스크는 화면을 직접 소유하지 않습니다. `mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.flush` 같은 모든 그리기 호출은 화면 명령 큐(`v2/components/display/display.cpp:301`)에 쌓이고, UI 태스크가 따로 꺼내 그립니다. 큐 크기는 **192개**입니다.
+애드온 태스크는 화면을 직접 소유하지 않습니다. `mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.scroll_rect`, `mr.flush` 같은 모든 그리기 호출은 화면 명령 큐(`v2/components/display/display.cpp`)에 쌓이고, UI 태스크가 따로 꺼내 그립니다.
 
-한 번에 192개를 넘게 쌓이면 초과분은 **아무 안내 없이 버려집니다**(`s_cmd_dropped++`). 화면에는 점선처럼 끊긴 선, 사라진 글자, 덜 그려진 프레임, 느려짐으로 나타납니다.
+- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` 명령, `DISPLAY_TEXT_MAX = 8,192` 글자 바이트 — 둘 다 PSRAM.
+- **FoxClover 2.2.1:** `DISPLAY_CMD_MAX = 192` 명령, `DISPLAY_TEXT_MAX = 3072` 글자 바이트.
 
-- 고정 틀(헤더·카드·라벨)은 처음 한 번(또는 페이지를 바꿀 때)만 그리고, 바뀐 부분만 다시 그리세요.
-- 한 번에 flush하기 전 명령은 **대략 140~150개 이하**로 여유를 두는 것이 안전합니다.
-- 첫 화면이 무거우면 나눠 그리세요: 한 덩어리 그리고 `mr.flush()`, 다음 덩어리 그리고 다시 `mr.flush()`.
+한 번에 큐 크기를 넘게 쌓이면 초과분은 **아무 안내 없이 버려집니다**(`s_cmd_dropped++`). 화면에는 점선처럼 끊긴 선, 사라진 글자, 덜 그려진 프레임, 느려짐으로 나타납니다.
+
+**서드파티 애드온 실기 테스트에서 나온 세 가지 규칙:**
+
+1. **매 프레임 전체 화면을 다시 그리지 마세요** — 특히 몇백 ms마다 도는 폴링 루프에서요. 고정 틀(헤더·카드·라벨·하단 안내)은 처음 한 번만 그리고, 매 틱에는 바뀐 사각형과 글자만 다시 그리세요. 매 프레임 전체를 다시 그리면 눈에 띄게 느려지고 큐가 넘칩니다.
+2. **첫 화면을 그리는 루프 안에서 타일·카드마다 `mr.flush()`를 부르지 마세요.** 한 장씩 그릴 때마다 flush하면 타일이 하나씩 순서대로 툭툭 튀어나와 보입니다. 고정 화면을 먼저 한 번에 다 그린 뒤 `mr.flush()`를 한 번만 부르세요. 고정 화면이 정말 크면 **약 140~150개 명령 이하 2덩어리**로 나눠 그 사이에만 flush하세요(2.2.1의 192개 큐에서 안전한 상한). 2.2.2는 큐가 512개 명령 / 8,192글자 바이트라 여유가 크지만, 모아서 그리는 편이 여전히 매끄럽습니다.
+3. **스크롤 영역에는 `mr.scroll_rect(x, y, w, h, dx, dy[, fill_col])`를 쓰세요.** 사각형 안의 픽셀을 **지연 명령 1개**로 밀어 줍니다(양수 dx/dy는 오른쪽/아래로 이동, 빈 곳은 `fill_col`, 기본 `COLOR_BG`). 워터폴에 딱 맞으며, 줄마다 다시 그리지 않아도 됩니다.
 
 ```lua
--- 나쁜 예: 한 프레임에 250개 넘게 쌓아 뒷부분이 버려짐
+-- 나쁜 예: 한 프레임에 250개 넘게 쌓여 2.2.1에서는 뒷부분이 버려지고
+-- 2.2.2에서도 프레임이 무거워짐
 for i = 1, 60 do
   mr.rect(8 + i * 5, 40, 4, 90, CARD2, 0)
   mr.rect(8 + i * 5, 40, 4, rssi * 2, col, 0)
@@ -23,7 +29,19 @@ mr.flush()
 ```
 
 ```lua
--- 좋은 예: 배경은 한 번만, 바뀐 막대 2개만 다시 그림
+-- 나쁜 예: 타일 루프 안에서 flush -> 타일이 하나씩 튀어나옴
+for i = 1, 20 do
+  draw_tile(i)
+  mr.flush()          -- 순차 팝인
+end
+```
+
+```lua
+-- 좋은 예: 고정 화면을 먼저 다 그리고 flush 한 번
+for i = 1, 20 do draw_tile(i) end   -- 140~150개 명령을 넘으면
+mr.flush()                          -- 2덩어리로 나눠 그 사이에만 flush
+
+-- 좋은 예: 매 틱에는 바뀐 막대 2개만 다시 그림
 if need_bg then
   for i = 1, 60 do mr.rect(8 + i * 5, 40, 4, 90, CARD2, 0) end
   mr.flush()          -- 약 60개, UI 태스크가 꺼낼 시간을 줌
@@ -31,6 +49,13 @@ if need_bg then
 end
 draw_bar(prev_i)      -- 약 3개
 draw_bar(cur_i)       -- 약 3개
+mr.flush()
+```
+
+```lua
+-- 좋은 예: 워터폴은 줄마다 다시 그리지 않고 명령 1개로 민다
+mr.scroll_rect(VIEW_X, TOP, VIEW_W, VIEW_H, 0, 1, BG)  -- 아래로 1 px 이동
+mr.rect(NEW_X, TOP, 1, VIEW_H, signal_col, 0)          -- 새 줄/열만 그림
 mr.flush()
 ```
 
@@ -62,10 +87,10 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 ## 3. `mr.http_get()` 크기·시간 제한, 그리고 `/flash`는 읽기 전용
 
 - `mr.http_get(url[, max])`는 `본문, 상태, 사유`를 돌려줍니다.
-- `max`는 본문 상한으로 **기본 4,096바이트**, 64~**16,384바이트**로 잘립니다. 16 KB가 넘는 응답은 잘리므로 큰 JSON은 한 덩어리로 파싱되지 않습니다. 필요한 만큼만 요청하거나(`mr.http_get(url, 512)`) 본문이 작은 API를 고르세요.
-- HTTP 클라이언트의 `timeout_ms`는 **8000 ms**로, 전체 전송 시간이 아니라 데이터가 끊긴 뒤 기다리는 시간(비활동 타임아웃)입니다. 8초 동안 응답이 없으면 짧은 사유와 함께 실패합니다. 리다이렉트(301/302/303/307/308)는 최대 3회 따라갑니다.
+- `max`는 본문 상한으로 **기본 4,096바이트**, 64~**65,536바이트(64 KiB)**로 잘립니다 — **2.2.2** 기준이며 2.2.1에서는 16,384바이트였습니다. 응답 버퍼는 호출할 때만 PSRAM에 잡았다가 돌려줍니다. 64 KB가 넘는 응답은 잘리므로 큰 JSON은 한 덩어리로 파싱되지 않습니다. 필요한 만큼만 요청하거나(`mr.http_get(url, 512)`) 본문이 작은 API를 고르세요.
+- HTTP 클라이언트의 `timeout_ms`는 **10,000 ms(10초)**로 — **2.2.2** 기준이며 2.2.1에서는 8,000 ms였습니다. 전체 전송 시간이 아니라 데이터가 끊긴 뒤 기다리는 시간(비활동 타임아웃)입니다. 10초 동안 응답이 없으면 짧은 사유와 함께 실패합니다. 리다이렉트(301/302/303/307/308)는 최대 3회 따라갑니다.
 - 네트워크를 쓰려면 Wi-Fi가 필요합니다. 파일 맨 위에 `-- @wifi`를 두거나 `mr.wifi_on()`을 부르세요. 애드온 모드에서는 Wi-Fi가 기본으로 꺼져 있고, 꺼져 있으면 `http_get`은 `nil, "Wi-Fi is off"`를 돌려줍니다.
-- `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다.
+- `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다. `mr.fs_read()`는 2.2.2에서 최대 **128 KiB**(2.2.1은 64 KiB)를 돌려줍니다.
 
 ## 4. `mr.set_band(i)`는 오류를 내고, 모드는 문자열 이름을 쓰세요
 
@@ -83,26 +108,43 @@ end
 ## 5. 라이브 RSQ, 튜닝 안정화 시간, 음소거 관리
 
 - `mr.read_rsq()`는 `{ rssi =, snr =, valid =, freq_hz = }`를 돌려줍니다(FoxClover **2.2.1 이상**; 2.2.0에서는 `mr.get_rssi()` / `mr.get_snr()`). SI4732에서 RSQ_STATUS 명령 한 번으로 RSSI와 SNR을 함께 읽습니다. 결과는 20 ms 동안 캐시되고, `mr.set_freq`, `mr.set_band`, `mr.set_mode`로 튜닝이 바뀌면 캐시가 즉시 버려집니다.
+- **RSSI/SNR 미터나 워터폴 표시를 `r.valid`로 막지 마세요.** 약한 방송에서는 `r.valid`가 `false`여도 `rssi`/`snr`은 충분히 쓸 만한 실시간 값입니다. 숫자와 막대는 그대로 보여 주고, `r.valid`는 "튜닝된 방송" 배지를 덧붙일 때만 쓰세요.
+
+```lua
+-- 좋은 예: 약한 신호도 숫자/막대를 그대로 표시, valid는 배지 힌트로만
+local r = mr.read_rsq()
+local rssi, snr = r.rssi or 0, r.snr or 0
+draw_bar(rssi, snr)                    -- 약한 신호도 보이게
+if r.valid then draw_badge("TUNED") end
+
+-- 나쁜 예: valid 뒤에 숨겨 약한 신호를 전부 놓침
+if r.valid then draw_bar(r.rssi, r.snr) end
+```
+
 - `mr.set_freq(hz)` 뒤에는 **약 22~30 ms** 쉬었다가(`mr.sleep(22)` ~ `mr.sleep(30)`) RSQ를 읽으세요. 예제 스캐너들은 한 단계마다 22~28 ms를 씁니다. 너무 빨리 읽으면 이전 채널의 값이 돌아올 수 있습니다.
 - 훑는 동안은 음소거하세요: 스캔 전에 `mr.set_mute(true)`, 훑기 화면을 나가거나 종료할 때 `mr.set_mute(orig_mute)`와 `mr.set_freq(orig_freq)`로 되돌립니다.
-- FoxClover 2.2.1은 애드온이 끝날 때 애드온 실행 전의 **음소거** 상태를 자동으로 되돌리지만, 주파수와 볼륨 변경은 애드온이 남긴 값 그대로 남습니다. 시작할 때 `orig_freq = mr.get_freq()`, `orig_mute = mr.get_mute()`를 저장해 두고 `"long"`에서 직접 되돌리세요.
+- FoxClover 2.2.1 이상은 애드온이 끝날 때 애드온 실행 전의 **음소거** 상태를 자동으로 되돌리지만, 주파수와 볼륨 변경은 애드온이 남긴 값 그대로 남습니다. 시작할 때 `orig_freq = mr.get_freq()`, `orig_mute = mr.get_mute()`를 저장해 두고 `"long"`에서 직접 되돌리세요.
 
 ## 6. 메모리 단편화: `LOW MEM: task`
 
-- Lua 힙(PSRAM, 상한 **512 KiB**, `LUA_MEM_LIMIT`)과 스크립트 버퍼(PSRAM, 최대 **64 KiB**, `ADDON_SCRIPT_MAX`)는 여유가 있지만, 병목은 애드온 FreeRTOS 태스크 스택입니다. 이 스택은 **내부 RAM**에서 잡아야 합니다. `addons.c`는 **16 KB → 12 KB → 10 KB** 순서로 시도하고, 모두 실패하면 `LOW MEM: task (heap N B)`를 띄우고 실행하지 않습니다.
-- 내부 RAM은 비동기로 돌아옵니다. 스크립트가 작아도 애드온을 연달아 빠르게 실행하거나 Wi-Fi/BLE를 내린 직후에 바로 실행하면 이 오류가 날 수 있습니다. 실행 사이에 잠깐 쉬세요(펌웨어도 Wi-Fi/BLE를 내린 뒤 50 ms 쉽니다).
-- 스크립트는 작게 유지하고(64 KiB보다 넉넉히 작게), 그리기 루프 안에서는 메모리를 새로 만들지 마세요. 표는 한 번 만들어 재사용하고, 문자열 연결이 많은 반복은 피하세요. 한 번 실행에 **8,000,000 명령** 예산이 있으며, 넘으면 `E_BUDGET`으로 끝납니다.
+- Lua 힙(PSRAM, 2.2.2 상한 **1 MiB** — 2.2.1은 512 KiB, `LUA_MEM_LIMIT`)과 스크립트 버퍼(PSRAM, 2.2.2 최대 **128 KiB** — 2.2.1은 64 KiB, `ADDON_SCRIPT_MAX`)는 여유가 있지만, 병목은 애드온 FreeRTOS 태스크 스택입니다. 이 스택은 **내부 RAM**에서 잡아야 합니다. `addons.c`는 **16 KB → 12 KB → 10 KB** 순서로 시도하고, 모두 실패하면 `LOW MEM: task (16K need, free N, blk M)`를 띄우고 실행하지 않습니다.
+- 2.2.2의 `addons_run_path()`는 이전 `addon_app` 태스크가 실제로 회수(`vTaskDelete` → idle 태스크)되고 내부 RAM 가장 큰 빈 블록이 **16 KB**에 이를 때까지 최대 **400 ms** 기다린 뒤 다음 태스크를 만듭니다. 그래도 부족하면 스택 사다리를 타고, 실패 안내에 실제 free·가장 큰 블록 바이트를 표시합니다.
+- 내부 RAM은 여전히 비동기로 돌아옵니다. 스크립트가 작아도 애드온을 연달아 빠르게 실행하거나 Wi-Fi/BLE를 내린 직후에 바로 실행하면 이 오류가 날 수 있습니다. 실행 사이에 잠깐 쉬세요(펌웨어도 Wi-Fi/BLE를 내린 뒤 50 ms 쉽니다).
+- 스크립트는 작게 유지하고(128 KiB보다 넉넉히 작게), 그리기 루프 안에서는 메모리를 새로 만들지 마세요. 표는 한 번 만들어 재사용하고, 문자열 연결이 많은 반복은 피하세요. 한 번 실행에 **8,000,000 명령** 예산이 있으며, 넘으면 `E_BUDGET`으로 끝납니다.
 
 ## 7. 하드웨어 한계와 공개 배포 규칙
 
 - **Lua에서는 오디오를 읽을 수 없습니다.** 기본 보드에서 SI4732의 오디오 출력은 앰프로 바로 가고 ESP32-S3의 ADC 입력에 연결돼 있지 않아, 애드온이 오디오를 샘플링할 수 없습니다. Lua로 오디오 FFT나 디지털 모드 디코더를 만들 수 없으며, 스펙트럼·워터폴·VU 도구는 오디오가 아니라 RF 값(`mr.read_rsq()`의 RSSI/SNR)으로 그립니다.
-- **GPIO / ADC (Root 전용).** 쓸 수 있는 핀은 11, 12, 13, 14, 22, 23, 24, 25입니다. ESP32-S3에서 GPIO11은 `ADC2_CH0`이고 ADC2는 Wi-Fi 무선과 공유하므로, Wi-Fi가 켜져 있는 동안 GPIO11의 ADC 읽기가 실패하거나 충돌할 수 있습니다.
+- **GPIO (Root 전용).** 쓸 수 있는 핀은 11, 12, 13, 14, 22, 23, 24, 25입니다.
+- **ADC2 테스트 샘플러 (Root 전용, EXPERIMENTAL / UNVERIFIED — 이론·호스트 테스트만).** 2.2.2의 `mr.adc_sample(pin[, count, rate_hz])`는 GPIO 11~14(`GPIO11 = ADC2_CH0`)에서 12비트 ADC2 원시값을 읽습니다. `count` 16~1024, `rate_hz` 100~20000(자동 클램프, 최대 약 1초). ADC2는 Wi-Fi 무선과 공유하므로 Wi-Fi가 켜져 있으면 `nil, "wifi active (ADC2 conflict)"`로 거부합니다. Wi-Fi를 끄거나 `-- @wifi`를 쓰지 않는 상태에서만 시도하세요. 실기 타이밍·정확도는 아직 검증되지 않았습니다.
 - **출처 불명 허용.** 서드파티 `.lua`를 받아 쓰는 사람은 먼저 **애드온 → 애드온 설정 → 출처 불명 허용**을 켜야 합니다. 꺼져 있으면 `Unknown sources is off` 안내와 함께 차단됩니다. 예제들은 Root가 필요 없고, Root 전용 API는 스크립트를 멈추지 않고 `nil, "root required: <api>"`를 돌려줍니다.
-- **공유 스크립트에 개인 정보를 넣지 마세요.** 공개하는 애드온에 자신의 GPS 좌표·주소·호출부호를 박아 두지 마세요. `fox_weather_dx.lua`처럼 파일 위쪽에 표시가 분명한 상수(기본 서울 `LAT` / `LON`)로 두어 각 사용자가 자기 위치를 넣게 하세요.
-- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요. 2.2.1에서는 실패한 애드온이 재부팅 없이 첫 오류 줄을 화면에 보여 주고 라디오로 돌아오지만, 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
+- **공유 스크립트에 개인 정보를 넣지 마세요.** 공개하는 애드온에 자신의 GPS 좌표·주소·호출부호를 박아 두지 마세요. `fox_weather_dx.lua`처럼 파일 위쪽에 표시가 분명한 상수(기본 서울 `LAT` / `LON`)로 두어 각 사용자가 자기 위치를 넣게 하세요. 2.2.2에는 라디오에 저장된 날씨/위치 설정을 돌려주는 `mr.get_location()`(`{ lat, lon, name }`)이 있어 하드코딩 기본값 자체를 없앨 수 있습니다.
+- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요. 실패한 애드온은 재부팅 없이 `ADD-ON ERROR` 카드에 첫 오류 줄을 보여 주고 라디오로 돌아옵니다. 2.2.2에서는 이 카드가 저절로 사라지지 않고 사용자가 버튼을 눌러야(짧게/길게) 닫힙니다(1.8초 자동 종료 없음). 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
+- **2.2.2의 설정 저장.** 애드온이 실행 중일 때는 `mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol` 같은 잦은 조작이 자동 NVS 저장을 켜지 않습니다(플래시 수명 보호, 애드온 화면 위에 `SAVE` 칩이 덮이지 않음). 애드온 중 저장되는 것은 명시적 `mr.save_settings()`와 `mr.preset_save()`뿐이고, 자동 저장은 애드온이 끝난 뒤로 미뤄집니다.
 
 ## 참고
 
 - API 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
 - 글꼴 규격: [`v2/docs/ui.md`](../v2/docs/ui.md) (Typography & icons)
-- 펌웨어 소스: `v2/components/display/display.cpp` (명령 큐), `v2/main/lua_mr.c` (Lua 바인딩), `v2/main/addons.c` (태스크 스택, 스크립트 상한, 종료 복원)
+- 언어팩: [`example-lang-packs/GUIDE.ko.md`](../example-lang-packs/GUIDE.ko.md)
+- 펌웨어 소스: `v2/components/display/display.cpp` + `scroll_rect_math.h` (명령 큐, 스크롤), `v2/main/lua_mr.c` (Lua 바인딩), `v2/main/addons.c` (태스크 스택, 스크립트 상한, 종료 복원), `v2/main/adc_theory.h` (ADC2 샘플러 경계)

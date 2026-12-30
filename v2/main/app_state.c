@@ -163,6 +163,9 @@ int      s_splash_cursor;
 
 uint32_t s_change_ms;
 bool s_dirty;
+/* 2.2.2: explicit save request from within an add-on (mr.save_settings() /
+   mr.preset_save()) — lets save_flush pass the add-on auto-save guard once. */
+bool s_explicit_save;
 uint32_t s_vol_ms;
 bool     s_vol_from_menu;
 bool     s_vol_osd;

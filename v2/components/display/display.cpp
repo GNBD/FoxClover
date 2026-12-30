@@ -36,6 +36,7 @@
 #include "display.h"
 #include "krfont.h"
 #include "aafont.h"
+#include "scroll_rect_math.h"
 #include "lgfx/utility/lgfx_qrcode.h"
 
 static const char *TAG = "display";
@@ -280,6 +281,7 @@ typedef enum {
     DOP_FLUSH,
     DOP_SET_CLIP,
     DOP_CLEAR_CLIP,
+    DOP_SCROLL_RECT,
 } display_op_t;
 
 typedef struct {
@@ -298,14 +300,18 @@ typedef struct {
     uint16_t tlen;
 } display_cmd_t;
 
-#define DISPLAY_CMD_MAX   192
-#define DISPLAY_TEXT_MAX  3072
+#define DISPLAY_CMD_MAX   512
+#define DISPLAY_TEXT_MAX  8192
 
 static TaskHandle_t       s_owner;
 static SemaphoreHandle_t  s_cmd_mtx;
-static display_cmd_t      s_cmd[DISPLAY_CMD_MAX];
+/* 2.2.2: the deferred draw queue and text buffer live in PSRAM (allocated on
+   demand, internal malloc fallback only if PSRAM is unavailable). They are
+   touched only from task context under s_cmd_mtx / by the owner task, never
+   from an ISR or a flash-cache-disabled path. */
+static display_cmd_t     *s_cmd;
 static int                s_cmd_head, s_cmd_tail;
-static char               s_text[DISPLAY_TEXT_MAX];
+static char              *s_text;
 static uint16_t           s_text_len;
 static bool               s_in_drain;
 static uint32_t           s_cmd_dropped;
@@ -343,7 +349,7 @@ static void defer_op(uint8_t op, int16_t x, int16_t y, uint16_t w, uint16_t h,
                      uint16_t c1, uint16_t c2, uint8_t font, uint8_t datum,
                      uint16_t aux, const char *text)
 {
-    if (!s_cmd_mtx) {
+    if (!s_cmd_mtx || !s_cmd || !s_text) {
         return;
     }
 #if defined(CONFIG_COMPILER_OPTIMIZATION_DEBUG)
@@ -389,7 +395,7 @@ static void defer_op(uint8_t op, int16_t x, int16_t y, uint16_t w, uint16_t h,
 int display_drain_deferred(void)
 {
     int n = 0;
-    if (!s_cmd_mtx || !display_owner_is_current()) {
+    if (!s_cmd_mtx || !s_cmd || !s_text || !display_owner_is_current()) {
         return 0;
     }
     while (1) {
@@ -449,6 +455,10 @@ int display_drain_deferred(void)
         case DOP_INVALIDATE_ALL:   display_invalidate_all(); break;
         case DOP_SET_CLIP:         display_set_clip(c.x, c.y, c.w, c.h); break;
         case DOP_CLEAR_CLIP:       display_clear_clip(); break;
+        case DOP_SCROLL_RECT:
+            display_scroll_rect(c.x, c.y, c.w, c.h, (int16_t)c.c2,
+                                (int16_t)c.aux, c.c1);
+            break;
         case DOP_FLUSH:            display_flush(); break;
         default: break;
         }
@@ -640,6 +650,25 @@ esp_err_t display_init(const display_config_t *cfg)
     if (!s_cmd_mtx) {
         s_cmd_mtx = xSemaphoreCreateMutex();
     }
+    if (!s_cmd) {
+        s_cmd = (display_cmd_t *)heap_caps_malloc(
+            sizeof(display_cmd_t) * DISPLAY_CMD_MAX,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_cmd) {
+            ESP_LOGW(TAG, "cmd queue PSRAM alloc failed, internal fallback");
+            s_cmd = (display_cmd_t *)malloc(sizeof(display_cmd_t) * DISPLAY_CMD_MAX);
+        }
+    }
+    if (!s_text) {
+        s_text = (char *)heap_caps_malloc(DISPLAY_TEXT_MAX,
+                                           MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_text) {
+            ESP_LOGW(TAG, "text buffer PSRAM alloc failed, internal fallback");
+            s_text = (char *)malloc(DISPLAY_TEXT_MAX);
+        }
+    }
+    ESP_LOGI(TAG, "deferred queue %d cmds / %d chars (%s)", DISPLAY_CMD_MAX,
+             DISPLAY_TEXT_MAX, (s_cmd && s_text) ? "ok" : "alloc failed");
     if (s_owner == NULL) {
         s_owner = xTaskGetCurrentTaskHandle();
     }
@@ -1018,6 +1047,38 @@ uint16_t *display_sprite_words(void)
         return nullptr;
     }
     return s_pixbuf;
+}
+
+static inline uint16_t sprite_raw(uint16_t rgb565);
+
+/* FoxClover 2.2.2: scroll pixels inside a clipped rectangle by (dx, dy) in a
+   single deferred command. Positive dx/dy moves content right/down; vacated
+   columns/rows are filled with `fill` (logical RGB565). Coordinates are
+   clamped to the screen; |dx| >= w or |dy| >= h fills the whole rectangle. */
+esp_err_t display_scroll_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                              int16_t dx, int16_t dy, uint16_t fill)
+{
+    ESP_RETURN_ON_FALSE(s_inited, ESP_ERR_INVALID_STATE, TAG, "not init");
+    if (!display_owner_is_current()) {
+        defer_op(DOP_SCROLL_RECT, x, y, w, h, fill, (uint16_t)(int16_t)dx,
+                 0, 0, (uint16_t)(int16_t)dy, NULL);
+        return ESP_OK;
+    }
+    if (w == 0 || h == 0) {
+        return ESP_OK;
+    }
+    if (!s_use_sprite || !s_pixbuf) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    scroll_rect_t r;
+    if (!scroll_rect_clamp(x, y, w, h, s_w, s_h, &r)) {
+        return ESP_OK;
+    }
+    scroll_rect_apply(s_pixbuf, s_w, s_w, s_h, x, y, w, h, dx, dy,
+                      sprite_raw(fill));
+    display_mark_dirty((int16_t)r.x0, (int16_t)r.y0,
+                       (uint16_t)(r.x1 - r.x0), (uint16_t)(r.y1 - r.y0));
+    return ESP_OK;
 }
 
 
@@ -1416,6 +1477,16 @@ uint16_t display_text_width_scaled(const char *text, display_font_t font,
 uint16_t display_text_width(const char *text, display_font_t font)
 {
     return display_text_width_scaled(text, font, 1);
+}
+
+/* Uncached width for other tasks (Lua mr.text_w): same metrics as the AA
+   renderer, including wide Korean/Cyrillic cells, and no shared cache race. */
+uint16_t display_text_width_raw(const char *text, display_font_t font)
+{
+    if (!text || !*text) {
+        return 0;
+    }
+    return aa_text_width(aa_font_of(font), text);
 }
 
 uint16_t display_draw_text_pct(int16_t x, int16_t y, const char *text,

@@ -533,6 +533,12 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
         display_draw_text(296, 130, "PU2CLR / Silicon Labs", DISPLAY_FONT_TINY,
                           UI_FG, UI_PANEL, DISPLAY_DATUM_TR);
 
+        /* FoxClover 2.2.2: single approved co-craft credit line on About
+           page 2/4 (inside the panel, below the SSB PATCH row). */
+        display_draw_text(UI_W / 2, 140, "Co-crafted with Pickle Agent",
+                          DISPLAY_FONT_TINY, UI_ACC_HI, UI_PANEL,
+                          DISPLAY_DATUM_TC);
+
         /* FoxClover 2.2.0: 하단 RESET/RESET SOFTWARE 행을 빼서 카드 아래쪽에
            여유를 둔다 (이 행에 묶인 버튼 핸들러는 없다 — About 은 페이지 넘김뿐). */
 
@@ -630,7 +636,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
             "BSD - license.txt (TFT_eSPI FreeBSD)",
             "MIT - joltwallet esp_littlefs",
             "Apache-2.0",
-            "MIT - miniradio Contributors"
+            "MIT - miniradio Contributors & FoxClover"
         };
         for (int i = 0; i < 6; ++i) {
             int y = 46 + i * 17;

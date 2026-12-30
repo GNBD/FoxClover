@@ -181,6 +181,53 @@ def flag_ru():
     return hbands([(1, WHITE), (1, BLUE), (1, RED)])
 
 
+def flag_pt():
+    """Portugal: green/red field + yellow armillary ring + white/blue shield."""
+    g = blank(GREEN)
+    for y in range(H):
+        for x in range(W):
+            if x >= 10:
+                g[y][x] = RED
+    cx, cy = 10.0, 8.0
+    for y in range(H):
+        for x in range(W):
+            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if 2.6 <= d <= 4.6:
+                g[y][x] = YELLOW
+    for y in range(5, 12):
+        for x in range(8, 13):
+            g[y][x] = WHITE
+    for y in range(6, 11):
+        for x in range(9, 12):
+            g[y][x] = BLUE
+    return g
+
+
+def flag_br():
+    """Brazil: green field, yellow diamond, blue globe with white band."""
+    g = blank(GREEN)
+    cx, cy = 12.0, 8.0
+    for y in range(H):
+        for x in range(W):
+            dx = abs(x + 0.5 - cx)
+            dy = abs(y + 0.5 - cy)
+            if dx / 10.5 + dy / 6.8 <= 1.0:
+                g[y][x] = YELLOW
+    for y in range(H):
+        for x in range(W):
+            dx = x + 0.5 - cx
+            dy = y + 0.5 - cy
+            if dx * dx + dy * dy <= 3.4 * 3.4:
+                g[y][x] = BLUE
+    for y in range(H):
+        for x in range(W):
+            dx = x + 0.5 - cx
+            dy = y + 0.5 - cy
+            if dx * dx + dy * dy <= 3.4 * 3.4 and abs(dy + 0.35 * dx - 0.2) < 0.9:
+                g[y][x] = WHITE
+    return g
+
+
 FLAGS = [
     ('KR', flag_kr),
     ('GB', flag_gb),
@@ -192,6 +239,8 @@ FLAGS = [
     ('IT', flag_it),
     ('ES', flag_es),
     ('RU', flag_ru),
+    ('PT', flag_pt),
+    ('BR', flag_br),
 ]
 
 HEADER = '''/*

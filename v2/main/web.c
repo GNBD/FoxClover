@@ -96,7 +96,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.1"
+#define WEB_UI_VERSION "2.2.2"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -399,7 +399,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.1 &middot; UI layouts</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.2 &middot; UI layouts</b>"
         "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
         "<section class='card'>"
@@ -898,7 +898,7 @@ esp_err_t http_licenses_handler(httpd_req_t *req)
         "<main class='wrap'>"
         "<section class='card'><div class='sec'>MINIRADIO</div>"
         "<div class='sub'>MIT License. Copyright (c) miniradio"
-        " Contributors.</div>"
+        " Contributors &amp; FoxClover.</div>"
         "<div class='sub'>Radio firmware author: GNBD.</div></section>"
         "<section class='card'><div class='sec'>DISPLAY PORT</div>"
         "<div class='sub'>ESP32-SI4732 Radio / Max Arnold. MIT License."
@@ -918,7 +918,7 @@ esp_err_t http_licenses_handler(httpd_req_t *req)
         "</section>"
         "<div class='hubfoot'>AP: FoxClover &middot; "
         "<a href='/'>Web UI</a><br>"
-        "MIT License. Copyright (c) miniradio Contributors</div>"
+        "MIT License. Copyright (c) miniradio Contributors &amp; FoxClover</div>"
         "</main></body></html>",
         WEB_STYLE);
     if (n < 0) {

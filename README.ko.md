@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.3-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.3"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.4-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.4"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230170135-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230170135">
+  <img src="https://img.shields.io/badge/Build-261230173212-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230173212">
 </p>
 
 <p align="center">
@@ -28,6 +28,13 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
+
+## 2.2.4 새 소식
+
+- **Wi-Fi 연결 대기 수정 (치명)** — Get Add-ons, `-- @wifi` 애드온, `mr.wifi_on()` 이 연결 직후 ~20 ms 만에 지워지는 일회성 got-ip 토스트 플래그를 보지 않고 실제 STA 연결 상태(`s_sta_connected`)를 기다립니다. 연결 직후 바로 타임아웃되던 다운로드·애드온 네트워크 호출이 정상 동작합니다.
+- **Get Add-ons 안정화** — 저장 목록이 비어 있어도 단독 설정 SSID 를 버리지 않습니다. Get Add-ons 화면에서 올린 Wi-Fi STA 는 목록 탐색과 여러 항목 설치 동안 유지되고 화면을 나갈 때만 꺼지며, 같은 오류 문구가 두 번 속겨 찍히지 않습니다.
+- **신뢰 목록 보강** — 사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않고(내장 원본과 바이트 단위로 같은 파일만 등록), `.trust` 처리 함수는 PSRAM 버퍼·명시적 NUL 종결·범위 검사를 씁니다.
+- **새 기능 없음**: 2.2.3 애드온 점검에서 나온 버그 5건만 수술적으로 수정했습니다. `.bss` 내부 RAM 증가 0 B, `sdkconfig` 변경 없음.
 
 ## 2.2.3 새 소식
 
@@ -265,7 +272,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.3 |
+| `main` | FoxClover 2.2.4 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

@@ -1,4 +1,4 @@
-# FoxClover 2.2.3 — prebuilt images
+# FoxClover 2.2.4 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,25 +6,70 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,516,208 | `5ba65e7370eb2258f7e43907b42f9ce124b268f6bf74a396ae8a295e04087a40` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,450,672 | `c922e06ff990dde610b827f7485aca96325fe17fab65b3b5fcf899edcd1558e3` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,516,240 | `3601aa1e3adf023c35a3a9035ed47ad6c5f5719fb132b049b7f50d2e12cadf21` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,450,704 | `0af26ec544ae9321772e228da5a577695230bc6d9da8083dae947d1772870130` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.3` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.3"`). Build number embedded in
-this image: `261230170135` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,219,344 B
-(`0x129B10`)** — 71,472 B less than 2.2.2 (the 6 built-in Fox add-ons embedded
-as const RODATA plus the native C catalog downloader). `sdkconfig` unchanged
+App version: `2.2.4` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.4"`). Build number embedded in
+this image: `261230173212` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,219,312 B
+(`0x129AF0`)** — 32 B less than 2.2.3. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
 `foxclover.bin` at `0x10000`.
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.3](https://github.com/GNBD/FoxClover/releases/tag/v2.2.3)
+**GitHub Release:** [FoxClover v2.2.4](https://github.com/GNBD/FoxClover/releases/tag/v2.2.4)
 
-## FoxClover 2.2.3 changes
+## FoxClover 2.2.4 changes
+
+Hotfix for 5 bugs found in the 2.2.3 add-on audit (no new features, no
+`sdkconfig` change, `.bss` internal RAM delta 0 B):
+
+* **CRITICAL — Wi-Fi "connected" wait no longer reads the one-shot got-ip
+  toast flag** (`main.c` clears `s_wifi_got_ip` ~20 ms after connect, while
+  `s_sta_connected` stays true until disconnect / `wifi_off()`).
+  `addon_dl_net_ready()` (Get Add-ons), `addons_enter_exclusive()`
+  (`-- @wifi` add-ons) and Lua `mr.wifi_on()` now wait on `s_sta_connected`
+  (same check as `eibi.c`): instant pass when STA is in mode 2/3 and already
+  connected, otherwise up to 4 s (existing STA) / 8 s (STA started from off).
+  `main.c` and `wifi.c` are untouched — got-ip stays a one-shot toast trigger.
+* **HIGH — Get Add-ons no longer drops a standalone SSID**: the
+  `wifi_saved_count() == 0` early return was removed from
+  `addon_dl_net_ready()`; it now calls `wifi_saved_connect_first()` directly
+  (loads the saved list, falls back to `s_wifi_ssid[0]`, returns
+  `ESP_ERR_NOT_FOUND` only when nothing is configured) and reports
+  `Wi-Fi is off` only when that call fails.
+* **HIGH — `install_examples()` no longer auto-trusts a modified built-in**:
+  on the upgrade path (and when rebuilding `.trust`) a built-in is registered
+  only when the file on `/flash/addons/` still byte-matches the embedded
+  source (CRC equals `flashfs_crc(s_examples[i].src, strlen(src))`). A
+  user-edited file stays untrusted and goes through the normal confirmation
+  flow; user files are never overwritten or deleted.
+* **MEDIUM — `.trust` helpers hardened**: `trust_has()` NUL-terminates the
+  read buffer explicitly; `trust_register()` moved its 1 KiB `buf` from the
+  stack to PSRAM (`heap_caps_malloc(1024, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)`),
+  NUL-terminated the read, bounds-checked the newline/append, and frees the
+  buffer on every path.
+* **MEDIUM — Get Add-ons Wi-Fi thrash + duplicate error line**: `refresh()`
+  and `install()` no longer call `addon_dl_net_release()` per request, so the
+  STA raised by the screen stays up while browsing/downloading several
+  add-ons and is released only in `addons_catalog_end()` (leaving the screen).
+  A failed `addon_dl_net_ready()` (timeout after starting STA) releases it
+  itself so it never dangles. In `ui_addons.c` the bottom `y=148` status line
+  is drawn only when a catalog list is shown (`s_get_cat && n > 0`) — the
+  same message is no longer printed twice in the centered error box.
+* **Version / tests / docs**: version strings `2.2.4` (CMake, `web.c`,
+  `web_ui.h`, `ui_web.c`, docs, READMEs); host suites updated for 2.2.4 and
+  `test_v223.py` extended with checks that `s_wifi_got_ip` is gone from
+  `addons.c` / `lua_mr.c`, the waits use `s_sta_connected`, Wi-Fi is released
+  only in `addons_catalog_end()`, and the built-in trust requires CRC match.
+  Build `261230173212`; `foxclover.bin` 2,450,704 B (+32 B vs 2.2.3);
+  `.bss` internal RAM delta 0 B.
+
+## FoxClover 2.2.3 changes (previous)
 
 * **6 built-in Fox add-ons replace the 3 old starter scripts** (`signal.lua`,
   `morse.lua`, `waterfall.lua` removed from `addons.c`):

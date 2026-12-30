@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.3 (no hardware needed).
+"""Host checks for FoxClover 2.2.4 (no hardware needed).
 
-Covers the 2.2.3 scope:
+Covers the 2.2.4 scope:
   1. Get Add-ons URL / filename allow-list (header-only C harness, zig cc)
   2. SHA-256 verification: valid digest matches, 1-bit flip rejected
   3. index.json parsing of the real catalog (10 entries) + all real file
@@ -13,7 +13,7 @@ Covers the 2.2.3 scope:
      trust registration, no auto-run, Lua stays read-only, UI routing)
   6. Language tables clean (0 duplicates, lengths, DE/PT Latin-1 only) and
      the 29 new keys present in all four built-in tables
-  7. Version 2.2.3 strings, sdkconfig unchanged, prebuilt SHA256SUMS valid
+  7. Version 2.2.4 strings, sdkconfig unchanged, prebuilt SHA256SUMS valid
 
 Run:  python3 test/host/test_v223.py
 """
@@ -527,8 +527,12 @@ def test_get_addons_wiring():
     ref = ref[:ref.find("\n}\n")]
     check(ref.count("heap_caps_free(buf)") >= 2, "catalog refresh frees buf on every path")
     check(inst.count("heap_caps_free(buf)") >= 5, "install frees buf on every path (incl. mismatch)")
-    check("addon_dl_net_release()" in ref and "addon_dl_net_release()" in inst,
-          "temporary Wi-Fi STA is released after each request")
+    check("addon_dl_net_release()" not in ref and "addon_dl_net_release()" not in inst,
+          "refresh/install keep the screen Wi-Fi up (no release per request)")
+    endfn = ac[ac.find("void addons_catalog_end"):]
+    endfn = endfn[:endfn.find("\n}\n")]
+    check("addon_dl_net_release()" in endfn,
+          "Wi-Fi is released in addons_catalog_end() (leaving the screen)")
     # Lua /flash stays read-only
     lua = read(os.path.join(MAIN, "lua_mr.c"))
     for fn in ("l_fs_write", "l_fs_remove", "l_fs_mkdir"):
@@ -544,6 +548,33 @@ def test_get_addons_wiring():
     check("flashfs_remove" not in ie, "install_examples never deletes user files")
     check("trust_missing" in ie and "trust_register(s_examples[i].name, crc)" in ie,
           "upgrade path registers built-in CRCs without wiping other trust entries")
+
+    # 2.2.4: got-ip is a one-shot toast flag only; connection state is
+    # s_sta_connected everywhere else
+    check("s_wifi_got_ip" not in ac, "addons.c no longer reads s_wifi_got_ip")
+    lua4 = read(os.path.join(MAIN, "lua_mr.c"))
+    check("s_wifi_got_ip" not in lua4, "lua_mr.c no longer reads s_wifi_got_ip")
+    iw = lua4.find("static int l_wifi_on(lua_State *L)")
+    lb = lua4[iw:lua4.find("\nstatic int ", iw + 10)] if iw >= 0 else ""
+    ex = ac[ac.find("static void addons_enter_exclusive"):]
+    ex = ex[:ex.find("\n}\n")]
+    check("s_sta_connected" in lb and "s_sta_connected" in ex,
+          "l_wifi_on / addons_enter_exclusive wait on s_sta_connected")
+    dr = ac[ac.find("static bool addon_dl_net_ready"):]
+    dr = dr[:dr.find("\nstatic void addon_dl_net_release")]
+    check("s_sta_connected" in dr and "4000u" in dr and "8000u" in dr,
+          "addon_dl_net_ready waits on s_sta_connected (4 s / 8 s)")
+    check("if (wifi_saved_count() == 0)" not in ac,
+          "addon_dl_net_ready has no saved-count early return")
+    trustf = ac[ac.find("static void trust_register"):]
+    trustf = trustf[:trustf.find("static void install_examples")]
+    check("char buf[1024];" not in trustf and "MALLOC_CAP_SPIRAM" in trustf,
+          "trust_register uses a PSRAM buffer")
+    check("crc == expected" in ie,
+          "install_examples only trusts built-ins that match embedded CRC")
+    ua2 = read(os.path.join(MAIN, "ui", "ui_addons.c"))
+    check("if (s_get_cat && n > 0 && s_get_msg[0] && s_get_kind)" in ua2,
+          "Get Add-ons bottom status line hidden in the empty/error box state")
 
     # UI wiring
     sh = read(os.path.join(MAIN, "ui", "ui_shell.c"))
@@ -613,12 +644,12 @@ def test_lang():
 
 # ------------------------------------------------------------------ 7
 def test_version_and_prebuilt():
-    print("[7] version 2.2.3, sdkconfig unchanged, prebuilt SHA256SUMS")
+    print("[7] version 2.2.4, sdkconfig unchanged, prebuilt SHA256SUMS")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.3")' in cm and "project(foxclover VERSION 2.2.3)" in cm,
-          "CMake version 2.2.3")
-    check('#define WEB_UI_VERSION "2.2.3"' in read(os.path.join(MAIN, "web.c")),
-          "WEB_UI_VERSION 2.2.3")
+    check('set(PROJECT_VER "2.2.4")' in cm and "project(foxclover VERSION 2.2.4)" in cm,
+          "CMake version 2.2.4")
+    check('#define WEB_UI_VERSION "2.2.4"' in read(os.path.join(MAIN, "web.c")),
+          "WEB_UI_VERSION 2.2.4")
     cfg_path = os.path.join(V2, "sdkconfig")
     h = hashlib.sha256(open(cfg_path, "rb").read()).hexdigest()
     check(h.startswith("bdfe37a0b83d32ce"), "sdkconfig hash unchanged (bdfe37a0b83d32ce…)")
@@ -644,8 +675,8 @@ def test_version_and_prebuilt():
     d = open(os.path.join(pb, "foxclover.bin"), "rb").read(144)
     ver = d[48:80].split(b"\0")[0].decode()
     proj = d[80:112].split(b"\0")[0].decode()
-    check(ver == "2.2.3" and proj == "foxclover",
-          "prebuilt foxclover.bin app descriptor: 2.2.3 / foxclover")
+    check(ver == "2.2.4" and proj == "foxclover",
+          "prebuilt foxclover.bin app descriptor: 2.2.4 / foxclover")
     merged = open(os.path.join(pb, "foxclover-merged.bin"), "rb").read()
     app = open(os.path.join(pb, "foxclover.bin"), "rb").read()
     check(len(merged) == 0x10000 + len(app) and merged[0x10000:] == app,
@@ -666,7 +697,7 @@ def main():
     if FAILS:
         print("%d CHECK(S) FAILED" % len(FAILS))
         sys.exit(1)
-    print("ALL FOXCLOVER 2.2.3 CHECKS PASSED")
+    print("ALL FOXCLOVER 2.2.4 CHECKS PASSED")
 
 
 if __name__ == "__main__":

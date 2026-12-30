@@ -1479,9 +1479,11 @@ static int l_wifi_on(lua_State *L)
         err = wifi_start_ap();   /* 저장된 AP 가 없으면 AP 로 연다 */
     }
     if (err == ESP_OK && s_wifi_mode == 2) {
-        /* 바로 이어지는 mr.http_get() 이 동작하도록 IP 를 잠깐 기다린다(최대 6 s). */
+        /* 바로 이어지는 mr.http_get() 이 동작하도록 IP 를 잠깐 기다린다(최대 6 s).
+           got-ip 플래그는 메인 루프가 곧 지우는 일회성 토스트용이라
+           연결 상태를 뜻하는 s_sta_connected 를 본다. */
         uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
-        while (!s_wifi_got_ip && !addons_exit_requested() &&
+        while (!s_sta_connected && !addons_exit_requested() &&
                (uint32_t)(esp_timer_get_time() / 1000) - t0 < 6000u) {
             vTaskDelay(pdMS_TO_TICKS(20));
         }

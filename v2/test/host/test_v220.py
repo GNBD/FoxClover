@@ -77,7 +77,8 @@ def test_addon_wifi_http_get():
         if i >= 0 else addons_c
     check("wifi_saved_connect_first()" in blk and "wifi_start_ap()" in blk,
           "addons.c allow_wifi: STA to saved AP, else AP (after wifi_off)")
-    check("s_wifi_got_ip" in blk, "addons.c waits for STA IP before running Lua")
+    check("s_sta_connected" in blk and "s_wifi_got_ip" not in addons_c,
+          "addons.c waits for STA connect (s_sta_connected) before running Lua")
     lua = read(os.path.join(MAIN, "lua_mr.c"))
     check("wifi_saved_connect_first()" in lua and "l_wifi_on" in lua,
           "lua_mr l_wifi_on uses wifi_saved_connect_first() when mode 0/1")
@@ -383,8 +384,8 @@ def test_web_ui():
     check('Mini Radio Hub' not in wc and 'MINI-radio' not in wc and
           'Mini Radio' not in wc and 'Mini-radio' not in wc,
           "no legacy branding strings left in web.c")
-    check("WEB_UI_VERSION \"2.2.3\"" in wc or 'WEB_UI_VERSION "2.2.3"' in wc,
-          "web brand version chip is 2.2.3")
+    check("WEB_UI_VERSION \"2.2.4\"" in wc or 'WEB_UI_VERSION "2.2.4"' in wc,
+          "web brand version chip is 2.2.4")
     check("WEB_ROOT_MAIN" not in wc and "WEB_ROOT_JS" not in wc,
           "legacy light radio page removed (/radio serves the SPA)")
     for p in ("Setup - FoxClover", "Licenses - FoxClover", "Docs - FoxClover"):
@@ -446,9 +447,9 @@ def test_lua_32bits():
 def test_version_and_safety():
     print("[build] version, prebuilt, safety")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.3")' in cm and
-          "project(foxclover VERSION 2.2.3)" in cm,
-          "CMakeLists version 2.2.3 / project foxclover")
+    check('set(PROJECT_VER "2.2.4")' in cm and
+          "project(foxclover VERSION 2.2.4)" in cm,
+          "CMakeLists version 2.2.4 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("# CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -467,8 +468,8 @@ def test_version_and_safety():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.3" and proj == "foxclover",
-              "prebuilt foxclover.bin app descriptor: 2.2.3 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.4" and proj == "foxclover",
+              "prebuilt foxclover.bin app descriptor: 2.2.4 / foxclover")
         check(len(d) > 0 and os.path.getsize(p) < 0x380000,
               "app fits app0 with %d B remaining" %
               (0x380000 - os.path.getsize(p)))

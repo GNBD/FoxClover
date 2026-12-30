@@ -2460,9 +2460,16 @@ static void write_trust(void)
     char buf[320];
     size_t o = 0;
     for (int i = 0; i < EXAMPLE_COUNT; ++i) {
+        uint32_t expected = flashfs_crc(s_examples[i].src,
+                                        strlen(s_examples[i].src));
+        uint32_t crc = crc_of_file(s_examples[i].name);
+        /* Only a file that still byte-matches the embedded built-in is
+           trusted automatically; a user-edited file must stay untrusted. */
+        if (!crc || crc != expected) {
+            continue;
+        }
         o += (size_t)snprintf(buf + o, sizeof(buf) - o, "%08x %s\n",
-                              (unsigned)crc_of_file(s_examples[i].name),
-                              s_examples[i].name);
+                              (unsigned)crc, s_examples[i].name);
     }
     flashfs_write_file(TRUST_FILE, buf, o, false);
 }
@@ -2480,6 +2487,7 @@ static bool trust_has(const char *file, uint32_t crc)
     size_t len = 0;
     bool found = false;
     if (flashfs_read_file(TRUST_FILE, buf, 1024, &len)) {
+        buf[len] = '\0';
         char line[64];
         const char *p = buf;
         while (*p) {
@@ -2514,10 +2522,16 @@ static void trust_register(const char *file, uint32_t crc)
     if (!file || !file[0]) {
         return;
     }
-    char buf[1024];
+    /* PSRAM buffer: the list can hold 6 built-ins plus catalog downloads
+       and must not sit on the small add-on/main stack. */
+    char *buf = heap_caps_malloc(1024, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) {
+        return;
+    }
     size_t len = 0;
     size_t o = 0;
-    if (flashfs_read_file(TRUST_FILE, buf, sizeof(buf), &len)) {
+    if (flashfs_read_file(TRUST_FILE, buf, 1024, &len)) {
+        buf[len] = '\0';
         size_t pos = 0;
         while (pos < len) {
             const char *e = memchr(buf + pos, '\n', len - pos);
@@ -2537,15 +2551,16 @@ static void trust_register(const char *file, uint32_t crc)
             pos += n;
         }
     }
-    if (o > 0 && buf[o - 1] != '\n') {
+    if (o > 0 && o < 1024 && buf[o - 1] != '\n') {
         buf[o++] = '\n';
     }
-    int ln = snprintf(buf + o, sizeof(buf) - o, "%08x %s\n", (unsigned)crc,
-                      file);
-    if (ln > 0 && o + (size_t)ln < sizeof(buf)) {
+    int ln = (o < 1024) ? snprintf(buf + o, 1024 - o, "%08x %s\n",
+                                   (unsigned)crc, file) : -1;
+    if (ln > 0 && o + (size_t)ln < 1024) {
         o += (size_t)ln;
     }
     flashfs_write_file(TRUST_FILE, buf, o, false);
+    heap_caps_free(buf);
 }
 
 static void install_examples(void)
@@ -2564,12 +2579,16 @@ static void install_examples(void)
         write_trust();
         return;
     }
-    /* Upgrade path (e.g. 2.2.2 -> 2.2.3): make sure every remaining
-       built-in file is listed with its current CRC. Existing user files in
-       /flash/addons are never touched. */
+    /* Upgrade path (e.g. 2.2.3 -> 2.2.4): re-register a built-in only when
+       the file on /flash/addons still byte-matches the embedded built-in
+       source (CRC equal). A user-modified file is left alone and stays
+       untrusted so the add-on confirmation flow handles it. Existing user
+       files in /flash/addons are never touched. */
     for (int i = 0; i < EXAMPLE_COUNT; ++i) {
+        uint32_t expected = flashfs_crc(s_examples[i].src,
+                                        strlen(s_examples[i].src));
         uint32_t crc = crc_of_file(s_examples[i].name);
-        if (crc && !trust_has(s_examples[i].name, crc)) {
+        if (crc && crc == expected && !trust_has(s_examples[i].name, crc)) {
             trust_register(s_examples[i].name, crc);
         }
     }
@@ -2857,9 +2876,11 @@ static void addons_enter_exclusive(bool allow_wifi)
             we = wifi_start_ap();
         }
         if (we == ESP_OK && s_wifi_mode == 2) {
-            /* mr.http_get() 이 곧바로 동작하도록 IP 를 잠깐 기다린다(최대 6 s). */
+            /* mr.http_get() 이 곧바로 동작하도록 IP 를 잠깐 기다린다(최대 6 s).
+               got-ip 플래그는 메인 루프의 일회성 토스트용이라 곧 지워지므로
+               연결 상태를 뜻하는 s_sta_connected 를 본다. */
             uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
-            while (!s_wifi_got_ip && !s_app_exit &&
+            while (!s_sta_connected && !s_app_exit &&
                    (uint32_t)(esp_timer_get_time() / 1000) - t0 < 6000u) {
                 vTaskDelay(pdMS_TO_TICKS(20));
             }
@@ -3147,21 +3168,29 @@ void addons_stop_all(void)
 
 static bool s_dl_wifi_up;   /* STA that this downloader brought up itself */
 
+static void addon_dl_net_release(void);
+
+/* Wi-Fi STA readiness. The got-ip flag is a one-shot toast trigger cleared
+   in the main loop ~20 ms after connect, so it cannot be used as a state
+   check; s_sta_connected stays true until disconnect / wifi_off() (same
+   check as eibi.c). When we raise STA ourselves (Wi-Fi was off) the
+   downloader owns it and keeps it up until addons_catalog_end() (leaving
+   the screen); a failed wait releases it so nothing dangles. */
 static bool addon_dl_net_ready(char *err, size_t n)
 {
-    s_dl_wifi_up = false;
     if (s_wifi_mode == 2 || s_wifi_mode == 3) {
-        if (s_sta_connected && s_wifi_got_ip) {
+        if (s_sta_connected) {
             return true;
         }
         uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
-        while (!s_wifi_got_ip &&
+        while (!s_sta_connected &&
                (uint32_t)(esp_timer_get_time() / 1000) - t0 < 4000u) {
             vTaskDelay(pdMS_TO_TICKS(20));
         }
-        if (s_wifi_got_ip) {
+        if (s_sta_connected) {
             return true;
         }
+        addon_dl_net_release();
         snprintf(err, n, "%s", tr("Wi-Fi not connected"));
         return false;
     }
@@ -3169,23 +3198,23 @@ static bool addon_dl_net_ready(char *err, size_t n)
         snprintf(err, n, "%s", tr("Wi-Fi AP mode: no internet"));
         return false;
     }
-    if (wifi_saved_count() == 0) {
-        snprintf(err, n, "%s", tr("Wi-Fi is off"));
-        return false;
-    }
+    /* Wi-Fi off: wifi_saved_connect_first() loads the saved list and falls
+       back to the standalone s_wifi_ssid[0]; ESP_ERR_NOT_FOUND only when
+       nothing at all is configured. */
     if (wifi_saved_connect_first() != ESP_OK) {
         snprintf(err, n, "%s", tr("Wi-Fi is off"));
         return false;
     }
     s_dl_wifi_up = true;
     uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
-    while (!s_wifi_got_ip &&
+    while (!s_sta_connected &&
            (uint32_t)(esp_timer_get_time() / 1000) - t0 < 8000u) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-    if (s_wifi_got_ip) {
+    if (s_sta_connected) {
         return true;
     }
+    addon_dl_net_release();
     snprintf(err, n, "%s", tr("Wi-Fi not connected"));
     return false;
 }
@@ -3350,14 +3379,12 @@ int addons_catalog_refresh(addon_catalog_t *c)
     c->err[0] = '\0';
     char why[48] = "";
     if (!addon_dl_net_ready(why, sizeof(why))) {
-        addon_dl_net_release();
         snprintf(c->err, sizeof(c->err), "%s", why[0] ? why : "Wi-Fi");
         return -1;
     }
     char *buf = heap_caps_malloc(ADDON_CATALOG_MAX + 1,
                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) {
-        addon_dl_net_release();
         snprintf(c->err, sizeof(c->err), "%s", tr("LOW MEM"));
         return -1;
     }
@@ -3366,7 +3393,6 @@ int addons_catalog_refresh(addon_catalog_t *c)
                               (int)ADDON_CATALOG_MAX + 1,
                               ADDON_CATALOG_TIMEOUT_MS, &status, why,
                               sizeof(why));
-    addon_dl_net_release();
     if (got <= 0) {
         heap_caps_free(buf);
         snprintf(c->err, sizeof(c->err), "%s",
@@ -3416,7 +3442,6 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
     }
     char why[48] = "";
     if (!addon_dl_net_ready(why, sizeof(why))) {
-        addon_dl_net_release();
         if (err) {
             snprintf(err, n, "%s", why[0] ? why : "Wi-Fi");
         }
@@ -3425,7 +3450,6 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
     char *buf = heap_caps_malloc(ADDON_SCRIPT_BYTES_MAX + 1,
                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) {
-        addon_dl_net_release();
         if (err) {
             snprintf(err, n, "%s", tr("LOW MEM"));
         }
@@ -3437,7 +3461,6 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
     int got = addon_https_get(url, buf, (int)ADDON_SCRIPT_BYTES_MAX + 1,
                               ADDON_SCRIPT_TIMEOUT_MS, &status, why,
                               sizeof(why));
-    addon_dl_net_release();
     if (got <= 0) {
         heap_caps_free(buf);
         if (err) {

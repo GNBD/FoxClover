@@ -405,7 +405,7 @@ def test_flags():
 
 # ------------------------------------------------------------------ 8
 def test_about_and_version():
-    print("[8] About page 2/4 credit line + copyright + version 2.2.3")
+    print("[8] About page 2/4 credit line + copyright + version 2.2.4")
     misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
     p1 = misc[misc.find("} else if (page == 1) {"):misc.find("} else if (page == 3) {")]
     check(CREDIT_LINE in p1, "About page 2/4 (page==1) has the approved credit line")
@@ -432,12 +432,12 @@ def test_about_and_version():
         check("miniradio Contributors &amp; FoxClover" in src,
               "%s user-facing copyright is miniradio Contributors & FoxClover" % label)
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.3")' in cm and "project(foxclover VERSION 2.2.3)" in cm,
-          "CMake version 2.2.3")
-    check('#define WEB_UI_VERSION "2.2.3"' in webc, "WEB_UI_VERSION 2.2.3")
-    check("<span class='fver'>2.2.3</span>" in webui and
-          "<span class='v'>2.2.3</span>" in webui, "web_ui.h shows 2.2.3")
-    check("UI Editor &middot; 2.2.3" in webu, "ui_web.c notice shows 2.2.3")
+    check('set(PROJECT_VER "2.2.4")' in cm and "project(foxclover VERSION 2.2.4)" in cm,
+          "CMake version 2.2.4")
+    check('#define WEB_UI_VERSION "2.2.4"' in webc, "WEB_UI_VERSION 2.2.4")
+    check("<span class='fver'>2.2.4</span>" in webui and
+          "<span class='v'>2.2.4</span>" in webui, "web_ui.h shows 2.2.4")
+    check("UI Editor &middot; 2.2.4" in webu, "ui_web.c notice shows 2.2.4")
     # single exception audit in firmware/docs/examples
     hits = []
     for base in (MAIN, os.path.join(V2, "docs"), ROOT, os.path.join(ROOT, "example-addons"),
@@ -574,7 +574,7 @@ int main(void) {
 def test_docs():
     print("[10] docs/lua-api.md + example-lang-packs + example-addons guides")
     doc = read(os.path.join(V2, "docs", "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.3"), "lua-api.md title is FoxClover v2.2.3")
+    check(doc.startswith("# FoxClover v2.2.4"), "lua-api.md title is FoxClover v2.2.4")
     for token in ("128 KiB", "1 MiB", "65536", "10초", "512개 / 8,192자",
                   "16 KiB, 실패 시 12 KiB → 10 KiB", "example-lang-packs/GUIDE.ko.md"):
         check(token in doc, "lua-api.md mentions %r" % token)

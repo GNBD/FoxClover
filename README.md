@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.3-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.3"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.4-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.4"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230170135-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230170135">
+  <img src="https://img.shields.io/badge/Build-261230173212-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230173212">
 </p>
 
 <p align="center">
@@ -28,6 +28,13 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
+
+## What's new in 2.2.4
+
+- **Wi-Fi wait fix (critical)** — Get Add-ons, `-- @wifi` add-ons and `mr.wifi_on()` no longer poll the one-shot got-ip toast flag (cleared ~20 ms after connect); they wait on the real STA connection state (`s_sta_connected`), so downloads and add-on network calls stop timing out right after connecting.
+- **Get Add-ons reliability** — a standalone configured SSID is no longer dropped when the saved list is empty; the Wi-Fi STA raised by the Get Add-ons screen stays up while you browse and install several add-ons and turns off when you leave the screen; the same error message is no longer printed twice.
+- **Trust hardening** — a user-edited copy of a built-in add-on is no longer auto-trusted on upgrade (only a byte-identical built-in is registered), and the `.trust` helpers use a PSRAM buffer with explicit NUL termination and checked bounds.
+- **No new features**: 5 surgical bug fixes from the 2.2.3 add-on audit, `.bss` internal RAM delta 0 B, `sdkconfig` unchanged.
 
 ## What's new in 2.2.3
 
@@ -265,7 +272,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.3 |
+| `main` | FoxClover 2.2.4 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

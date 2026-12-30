@@ -334,7 +334,10 @@ void addons_get_draw(void)
                               DISPLAY_DATUM_TR);
         }
     }
-    if (s_get_msg[0] && s_get_kind) {
+    /* Bottom status line only for list results: when no catalog is loaded
+       (or the list is empty) the same message is already drawn inside the
+       centered box above (y=76), so don't print it twice. */
+    if (s_get_cat && n > 0 && s_get_msg[0] && s_get_kind) {
         char m[48];
         fit_text(m, sizeof(m), s_get_msg, DISPLAY_FONT_TINY, UI_W - 20);
         display_draw_text(UI_W / 2, 148, m, DISPLAY_FONT_TINY,

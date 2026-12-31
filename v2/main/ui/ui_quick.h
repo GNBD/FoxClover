@@ -27,7 +27,7 @@ void quick_cfg_move(int d);
 void quick_cfg_press(void);
 void quick_cfg_back(void);
 /* 비트마스크 -> 목록을 만드는 순수 규칙 (충적 0 이면 전부 허용) */
-#define QK_ITEM_COUNT 11
+#define QK_ITEM_COUNT 12
 uint16_t quick_mask_effective(uint16_t mask);
 
 #ifdef __cplusplus

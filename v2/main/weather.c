@@ -3,11 +3,20 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Weather app — Open-Meteo (no API key): current conditions, the next hours
- * and a three-day forecast, with the last good answer cached in /flash.
+ * Weather app — Open-Meteo (no API key).
+ *
+ * FoxClover 2.2.5: four pages (NOW / 7-DAY / SPACE-DX / LOCATIONS) with a
+ * 7-day forecast, pressure and rain probability, keyless IP auto-location
+ * (first run / AUTO) and up to 10 saved locations in a new NVS key ("wxlist").
+ * The existing "wxloc" setting (s_weather_location) stays 100% compatible:
+ *   "" / "AUTO"  -> background IP geolocation (fallback: neutral Seoul)
+ *   "lat,lon"    -> coordinates
+ *   city name    -> Open-Meteo geocoding (captures country too)
+ * The last good JSON is cached in /flash/weather.json.
  */
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <math.h>
 #include "freertos/FreeRTOS.h"
@@ -19,19 +28,27 @@
 #include "app.h"
 #include "net_bridge.h"
 #include "flashfs.h"
+#include "storage.h"
 #include "ui.h"
 #include "weather.h"
+#include "lang.h"
+#include "hmi.h"
 #include "ui_shell.h"
 #include "solar.h"
 
-static const char *TAG = "weather";
+static const char *WX_TAG = "weather";
 
 #define WX_STALE_MS  (10u * 60u * 1000u)
-#define WX_BUF      8192
+#define WX_BUF      16384
+#define WX_PAGES    4
+#define WX_LOC_MAX  STORAGE_WX_LOC_MAX
+#define WX_GEO_BUF  2048
+#define WX_GEO_RETRY_MS 60000u
 
 static volatile int  s_wx_state = 3;   /* 0 loading, 1 ok, 2 error */
 static volatile bool s_wx_running;
 static volatile bool s_wx_dirty;
+static volatile bool s_wx_pending;   /* restart fetch when the old one ends */
 static uint32_t      s_wx_ms;
 static uint32_t      s_wx_gen;
 static bool          s_wx_cached;
@@ -41,6 +58,7 @@ static char          s_wx_why[24];
 
 /* Neutral public default (Seoul). No personal coordinates in shared code. */
 static char  s_place[40] = "SEOUL";
+static char  s_country[32] = "Korea";
 static float s_lat = 37.5665f;
 static float s_lon = 126.9780f;
 
@@ -49,13 +67,35 @@ static char  s_feels[16] = "";
 static char  s_cond[32] = "";
 static char  s_hum[16] = "";
 static char  s_wind[16] = "";
-static wx_hour_t s_hours[6];
-static int       s_nh;
-static wx_day_t  s_days[3];
+static char  s_press[12] = "";
+static int   s_code;
+static wx_day_t s_days[7];
 static int       s_nd;
 static int       s_frame;
 static uint32_t  s_anim_ms;
 static int       s_page;
+
+/* "Country, City" line for Weather header / Where? / Lua */
+static char  s_place_line[72];
+
+/* ---- 2.2.5: IP geolocation (AUTO) + saved locations (PSRAM only) ---- */
+static bool          s_geo_loaded;
+static volatile bool s_geo_running;
+static volatile bool s_geo_want;      /* a detect is wanted */
+static volatile bool s_geo_changed;   /* new result waiting for main loop */
+static volatile bool s_geo_ok;        /* valid result (cache or fresh) */
+static uint32_t      s_geo_try_ms;
+static float         s_geo_lat = 37.5665f;
+static float         s_geo_lon = 126.9780f;
+static char          s_geo_city[40] = "SEOUL";
+static char          s_geo_country[32] = "Korea";
+static storage_wxlist_t *s_locs;      /* PSRAM */
+static int           s_loc_cur;
+static int           s_loc_top;
+#define WX_LOC_ROWS 6
+
+_Static_assert(sizeof(wx_loc_t) == sizeof(storage_wx_loc_t),
+               "wx_loc_t layout must match storage_wx_loc_t");
 
 static const char *wmo_text(int code)
 {
@@ -85,19 +125,6 @@ static const char *wmo_text(int code)
     }
 }
 
-static int wmo_kind(int code)
-{
-    if (code == 0 || code == 1) return 0;
-    if (code == 2 || code == 3) return 1;
-    if (code == 45 || code == 48) return 5;
-    if (code >= 51 && code <= 67) return (code >= 61) ? 2 : 1;
-    if (code >= 71 && code <= 77) return 3;
-    if (code >= 80 && code <= 82) return 2;
-    if (code >= 85 && code <= 86) return 3;
-    if (code >= 95) return 4;
-    return 1;
-}
-
 /* ------------------------------------------------------------ JSON 조각 */
 
 static const char *find_key(const char *p, const char *key)
@@ -117,8 +144,53 @@ static bool json_num(const char *p, const char *key, float *out)
     if (!c) {
         return false;
     }
-    *out = strtof(c + 1, NULL);
+    ++c;
+    while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') {
+        ++c;
+    }
+    if (*c == '"') {
+        ++c;                       /* get.geojs.io returns numeric strings */
+    }
+    char *end = NULL;
+    float v = strtof(c, &end);
+    if (end == c) {
+        return false;
+    }
+    *out = v;
     return true;
+}
+
+static bool json_str(const char *p, const char *key, char *out, size_t n)
+{
+    if (!out || n == 0) {
+        return false;
+    }
+    out[0] = '\0';
+    const char *k = find_key(p, key);
+    if (!k) {
+        return false;
+    }
+    const char *c = strchr(k, ':');
+    if (!c) {
+        return false;
+    }
+    ++c;
+    while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') {
+        ++c;
+    }
+    if (*c != '"') {
+        return false;
+    }
+    ++c;
+    size_t o = 0;
+    while (*c && *c != '"' && o + 1 < n) {
+        if (*c == '\\' && c[1]) {
+            ++c;
+        }
+        out[o++] = *c++;
+    }
+    out[o] = '\0';
+    return o > 0;
 }
 
 static int json_array(const char *p, const char *key, float *out, int max)
@@ -195,6 +267,28 @@ static void clean_ascii(char *s)
     }
 }
 
+/* Common short country names ("Korea, Busan" style). */
+static void country_norm(const char *in, char *out, size_t n)
+{
+    if (!in || !in[0]) {
+        if (out && n) {
+            out[0] = '\0';
+        }
+        return;
+    }
+    if (strcasecmp(in, "South Korea") == 0 ||
+        strcasecmp(in, "Republic of Korea") == 0) {
+        in = "Korea";
+    } else if (strcasecmp(in, "United States") == 0 ||
+               strcasecmp(in, "United States of America") == 0) {
+        in = "USA";
+    } else if (strcasecmp(in, "United Kingdom") == 0) {
+        in = "UK";
+    }
+    snprintf(out, n, "%s", in);
+    clean_ascii(out);
+}
+
 static void url_encode(const char *src, char *dst, size_t n)
 {
     static const char hex[] = "0123456789ABCDEF";
@@ -254,7 +348,7 @@ static int wx_sta_get(const char *url, char *buf, int cap)
     esp_err_t err = esp_http_client_open(c, 0);
     if (err != ESP_OK) {
         snprintf(s_wx_why, sizeof(s_wx_why), "tls/conn");
-        ESP_LOGW(TAG, "open %s failed (%d)", url, (int)err);
+        ESP_LOGW(WX_TAG, "open %s failed (%d)", url, (int)err);
         esp_http_client_cleanup(c);
         return 0;
     }
@@ -274,7 +368,7 @@ static int wx_sta_get(const char *url, char *buf, int cap)
             snprintf(s_wx_why, sizeof(s_wx_why), "no body");
         }
     }
-    ESP_LOGI(TAG, "GET %s -> %d, %d bytes", url, status, len);
+    ESP_LOGI(WX_TAG, "GET %s -> %d, %d bytes", url, status, len);
     esp_http_client_close(c);
     esp_http_client_cleanup(c);
     return len;
@@ -302,7 +396,7 @@ static int wx_get(const char *url, char *buf, int cap)
             snprintf(alt, sizeof(alt), "http://%s", url + 8);
             int n2 = wx_sta_get(alt, buf, cap);
             if (n2 > 0) {
-                ESP_LOGW(TAG, "https failed (%s), used http", s_wx_why);
+                ESP_LOGW(WX_TAG, "https failed (%s), used http", s_wx_why);
                 len = n2;
                 snprintf(s_wx_why, sizeof(s_wx_why), "http");
             }
@@ -318,6 +412,12 @@ static int wx_get(const char *url, char *buf, int cap)
     return len;
 }
 
+static bool net_ready(void)
+{
+    return net_bridge_available() ||
+           (s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3));
+}
+
 /* --------------------------------------------------------------- 파싱 */
 
 static void parse_forecast(char *json)
@@ -329,14 +429,13 @@ static void parse_forecast(char *json)
     s_feels[0] = '\0';
     s_hum[0] = '\0';
     s_wind[0] = '\0';
-    s_nh = 0;
+    s_press[0] = '\0';
+    s_code = 0;
     s_nd = 0;
     const char *cur = find_key(json, "current");
-    const char *hourly = find_key(json, "hourly");
     const char *daily = find_key(json, "daily");
 
-    if (!cur || !hourly || !daily ||
-        !json_num(cur, "temperature_2m", &v)) {
+    if (!cur || !daily || !json_num(cur, "temperature_2m", &v)) {
         return;
     }
     snprintf(s_temp, sizeof(s_temp), "%dC", (int)lroundf(v));
@@ -349,83 +448,33 @@ static void parse_forecast(char *json)
     if (json_num(cur, "wind_speed_10m", &v)) {
         snprintf(s_wind, sizeof(s_wind), "%.1f m/s", (double)v);
     }
-    int code = 0;
+    if (json_num(cur, "pressure_msl", &v)) {
+        snprintf(s_press, sizeof(s_press), "%d", (int)lroundf(v));
+    }
     if (json_num(cur, "weather_code", &v)) {
-        code = (int)lroundf(v);
+        s_code = (int)lroundf(v);
     }
-    snprintf(s_cond, sizeof(s_cond), "%s", wmo_text(code));
+    snprintf(s_cond, sizeof(s_cond), "%s", wmo_text(s_code));
 
-    /* 시간별: 현재 시각과 같은 시간대부터 6개 */
-    static char times[48][20];
-    int nt = json_str_array(hourly, "time", times, 48);
-    float ht[48];
-    float hc[48];
-    int nh = json_array(hourly, "temperature_2m", ht, 48);
-    int nc = json_array(hourly, "weather_code", hc, 48);
-    if (nh > nc) {
-        nh = nc;
-    }
-    if (nh > nt) {
-        nh = nt;
-    }
-    s_nh = 0;
-    if (nh > 0) {
-        int start = 0;
-        char nowt[20] = "";
-        const char *tk = find_key(cur, "time");
-        if (tk) {
-            const char *q = strchr(tk, ':');
-            if (q) {
-                q = strchr(q, '"');
-                if (q) {
-                    const char *e = strchr(q + 1, '"');
-                    if (e && (size_t)(e - q - 1) < sizeof(nowt)) {
-                        memcpy(nowt, q + 1, (size_t)(e - q - 1));
-                        nowt[e - q - 1] = '\0';
-                    }
-                }
-            }
-        }
-        if (nowt[0]) {
-            for (int i = 0; i < nt; ++i) {
-                if (strncmp(times[i], nowt, 13) == 0) {
-                    start = i;
-                    break;
-                }
-            }
-        }
-        for (int i = 0; i < 6 && start + i < nh; ++i) {
-            const char *t = times[start + i];
-            const char *colon = strrchr(t, 'T');
-            snprintf(s_hours[s_nh].hour, sizeof(s_hours[0].hour), "%s",
-                     colon ? colon + 1 : t);
-            if (strlen(s_hours[s_nh].hour) > 2) {
-                s_hours[s_nh].hour[2] = '\0';
-            }
-            s_hours[s_nh].temp = (int)lroundf(ht[start + i]);
-            s_hours[s_nh].code = (int)lroundf(hc[start + i]);
-            ++s_nh;
-        }
-    }
-
-    /* 3일: 날짜 라벨은 MM/DD */
-    static char dtimes[8][20];
-    int ndt = json_str_array(daily, "time", dtimes, 8);
-    float dmax[8], dmin[8], dcode[8];
-    int nmax = json_array(daily, "temperature_2m_max", dmax, 8);
-    int nmin = json_array(daily, "temperature_2m_min", dmin, 8);
-    int ncod = json_array(daily, "weather_code", dcode, 8);
-    int n = nmax < nmin ? nmax : nmin;
-    if (n > ncod) {
-        n = ncod;
-    }
-    if (n > ndt) {
-        n = ndt;
-    }
+    /* 7일 예보: 날짜 라벨은 TODAY / MM/DD, 최고·최저, 날씨코드, 강수확률 */
+    char dtimes[8][20];
+    float dmax[8], dmin[8], dcode[8], dprecip[8];
+    int ndt = json_str_array(daily, "time", dtimes, 7);
+    int nmax = json_array(daily, "temperature_2m_max", dmax, 7);
+    int nmin = json_array(daily, "temperature_2m_min", dmin, 7);
+    int ncod = json_array(daily, "weather_code", dcode, 7);
+    int npr = json_array(daily, "precipitation_probability_max", dprecip, 7);
+    int n = nmax;
+    if (nmin < n) { n = nmin; }
+    if (ncod < n) { n = ncod; }
+    if (ndt < n) { n = ndt; }
+    if (n > 7) { n = 7; }
     s_nd = 0;
-    for (int i = 0; i < n && i < 3; ++i) {
+    for (int i = 0; i < n; ++i) {
         const char *d = dtimes[i];
-        if (strlen(d) >= 10) {
+        if (i == 0) {
+            snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "TODAY");
+        } else if (strlen(d) >= 10) {
             snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%c%c/%c%c",
                      d[5], d[6], d[8], d[9]);
         } else {
@@ -434,17 +483,26 @@ static void parse_forecast(char *json)
         s_days[s_nd].tmax = (int)lroundf(dmax[i]);
         s_days[s_nd].tmin = (int)lroundf(dmin[i]);
         s_days[s_nd].code = (int)lroundf(dcode[i]);
+        int pr = -1;
+        if (i < npr) {
+            pr = (int)lroundf(dprecip[i]);
+            if (pr < 0) { pr = 0; }
+            if (pr > 100) { pr = 100; }
+        }
+        s_days[s_nd].rain = pr;
         ++s_nd;
     }
     clean_ascii(s_place);
+    clean_ascii(s_country);
     clean_ascii(s_temp);
     clean_ascii(s_cond);
     clean_ascii(s_feels);
     clean_ascii(s_hum);
     clean_ascii(s_wind);
+    clean_ascii(s_press);
 }
 
-/* 도시 이름이면 Open-Meteo 지오코딩으로 좌표를 찾는다. */
+/* 도시 이름이면 Open-Meteo 지오코딩으로 좌표를 찾는다 (country 도 함께). */
 static bool geocode_place(const char *name)
 {
     char enc[96];
@@ -466,28 +524,17 @@ static bool geocode_place(const char *name)
         if (json_num(buf, "latitude", &la) && json_num(buf, "longitude", &lo)) {
             s_lat = la;
             s_lon = lo;
-            const char *k = find_key(buf, "name");
-            if (k) {
-                const char *q = strchr(k, '"');
-                if (q) {
-                    q = strchr(q + 1, '"');
-                }
-                if (q) {
-                    const char *e = strchr(q + 1, '"');
-                    if (e) {
-                        size_t len = (size_t)(e - q - 1);
-                        if (len > sizeof(s_place) - 1) {
-                            len = sizeof(s_place) - 1;
-                        }
-                        memcpy(s_place, q + 1, len);
-                        s_place[len] = '\0';
-                        for (char *pc = s_place; *pc; ++pc) {
-                            if (*pc >= 'a' && *pc <= 'z') {
-                                *pc = (char)(*pc - 32);
-                            }
-                        }
-                    }
-                }
+            char nm[40] = "", co[40] = "";
+            if (json_str(buf, "name", nm, sizeof(nm))) {
+                snprintf(s_place, sizeof(s_place), "%s", nm);
+            } else {
+                snprintf(s_place, sizeof(s_place), "%s", name);
+            }
+            clean_ascii(s_place);
+            if (json_str(buf, "country", co, sizeof(co))) {
+                country_norm(co, s_country, sizeof(s_country));
+            } else {
+                s_country[0] = '\0';
             }
             ok = true;
         }
@@ -496,39 +543,52 @@ static bool geocode_place(const char *name)
     return ok;
 }
 
+static void set_seoul(void)
+{
+    s_lat = 37.5665f;
+    s_lon = 126.9780f;
+    snprintf(s_place, sizeof(s_place), "SEOUL");
+    snprintf(s_country, sizeof(s_country), "Korea");
+}
+
 static void weather_task(void *arg)
 {
     uint32_t gen = (uint32_t)(uintptr_t)arg;
-    char url[320];
-    char loc[96] = "";
+    char url[340];
 
-    /* 위치 문자열: "lat,lon" 이면 좌표, 아니면 지오코딩 */
-    if (strchr(s_weather_location, ',')) {
+    /* 위치 문자열: AUTO/빈 값이면 IP 결과(없으면 서울 기본값), "lat,lon" 이면
+       좌표, "SEOUL" 은 서울, 다른 도시 이름은 지오코딩. */
+    if (s_weather_location[0] == '\0' ||
+        strcasecmp(s_weather_location, "AUTO") == 0) {
+        /* s_lat/s_lon/s_place/s_country 는 geo 결과가 반영된 현재 값 */
+    } else if (strchr(s_weather_location, ',')) {
         float la = 0, lo = 0;
         if (sscanf(s_weather_location, "%f,%f", &la, &lo) == 2 &&
             fabsf(la) <= 90 && fabsf(lo) <= 180) {
             s_lat = la;
             s_lon = lo;
-        }
-    } else if (s_weather_location[0]) {
-        if (strcmp(s_weather_location, "SEOUL") == 0) {
-            s_lat = 37.5665f;
-            s_lon = 126.9780f;
-            snprintf(s_place, sizeof(s_place), "SEOUL");
+            snprintf(s_place, sizeof(s_place), "%s", s_weather_location);
+            clean_ascii(s_place);
+            s_country[0] = '\0';
         } else {
-            geocode_place(s_weather_location);
+            set_seoul();
+        }
+    } else if (strcmp(s_weather_location, "SEOUL") == 0) {
+        set_seoul();
+    } else {
+        if (!geocode_place(s_weather_location)) {
+            set_seoul();
         }
     }
 
     snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,apparent_temperature,"
-             "relative_humidity_2m,weather_code,wind_speed_10m"
-             "&hourly=temperature_2m,weather_code"
-             "&daily=weather_code,temperature_2m_max,temperature_2m_min"
-             "&wind_speed_unit=ms&timezone=auto&forecast_days=3",
+             "relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl"
+             "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
+             "precipitation_probability_max"
+             "&wind_speed_unit=ms&timezone=auto&forecast_days=7",
              (double)s_lat, (double)s_lon);
-    (void)loc;
 
     char *buf = (char *)heap_caps_malloc(WX_BUF, MALLOC_CAP_SPIRAM);
     if (!buf) {
@@ -546,10 +606,10 @@ static void weather_task(void *arg)
                 }
             } else {
                 snprintf(s_wx_why, sizeof(s_wx_why), "bad json");
-                ESP_LOGW(TAG, "open-meteo %d bytes, parse failed", got);
+                ESP_LOGW(WX_TAG, "open-meteo %d bytes, parse failed", got);
             }
         } else {
-            ESP_LOGW(TAG, "open-meteo failed: %s", s_wx_why);
+            ESP_LOGW(WX_TAG, "open-meteo failed: %s", s_wx_why);
         }
         heap_caps_free(buf);
     } else {
@@ -611,15 +671,338 @@ static void weather_start(bool force)
     }
 }
 
+/* ------------------------------------------------- IP 지오로케일 (2.2.5) */
+
+static bool loc_is_auto(const char *loc)
+{
+    return !loc || loc[0] == '\0' || strcasecmp(loc, "AUTO") == 0;
+}
+
+bool weather_is_auto(void)
+{
+    return loc_is_auto(s_weather_location);
+}
+
+bool weather_geo_busy(void)
+{
+    return s_geo_running;
+}
+
+/* keyless IP API 응답에서 country / city / lat / lon 을 뽑는다 */
+static bool geo_parse(const char *json, char *city, size_t cn, char *country,
+                      size_t con, float *lat, float *lon)
+{
+    float la = 0, lo = 0;
+    if (!json_num(json, "latitude", &la) ||
+        !json_num(json, "longitude", &lo)) {
+        return false;
+    }
+    if (!(la >= -90.0f && la <= 90.0f && lo >= -180.0f && lo <= 180.0f)) {
+        return false;
+    }
+    if (la == 0.0f && lo == 0.0f) {
+        return false;
+    }
+    char c[40] = "", co[40] = "";
+    json_str(json, "city", c, sizeof(c));
+    json_str(json, "country", co, sizeof(co));
+    if (!c[0] && !co[0]) {
+        return false;
+    }
+    clean_ascii(c);
+    clean_ascii(co);
+    if (c[0]) {
+        snprintf(city, cn, "%s", c);
+    } else {
+        snprintf(city, cn, "%.2f,%.2f", (double)la, (double)lo);
+    }
+    if (co[0]) {
+        country_norm(co, country, con);
+    } else if (country && con) {
+        country[0] = '\0';
+    }
+    *lat = la;
+    *lon = lo;
+    return true;
+}
+
+/* /flash/wxgeo.txt: "Country|City|lat|lon" — IP 결과 캐시 (오프라인 부팅용) */
+static bool geo_cache_load(void)
+{
+    if (!flashfs_ready()) {
+        return false;
+    }
+    char *buf = (char *)heap_caps_malloc(192, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        buf = (char *)malloc(192);
+    }
+    if (!buf) {
+        return false;
+    }
+    size_t len = 0;
+    bool ok = false;
+    if (flashfs_read_file("wxgeo.txt", buf, 192, &len) && len > 0) {
+        char co[40] = "", c[40] = "";
+        float la = 0, lo = 0;
+        if (sscanf(buf, "%39[^|]|%39[^|]|%f|%f", co, c, &la, &lo) == 4 &&
+            la >= -90.0f && la <= 90.0f && lo >= -180.0f && lo <= 180.0f &&
+            c[0]) {
+            country_norm(co, s_geo_country, sizeof(s_geo_country));
+            snprintf(s_geo_city, sizeof(s_geo_city), "%s", c);
+            clean_ascii(s_geo_city);
+            s_geo_lat = la;
+            s_geo_lon = lo;
+            ok = true;
+        }
+    }
+    heap_caps_free(buf);
+    return ok;
+}
+
+static void geo_cache_save(void)
+{
+    if (!flashfs_ready()) {
+        return;
+    }
+    char b[160];
+    int n = snprintf(b, sizeof(b), "%s|%s|%.5f|%.5f\n", s_geo_country,
+                     s_geo_city, (double)s_geo_lat, (double)s_geo_lon);
+    if (n > 0 && n < (int)sizeof(b)) {
+        flashfs_write_file("wxgeo.txt", b, (size_t)n, false);
+    }
+}
+
+static void weather_geo_task(void *arg)
+{
+    (void)arg;
+    static const char *const urls[] = {
+        "https://ipwho.is/",
+        "https://get.geojs.io/v1/ip/geo.json",
+    };
+    char *buf = (char *)heap_caps_malloc(WX_GEO_BUF, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        buf = (char *)malloc(WX_GEO_BUF);
+    }
+    bool ok = false;
+    if (buf) {
+        for (size_t i = 0; i < sizeof(urls) / sizeof(urls[0]) && !ok; ++i) {
+            if (wx_get(urls[i], buf, WX_GEO_BUF) <= 0) {
+                continue;
+            }
+            char city[40] = "", country[40] = "";
+            float la = 0, lo = 0;
+            if (geo_parse(buf, city, sizeof(city), country, sizeof(country),
+                          &la, &lo)) {
+                snprintf(s_geo_city, sizeof(s_geo_city), "%s", city);
+                snprintf(s_geo_country, sizeof(s_geo_country), "%s", country);
+                s_geo_lat = la;
+                s_geo_lon = lo;
+                s_geo_ok = true;
+                geo_cache_save();
+                ok = true;
+                ESP_LOGI(WX_TAG, "ip geo ok: %s, %s (%.3f, %.3f)",
+                         s_geo_country, s_geo_city, (double)la, (double)lo);
+            }
+        }
+        heap_caps_free(buf);
+    } else {
+        ESP_LOGW(WX_TAG, "ip geo: no memory");
+    }
+    if (ok) {
+        s_geo_changed = true;
+    }
+    s_geo_running = false;
+    vTaskDelete(NULL);
+}
+
+/* main loop / weather_poll 에서 매번 호출: AUTO 일 때만 배경 감지 */
+static void geo_poll(void)
+{
+    if (!s_geo_loaded) {
+        s_geo_loaded = true;
+        if (geo_cache_load()) {
+            s_geo_ok = true;
+        }
+        if (loc_is_auto(s_weather_location)) {
+            if (s_geo_ok) {
+                s_lat = s_geo_lat;
+                s_lon = s_geo_lon;
+                snprintf(s_place, sizeof(s_place), "%s", s_geo_city);
+                snprintf(s_country, sizeof(s_country), "%s", s_geo_country);
+            } else {
+                set_seoul();
+                s_geo_want = true;   /* 첫 부팅: 인터넷이 되면 배경 감지 */
+            }
+        }
+    }
+    if (!loc_is_auto(s_weather_location)) {
+        return;
+    }
+    if (s_geo_changed) {
+        s_geo_changed = false;
+        s_geo_want = false;
+        if (s_geo_ok) {
+            s_lat = s_geo_lat;
+            s_lon = s_geo_lon;
+            snprintf(s_place, sizeof(s_place), "%s", s_geo_city);
+            snprintf(s_country, sizeof(s_country), "%s", s_geo_country);
+            weather_location_changed();
+            s_wx_pending = true;       /* 이전 요청이 끝난 뒤 새 좌표로 다시 */
+            weather_start(true);
+            if (s_hmi == HMI_WEATHER) {
+                weather_redraw();
+            }
+        }
+    }
+    if (s_geo_want && !s_geo_running && net_ready() &&
+        (s_geo_try_ms == 0 ||
+         (uint32_t)(now_ms() - s_geo_try_ms) >= WX_GEO_RETRY_MS)) {
+        s_geo_try_ms = now_ms();
+        s_geo_running = true;
+        if (xTaskCreate(weather_geo_task, "wxgeo", 7168, NULL, 3, NULL) !=
+            pdPASS) {
+            s_geo_running = false;
+        }
+    }
+}
+
+void weather_geo_redetect(void)
+{
+    s_geo_want = true;
+    s_geo_try_ms = 0;               /* 쿨다운 무시하고 바로 시도 */
+    geo_poll();
+}
+
+/* ------------------------------------------------- 저장된 위치 목록 (PSRAM) */
+
+static storage_wxlist_t *wxlist(void)
+{
+    if (!s_locs) {
+        s_locs = (storage_wxlist_t *)heap_caps_calloc(
+            1, sizeof(storage_wxlist_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_locs) {
+            s_locs = (storage_wxlist_t *)calloc(1, sizeof(storage_wxlist_t));
+        }
+        if (s_locs) {
+            s_locs->magic = STORAGE_MAGIC_WXLIST;
+            if (storage_load_wxlist(s_locs) != ESP_OK) {
+                s_locs->count = 0;
+            }
+        }
+    }
+    return s_locs;
+}
+
+int weather_loc_count(void)
+{
+    storage_wxlist_t *l = wxlist();
+    return l ? (int)l->count : 0;
+}
+
+const wx_loc_t *weather_loc_at(int i)
+{
+    storage_wxlist_t *l = wxlist();
+    if (!l || i < 0 || i >= (int)l->count) {
+        return NULL;
+    }
+    return (const wx_loc_t *)&l->item[i];
+}
+
+int weather_loc_cursor(void) { return s_loc_cur; }
+int weather_loc_top(void) { return s_loc_top; }
+
+bool weather_list_add(const char *loc, const char *label)
+{
+    if (!loc || !loc[0]) {
+        return false;
+    }
+    storage_wxlist_t *l = wxlist();
+    if (!l) {
+        return false;
+    }
+    for (int i = 0; i < (int)l->count; ++i) {
+        if (strcasecmp(l->item[i].loc, loc) == 0) {
+            return true;            /* 이미 있음 */
+        }
+    }
+    if (l->count >= WX_LOC_MAX) {
+        return false;
+    }
+    snprintf(l->item[l->count].loc, sizeof(l->item[0].loc), "%s", loc);
+    snprintf(l->item[l->count].name, sizeof(l->item[0].name), "%s",
+             (label && label[0]) ? label : loc);
+    clean_ascii(l->item[l->count].name);
+    ++l->count;
+    storage_save_wxlist(l);
+    return true;
+}
+
+static void loc_delete(int idx)
+{
+    storage_wxlist_t *l = wxlist();
+    if (!l || idx < 0 || idx >= (int)l->count) {
+        return;
+    }
+    for (int i = idx; i + 1 < (int)l->count; ++i) {
+        l->item[i] = l->item[i + 1];
+    }
+    --l->count;
+    memset(&l->item[l->count], 0, sizeof(l->item[0]));
+    storage_save_wxlist(l);
+    int total = 2 + (int)l->count;
+    if (s_loc_cur >= total) {
+        s_loc_cur = total - 1;
+    }
+    if (s_loc_top > s_loc_cur) {
+        s_loc_top = s_loc_cur;
+    } else if (s_loc_cur >= s_loc_top + WX_LOC_ROWS) {
+        s_loc_top = s_loc_cur - WX_LOC_ROWS + 1;
+    }
+}
+
+/* 선택한 위치를 weather_location 에 반영 (Weather/Where?/Lua 즉시) */
+static void loc_select(const char *loc)
+{
+    if (!loc || !loc[0]) {
+        return;
+    }
+    snprintf(s_weather_location, sizeof(s_weather_location), "%s", loc);
+    storage_save_weather_location(s_weather_location);
+    s_weather_mode = 1;
+    weather_set_mode(1);
+    weather_location_changed();
+    mark_change();
+    weather_open();
+}
+
+/* ------------------------------------------------------------ 공개 API */
+
+const char *weather_city(void)
+{
+    return s_place;
+}
+
+const char *weather_country(void)
+{
+    return s_country;
+}
+
+const char *weather_place(void)
+{
+    if (s_country[0] && strcasecmp(s_country, s_place) != 0) {
+        snprintf(s_place_line, sizeof(s_place_line), "%s, %s", s_country,
+                 s_place);
+    } else {
+        snprintf(s_place_line, sizeof(s_place_line), "%s", s_place);
+    }
+    return s_place_line;
+}
+
 void weather_redraw(void)
 {
-    const char *label = s_place;
-    if (s_weather_location[0] && !strchr(s_weather_location, ',')) {
-        label = s_weather_location;
-    }
-    ui_draw_weather(&s_ui, s_wx_state, s_page, label, s_temp, s_cond, s_feels,
-                    s_hum, s_wind, s_hours, s_nh, s_days, s_nd, s_frame,
-                    s_wx_cached, s_wx_why);
+    ui_draw_weather(&s_ui, s_wx_state, s_page, weather_place(), s_temp,
+                    s_cond, s_feels, s_hum, s_wind, s_press, s_code,
+                    s_days, s_nd, s_frame, s_wx_cached, s_wx_why);
 }
 
 void weather_open(void)
@@ -627,9 +1010,7 @@ void weather_open(void)
     s_hmi = HMI_WEATHER;
     s_nav_ms = now_ms();
     s_anim_ms = now_ms();
-    if (s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
-    }
+    geo_poll();
     weather_start(false);
     solar_kick();
     weather_redraw();
@@ -642,8 +1023,84 @@ void weather_set_mode(int mode)
 
 void weather_page_move(int d)
 {
-    s_page = (s_page + (d > 0 ? 1 : -1) + 2) % 2;
+    if (d == 0) {
+        return;
+    }
+    if (s_page == 3) {
+        /* LOCATIONS 페이지: 회전 = 행 이동 */
+        storage_wxlist_t *l = wxlist();
+        int total = 2 + (l ? (int)l->count : 0);
+        s_loc_cur = wrap(s_loc_cur + (d > 0 ? 1 : -1), total);
+        if (s_loc_cur < s_loc_top) {
+            s_loc_top = s_loc_cur;
+        } else if (s_loc_cur >= s_loc_top + WX_LOC_ROWS) {
+            s_loc_top = s_loc_cur - WX_LOC_ROWS + 1;
+        }
+        weather_redraw();
+        return;
+    }
+    s_page = (s_page + (d > 0 ? 1 : -1) + WX_PAGES) % WX_PAGES;
+    if (s_page == 2) {
+        solar_kick();               /* SPACE/DX 페이지: 우주날씨 갱신 요청 */
+    }
     weather_redraw();
+}
+
+/* 페이지별 press 동작: LOCATIONS = 행 선택, SPACE = 새로고침, NOW/7-DAY = 위치 입력 */
+void weather_press(void)
+{
+    s_nav_ms = now_ms();
+    if (s_page == 3) {
+        if (s_loc_cur == 0) {
+            /* Current Location (IP): AUTO 로 두고 IP 재감지 */
+            snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
+            storage_save_weather_location(s_weather_location);
+            if (s_geo_ok) {
+                s_lat = s_geo_lat;
+                s_lon = s_geo_lon;
+                snprintf(s_place, sizeof(s_place), "%s", s_geo_city);
+                snprintf(s_country, sizeof(s_country), "%s", s_geo_country);
+            }
+            weather_location_changed();
+            weather_geo_redetect();
+            s_weather_mode = 0;
+            weather_open();
+            toast(tr("Locating..."));
+            return;
+        }
+        if (s_loc_cur == 1) {
+            open_weather_keypad();  /* + Add City */
+            return;
+        }
+        const wx_loc_t *it = weather_loc_at(s_loc_cur - 2);
+        if (it) {
+            loc_select(it->loc);
+        }
+        return;
+    }
+    if (s_page == 2) {
+        solar_kick();
+        toast("REFRESH");
+        weather_redraw();
+        return;
+    }
+    open_weather_keypad();
+}
+
+void weather_long_press(void)
+{
+    s_nav_ms = now_ms();
+    if (s_page == 3 && s_loc_cur >= 2) {
+        storage_wxlist_t *l = wxlist();
+        int idx = s_loc_cur - 2;
+        if (l && idx < (int)l->count) {
+            loc_delete(idx);
+            toast(tr("Deleted"));
+            weather_redraw();
+            return;
+        }
+    }
+    app_back();
 }
 
 void weather_refresh(void)
@@ -658,7 +1115,6 @@ void weather_location_changed(void)
     s_wx_state = 0;
     s_wx_ms = 0;
     ++s_wx_gen;
-    s_page = 0;
 }
 
 float weather_lat(void) { return s_lat; }
@@ -686,23 +1142,22 @@ bool weather_now_line(char *out, size_t n)
 
 void weather_poll(void)
 {
+    geo_poll();
+    if (s_wx_pending && !s_wx_running) {
+        s_wx_pending = false;
+        weather_start(true);
+    }
     if (s_hmi == HMI_WEATHER && !s_wx_running && s_wx_state == 0) {
-        weather_redraw();
+        /* 위치 변경 등으로 이전 요청이 버려졌으면 새 gen 으로 다시 요청 */
+        weather_start(false);
     }
     if (s_hmi == HMI_WEATHER) {
-        bool anim = true;
-        if (s_anim_on == false) {
-            anim = false;
-        }
-        if (anim && (now_ms() - s_anim_ms) >= 120u) {
+        if (s_anim_on && (now_ms() - s_anim_ms) >= 120u) {
             s_anim_ms = now_ms();
             ++s_frame;
-            if (s_wx_state == 0 || s_wx_state == 1) {
-                int code = (s_nh > 0) ? s_hours[0].code
-                         : (s_nd > 0 ? s_days[0].code : 0);
-                /* 아이콘 영역만 갱신 — 전체 화면 재그림(깜빡임/SPI 노이즈) 제거 */
-                ui_weather_icon_redraw(s_wx_state, s_page, code,
-                                       s_days, s_nd, s_frame);
+            if (s_page == 0 && (s_wx_state == 0 || s_wx_state == 1)) {
+                /* NOW 페이지 아이콘 영역만 부분 갱신 */
+                ui_weather_icon_redraw(s_wx_state, s_page, s_code, s_frame);
             }
         }
     }

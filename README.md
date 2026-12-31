@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.4-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.4"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.5-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.5"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230173212-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230173212">
+  <img src="https://img.shields.io/badge/Build-261231095656-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231095656">
 </p>
 
 <p align="center">
@@ -28,6 +28,18 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
+
+## What's new in 2.2.5
+
+- **Web UI (firmware-embedded)** — the Radio tab gets 14 band chip buttons (wired to `/api/cmd?band=0..13`, active band highlighted from `/api/status`), and the System tab's **Require login** switch now mirrors the saved state (`web_auth` in `/api/status`) after a page refresh.
+- **Non-fatal fullscreen error screen (`HMI_ERROR`)** — an add-on that ends with an error no longer vanishes into a 0.6 s toast clipped to 39 characters. The radio audio keeps playing and a black/red fullscreen error page shows the complete message (up to 160 B, wrapped into 6 lines) until a fresh button press closes it. The boot crash report stays as it was.
+- **Per-add-on isolated storage (`mr.store_get` / `mr.store_set`)** — add-ons can keep small key/value state (string, number, boolean; `nil` deletes) without Root in `/flash/addons/.data/<stem>.kv`, 4096 B per add-on, key 32 B, value 256 B. The state lives in PSRAM while running and is flushed once on exit only when changed.
+- **Display queue & sync flush** — queue raised 512 → 2048 commands and 8,192 → 16,384 text bytes (PSRAM only); new `mr.disp_dropped()` and `mr.flush(true)` (waits up to 150 ms for the panel flush).
+- **Audio stream safety** — `audio_stream.c` no longer puts a 9,216 B `int32 tmp[]` on its 8 KiB stack and scales volume in place inside `pcm[]` (stereo no longer corrupts samples); `mr.i2s_setup` is now Root-only.
+- **Weather 4 pages** — `NOW` (icon, hero temp, `FEELS` / `HUM` / `WND` / `hPa` cards, `PM2.5 est` / `PM10 est`), `7-DAY` (rain probability %), `SPACE / DX` (cached SFI, Kp, R, S, G), `LOCATIONS` (background keyless IP auto-location when the setting is empty/`AUTO`, up to 10 saved places in the new NVS key `wxlist`, neutral Seoul fallback; saved `weather_location` is never overwritten). `mr.get_location()` and `Where?` now show the resolved place (`Korea, Busan` style).
+- **`Where?` redesign** — full-width 308×104 map plus a 2-row info bar: station + km/BRG, and `RX Country, City > TX Country, Place` (RODATA ITU→country table) with SFI/Kp when it fits.
+- **Quick menu `Seek`** — 12th item (bit 11). The old 11-item "all on" mask `0x07FF` migrates to `0x0FFF`; custom partial masks are kept.
+- **Docs** — `v2/docs/lua-api.md` and both add-on guides cover the new APIs, Lua 5.4.7 `LUA_32BITS=1` math notes (`math.atan(y, x)` instead of `math.atan2`; `pow`/`cosh`/`sinh`/`tanh` disabled) and a 350 ms double-click recipe built on `mr.millis()` (no native double event, so clicks stay instant).
 
 ## What's new in 2.2.4
 
@@ -272,7 +284,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.4 |
+| `main` | FoxClover 2.2.5 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

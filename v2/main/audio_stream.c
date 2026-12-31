@@ -20,6 +20,7 @@
 
 #include "minimp3.h"
 #include "audio_stream.h"
+#include "audio_stream_math.h"
 
 static const char *TAG = "astream";
 
@@ -163,23 +164,24 @@ static void stream_task(void *arg)
             if (info.hz > 0 && info.hz != s_rate) {
                 i2s_apply_rate(info.hz);
             }
-            /* 볼륨 + (모노면 스테레오 복제) */
-            int ch = info.channels;
-            int vol = s_vol < 0 ? 0 : (s_vol > 100 ? 100 : s_vol);
-            int32_t tmp[1152 * 2];
-            int n = samples * ch;
-            for (int i = 0; i < n; ++i) {
-                tmp[i] = ((int32_t)pcm[i] * vol) / 100;
+            /* 2.2.5: 볼륨 + (모노면 스테레오 복제)를 pcm[] 안에서 제자리로 한다.
+               예전에는 int32 tmp[1152*2] (9,216 B) 를 8 KiB 스트림 스택에
+               잡아 스택 오버플로가 났고, 스테레오에서는 int32 단어를 int16
+               처럼 읽어 소리가 깨졌다. 이제 스택 버퍼 없이 pcm[] 만 쓴다. */
+            if (samples > 1152) {
+                samples = 1152;
             }
-            const int16_t *out = (const int16_t *)tmp;
+            int ch = info.channels;
+            if (ch != 1 && ch != 2) {
+                ch = 2;
+            }
+            int n = samples * ch;
+            as_scale_i16(pcm, n, s_vol);
             size_t wr = 0;
             if (ch == 2) {
-                i2s_channel_write(s_tx, out, (size_t)n * 2, &wr, 1000);
+                i2s_channel_write(s_tx, pcm, (size_t)n * 2, &wr, 1000);
             } else {
-                for (int i = 0; i < samples; ++i) {
-                    pcm[2 * i] = (int16_t)tmp[i];
-                    pcm[2 * i + 1] = (int16_t)tmp[i];
-                }
+                as_mono_to_stereo(pcm, samples);
                 i2s_channel_write(s_tx, pcm, (size_t)samples * 4, &wr, 1000);
             }
         }

@@ -129,6 +129,21 @@ typedef struct {
     uint16_t mask;    /* QA_* 비트마스크 */
 } storage_quick_t;
 
+/* FoxClover 2.2.5: 저장된 날씨 위치 목록 (새 NVS 키 "wxlist").
+   기존 "wxloc"(weather_location) 키는 그대로 둔다. */
+#define STORAGE_MAGIC_WXLIST 0x57584C31 /* 'WXL1' */
+#define STORAGE_WX_LOC_MAX   10
+typedef struct {
+    char name[24];    /* 표시 이름 (도시/라벨) */
+    char loc[48];     /* 도시 이름 또는 "lat,lon" (weather_location 형식) */
+} storage_wx_loc_t;
+typedef struct {
+    uint32_t magic;
+    uint8_t  count;
+    uint8_t  pad[3];
+    storage_wx_loc_t item[STORAGE_WX_LOC_MAX];
+} storage_wxlist_t;
+
 /* 밴드별 스텝 인덱스 (별도 NVS 키, -1 = 대역 기본) — 구버전 */
 #define STORAGE_MAGIC_BSTEP 0x4D425331  /* 'MBS1' */
 typedef struct {
@@ -227,6 +242,8 @@ esp_err_t storage_load_splash(storage_splash_t *out);
 esp_err_t storage_save_splash(const storage_splash_t *in);
 esp_err_t storage_load_quick(storage_quick_t *out);
 esp_err_t storage_save_quick(const storage_quick_t *in);
+esp_err_t storage_load_wxlist(storage_wxlist_t *out);
+esp_err_t storage_save_wxlist(const storage_wxlist_t *in);
 
 /** @brief 밴드별 스텝 인덱스 로드 (없으면 전부 -1) */
 esp_err_t storage_load_bandstep(storage_bandstep_t *out);

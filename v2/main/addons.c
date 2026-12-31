@@ -73,7 +73,24 @@ static volatile bool s_app_active;
 static volatile bool s_app_exit;
 static volatile bool s_app_done;
 static volatile bool s_app_error;
-static char s_err[96];
+/* FoxClover 2.2.5: error text up to 160 B in a lazily allocated PSRAM block
+   (was a 96 B internal .bss buffer that clipped long Lua error messages).
+   The full string is passed to the HMI_ERROR screen so nothing is cut to the
+   39-character toast. */
+#define ADDON_ERR_MAX 160
+static char *s_err;
+
+static char *err_buf(void)
+{
+    if (!s_err) {
+        s_err = (char *)heap_caps_malloc(ADDON_ERR_MAX,
+                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_err) {
+            s_err = (char *)malloc(ADDON_ERR_MAX);
+        }
+    }
+    return s_err;
+}
 static SemaphoreHandle_t s_q_lock;
 static int s_input_q[16];
 static int s_input_head;
@@ -2696,8 +2713,9 @@ bool addons_take_error(char *out, size_t n)
 {
     bool e = s_app_error;
     s_app_error = false;
+    const char *src = s_err ? s_err : "";
     if (e && out && n) {
-        snprintf(out, n, "%s", s_err);
+        snprintf(out, n, "%s", src);
     } else if (out && n) {
         out[0] = '\0';
     }
@@ -2706,7 +2724,7 @@ bool addons_take_error(char *out, size_t n)
 
 const char *addons_last_error(void)
 {
-    return s_err;
+    return s_err ? s_err : "";
 }
 
 /* ------------------------------------------------------------- 토스트 */
@@ -2735,49 +2753,13 @@ void addons_toast(const char *msg)
     display_flush();
 }
 
-/* 애드온 오류 화면: 크래시/긴 무응답 대신 읽기 쉬운 메시지를 띄우고
-   2.2.2: 자동으로 사라지지 않는다 — 사용자가 버튼을 눌러야(클릭/길게) 라디오로
-   돌아간다. 오류 문구를 읽을 시간을 충분히 주기 위해서다. */
-static void addons_error_screen(const char *msg)
-{
-    if (!msg || !*msg) {
-        return;
-    }
-    display_fill_screen(UI_BG);
-    display_fill_round_rect(12, 24, UI_W - 24, 112, 14, UI_PANEL);
-    display_draw_round_rect(12, 24, UI_W - 24, 112, 14, UI_WARN);
-    display_draw_text(UI_W / 2, 32, "ADD-ON ERROR", DISPLAY_FONT_SMALL,
-                      UI_WARN, UI_PANEL, DISPLAY_DATUM_TC);
-    display_fill_rect(28, 50, UI_W - 56, 1, UI_LINE);
-    /* 오류 문자열을 42 자씩 잘라 최대 4 줄로 */
-    char line[44];
-    int n = (int)strlen(msg);
-    for (int i = 0; i < 4 && i * 42 < n; ++i) {
-        int len = n - i * 42;
-        if (len > 42) {
-            len = 42;
-        }
-        memcpy(line, msg + i * 42, (size_t)len);
-        line[len] = '\0';
-        display_draw_text(UI_W / 2, (int16_t)(58 + i * 13), line,
-                          DISPLAY_FONT_TINY, UI_FG, UI_PANEL, DISPLAY_DATUM_TC);
-    }
-    display_draw_text(UI_W / 2, 118, "press button: return to radio",
-                      DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
-                      DISPLAY_DATUM_TC);
-    display_flush();
-    for (;;) {
-        if (s_app_exit) {
-            break;                  /* 강제 종료(길게 누르기 포함) */
-        }
-        int code;
-        if (addons_take_input(&code) &&
-            (code == ADDON_IN_CLICK || code == ADDON_IN_LONG)) {
-            break;                  /* 버튼 클릭/길게 누르기로 닫기 */
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
-}
+/* FoxClover 2.2.5: the error card that used to block the add-on task was
+   removed. The old loop broke on s_app_exit (a long press sets it in
+   addons_input()), so the error screen vanished in 0 ms and only a 39-char
+   toast remained. Now app_task just records s_app_error and finishes; the
+   main loop takes over with the non-fatal HMI_ERROR screen
+   (ui_error_show in ui/ui_error.c), which keeps the radio audio playing and
+   waits for a fresh button press (no auto-dismiss). */
 
 /* --------------------------------------------------------- 헤더 판독 */
 
@@ -2958,27 +2940,24 @@ static void app_task(void *arg)
     lua_State *L = NULL;
 
     if (!src) {
-        snprintf(s_err, sizeof(s_err), "%s: read failed", job->file);
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s: read failed", job->file);
         s_app_error = true;
-        addons_error_screen(s_err);
         goto done;
     }
 
     L = mr_lua_new(true, job->file, job->root);
     if (!L) {
-        snprintf(s_err, sizeof(s_err), "LOW MEM: Lua state");
+        snprintf(err_buf(), ADDON_ERR_MAX, "LOW MEM: Lua state");
         s_app_error = true;
-        addons_error_screen(s_err);
         goto done;
     }
     const char *err = mr_lua_exec(L, src, len, job->file);
     if (err) {
-        snprintf(s_err, sizeof(s_err), "%s", err);
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
         s_app_error = true;
         mr_lua_close(L);
         L = NULL;
-        addons_error_screen(s_err);
         goto done;
     }
     /* 2.2.3: mr.exit() at top level (E_EXIT) must not fall through to main() */
@@ -2989,12 +2968,11 @@ static void app_task(void *arg)
     }
     err = mr_lua_call_main(L);
     if (err) {
-        snprintf(s_err, sizeof(s_err), "%s", err);
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s", err);
         ESP_LOGW(TAG, "%s", s_err);
         s_app_error = true;
         mr_lua_close(L);
         L = NULL;
-        addons_error_screen(s_err);
         goto done;
     }
     mr_lua_close(L);
@@ -3028,19 +3006,19 @@ bool addons_run_path(const char *path)
     }
     size_t plen = path ? strlen(path) : 0;
     if (plen < 5 || strcasecmp(path + plen - 4, ".lua") != 0) {
-        snprintf(s_err, sizeof(s_err), "not a .lua file");
+        snprintf(err_buf(), ADDON_ERR_MAX, "not a .lua file");
         return false;
     }
 
     char *buf = heap_caps_malloc(ADDON_SCRIPT_MAX, MALLOC_CAP_SPIRAM);
     if (!buf) {
-        snprintf(s_err, sizeof(s_err), "E_MEM: script");
+        snprintf(err_buf(), ADDON_ERR_MAX, "E_MEM: script");
         return false;
     }
     size_t len = 0;
     if (!flashfs_read_file(path, buf, ADDON_SCRIPT_MAX, &len)) {
         heap_caps_free(buf);
-        snprintf(s_err, sizeof(s_err), "%s: read failed", path);
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s: read failed", path);
         return false;
     }
     uint32_t crc = flashfs_crc(buf, len);
@@ -3049,14 +3027,14 @@ bool addons_run_path(const char *path)
     if (!trust_has(path, crc) && !s_unknown) {
         heap_caps_free(buf);
         addons_toast(tr("Unknown sources is off"));
-        snprintf(s_err, sizeof(s_err), "%s", tr("Unknown sources is off"));
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s", tr("Unknown sources is off"));
         return false;
     }
 
     app_job_t *job = heap_caps_calloc(1, sizeof(app_job_t), MALLOC_CAP_SPIRAM);
     if (!job) {
         heap_caps_free(buf);
-        snprintf(s_err, sizeof(s_err), "E_MEM: job");
+        snprintf(err_buf(), ADDON_ERR_MAX, "E_MEM: job");
         return false;
     }
     snprintf(job->file, sizeof(job->file), "%s", path);
@@ -3129,7 +3107,7 @@ bool addons_run_path(const char *path)
         heap_caps_free(job->src);
         heap_caps_free(job);
         addons_restore_system();
-        snprintf(s_err, sizeof(s_err), "LOW MEM: task (16K need, free %u, blk %u)",
+        snprintf(err_buf(), ADDON_ERR_MAX, "LOW MEM: task (16K need, free %u, blk %u)",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_largest_free_block(
                      MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));

@@ -1,4 +1,4 @@
-# FoxClover 2.2.4 — prebuilt images
+# FoxClover 2.2.5 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,24 +6,85 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,516,240 | `3601aa1e3adf023c35a3a9035ed47ad6c5f5719fb132b049b7f50d2e12cadf21` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,450,704 | `0af26ec544ae9321772e228da5a577695230bc6d9da8083dae947d1772870130` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,528,816 | `3dfa49a09a2fb820f8662d018976aa944e8314229278f065eb3449d0ac2ff83d` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,463,280 | `1d93a4d04070f78190dd5140a594d5580ad8b68db8e4a915cad3abbd211afe0f` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.4` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.4"`). Build number embedded in
-this image: `261230173212` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,219,312 B
-(`0x129AF0`)** — 32 B less than 2.2.3. `sdkconfig` unchanged
+App version: `2.2.5` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.5"`). Build number embedded in
+this image: `261231095656` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,206,736 B
+(`0x1269D0`)** — 12,576 B less than 2.2.4. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
-from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` and
-`foxclover.bin` at `0x10000`.
+from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
+(gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.4](https://github.com/GNBD/FoxClover/releases/tag/v2.2.4)
+**GitHub Release:** [FoxClover v2.2.5](https://github.com/GNBD/FoxClover/releases/tag/v2.2.5)
 
-## FoxClover 2.2.4 changes
+## FoxClover 2.2.5 changes
+
+* **Web UI (embedded `web_ui.h`)**: 14 band chip buttons on the Radio tab
+  (built from `s.bands`, active band from `s.band_idx`, wired to the existing
+  `/api/cmd?band=0..13`), and `#wa` (Require login) syncs from the new
+  `web_auth` boolean in `/api/status` so a refresh shows the real state.
+* **Non-fatal fullscreen error screen `HMI_ERROR`** (`ui/ui_error.c`,
+  `ui_error_show(source, msg)`): add-on errors no longer end in a 0.6 s toast
+  clipped to 39 characters. Black background, red `! ERROR !` header, source
+  line, wrapped white message (up to 160 B in 6 lines) and muted
+  `Press button to close`. Radio audio keeps playing; no auto-dismiss; a fresh
+  button press (click/long, after the 250 ms exit cooldown) returns to the
+  radio screen. `main.c` passes the 160 B PSRAM error buffer
+  (`addons_last_error()`) without truncation; the boot `crash_report_screen()`
+  is untouched. `addons.c` `s_err` moved to a 160 B PSRAM buffer; the blocking
+  `addons_error_screen()` loop (which broke on `s_app_exit`) is removed.
+* **Per-add-on isolated storage** (`mr.store_get(key[, default])`,
+  `mr.store_set(key, val)`, no Root): `addon_store.h` pure codec + `.kv` file
+  `/flash/addons/.data/<sanitized stem>.kv` (hidden from the file list and
+  add-on menu). Caps 4096 B total, key 32 B `[A-Za-z0-9_.-]`, value 256 B;
+  strings/numbers/booleans, `nil` deletes. State lives in PSRAM in the Lua
+  context and is flushed once in `mr_lua_close()` only when dirty.
+* **Display queue**: `DISPLAY_CMD_MAX` 512 → 2048, `DISPLAY_TEXT_MAX`
+  8192 → 16384 (PSRAM only); `display_flush_request()` / `display_flush_done()`
+  tag `DOP_FLUSH` with a monotonic sequence; Lua `mr.flush([sync])` (waits
+  ≤150 ms, returns bool) and `mr.disp_dropped()`.
+* **`audio_stream.c`**: removed the 9,216 B `int32 tmp[1152*2]` from the
+  8 KiB stream stack; in-place `as_scale_i16()` + back-to-front
+  `as_mono_to_stereo()` (`audio_stream_math.h`); stereo no longer reads int32
+  words as int16. `mr.i2s_setup` is Root-only (`root required: i2s_setup`).
+* **Weather 4 pages** (`weather.c`, `ui/ui_home.c`): `WX_BUF` 8192 → 16384;
+  Open-Meteo adds `pressure_msl`, `forecast_days=7` and
+  `precipitation_probability_max`. Pages: NOW (icon, hero temp, FEELS/HUM/WND/
+  hPa cards, PM2.5/PM10 marked `est`), 7-DAY (rain %), SPACE/DX (cached SFI,
+  Kp, R, S, G, NOAA source), LOCATIONS. `AUTO`/empty location triggers a
+  background keyless IP geolocation task (`ipwho.is`, fallback
+  `get.geojs.io`, cached in `/flash/wxgeo.txt`, neutral Seoul fallback; never
+  runs at boot blocking). Up to 10 saved locations in the new NVS key `wxlist`
+  (`storage_wxlist_t`), add/select/delete on the LOCATIONS page; selecting
+  updates Weather, `Where?` and `mr.get_location()` immediately. Geocoding
+  captures `country` (`weather_country()` / `weather_place()`). Empty keypad
+  input now activates `AUTO`.
+* **`Where?`** (`ui_where.c` + new `ui_where_itu.h` RODATA ITU→country table):
+  map full width 308×104 (x 6..314, y 19..123) and a 2-row 308 px info bar
+  (y 124..154): station name (SMALL) + km/BRG, then
+  `RX Country, City > TX Country, Place` + SFI/Kp when it fits. `place` comes
+  from `weather_place()` (never raw `AUTO`).
+* **Quick menu `Seek`**: 12th item (`QK_SEEK`, bit 11 = `0x0800`) runs
+  `menu_action_id(RM_SEEK)`; `STATE_QK_ITEMS` 11 → 12, `STATE_QK_ALL`
+  0x07FF → 0x0FFF; `state_quick_mask_migrate()` also migrates the previous
+  all-on mask `0x07FF` (custom partial masks kept). `storage_load_quick()`
+  default mask is `0x0FFF`.
+* **Docs / i18n**: `v2/docs/lua-api.md` and `example-addons/GUIDE(.ko).md`
+  document the new APIs, `LUA_32BITS=1` / Lua 5.4.7 math notes and the
+  `mr.millis()` 350 ms double-click recipe; 25 new keys added to KO/RU/DE/PT
+  built-in tables and `example-lang-packs/ko.lua` (EN fallback safe).
+* **Build stats**: Build `261231095656`; `foxclover.bin` 2,463,280 B (+12,576 B vs
+  2.2.4), merged 2,528,816 B; `.dram0.bss` 117,992 B (−1,080 B vs 2.2.4
+  119,072), `.dram0.data` 24,184 B (+112 B); app0 free 1,206,736 B.
+  Host suites: 11 files, new `test_v225.py`.
+
+## FoxClover 2.2.4 changes (previous)
 
 Hotfix for 5 bugs found in the 2.2.3 add-on audit (no new features, no
 `sdkconfig` change, `.bss` internal RAM delta 0 B):

@@ -977,8 +977,8 @@ def test_wiring():
         check(len(label) <= 4, "badge label %r fits the 46 px badge" % label)
 
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.4")' in cm and "project(foxclover VERSION 2.2.4)" in cm,
-          "PROJECT_VER is 2.2.4 (project foxclover)")
+    check('set(PROJECT_VER "2.2.5")' in cm and "project(foxclover VERSION 2.2.5)" in cm,
+          "PROJECT_VER is 2.2.5 (project foxclover)")
 
     # no forbidden names in new/changed sources
     forbidden = ["Pick" + "le", "Cl" + "aude", "Gem" + "ini", "Chat" + "G" + "PT",

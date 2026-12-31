@@ -20,6 +20,7 @@
 #include "si4732.h"
 #include "battery.h"
 #include "rds.h"
+#include "weather.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -229,26 +230,21 @@ void ui_draw_clock(const ui_state_t *s);
 void ui_draw_setup_welcome(const char *name, const char *version,
                            int step, int total, int selected);
 typedef struct {
-    char hour[6];
-    int  temp;
-    int  code;
-} wx_hour_t;
-
-typedef struct {
     char day[8];
     int  tmax;
     int  tmin;
     int  code;
+    int  rain;         /* 2.2.5: precipitation_probability_max (%) or -1 */
 } wx_day_t;
 
+/* FoxClover 2.2.5: 4 pages (NOW / 7-DAY / SPACE-DX / LOCATIONS) */
 void ui_draw_weather(const ui_state_t *s, int state, int page,
-                     const char *city, const char *temp, const char *cond,
+                     const char *place, const char *temp, const char *cond,
                      const char *feels, const char *humidity, const char *wind,
-                     const wx_hour_t *hours, int nh,
+                     const char *pressure, int code,
                      const wx_day_t *days, int nd,
                      int frame, bool cached, const char *reason);
-void ui_weather_icon_redraw(int state, int page, int code,
-                            const wx_day_t *days, int nd, int frame);
+void ui_weather_icon_redraw(int state, int page, int code, int frame);
 void ui_draw_spectrum(const ui_state_t *s, const char *band, uint32_t min_hz,
                       uint32_t max_hz, const uint8_t *rssi,
                       const uint8_t *snr, int count, int index, int cursor,
@@ -281,6 +277,12 @@ void ui_draw_eibi_view(int cursor, int top, int total);
 void ui_draw_eibi_clock(void);
 void ui_draw_eibi_dl(int entries, int bytes, int dots);
 void ui_draw_confirm(const char *title, const char *msg, bool yes);
+/* FoxClover 2.2.5: non-fatal fullscreen error screen (HMI_ERROR).
+ * ui_error_show() switches to HMI_ERROR and draws it; the radio keeps playing
+ * and a fresh button press (ui_error_dismiss) returns to the radio screen. */
+void ui_error_show(const char *source, const char *msg);
+void ui_error_draw(void);
+void ui_error_dismiss(void);
 /* 여러 선택지 시트 (위에서 아래로, count 2..4). */
 void ui_draw_choice(const char *title, const char *sub,
                     const char *const *opts, int count, int cur);

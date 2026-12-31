@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.4-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.4"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.5-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.5"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261230173212-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261230173212">
+  <img src="https://img.shields.io/badge/Build-261231095656-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231095656">
 </p>
 
 <p align="center">
@@ -28,6 +28,18 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
+
+## 2.2.5 새 소식
+
+- **웹 UI (펌웨어 내장)** — Radio 탭에 밴드 칩 버튼 14개(`/api/cmd?band=0..13`, `/api/status` 의 `bands` 로 그리고 현재 밴드 강조)를 추가했고, System 탭의 **Require login** 스위치는 페이지를 새로 고쳐도 저장된 상태(`/api/status` 의 `web_auth`)를 그대로 보여 줍니다.
+- **비치명 전체 화면 오류(`HMI_ERROR`)** — 오류로 끝난 애드온이 39자에서 잘리는 0.6초 토스트로 사라지지 않습니다. 라디오 소리는 그대로 나오고, 검은 배경·빨간 머리글의 전체 화면 오류가 메시지 전체(최대 160 B, 6줄 줄바꿈)를 보여 주며 새 버튼 입력으로만 닫힙니다. 부팅 크래시 보고 화면은 그대로입니다.
+- **애드온별 격리 저장소 (`mr.store_get` / `mr.store_set`)** — Root 없이 문자열·숫자·불리언(값 `nil` 은 삭제)을 `/flash/addons/.data/<파일명>.kv` 에 보관합니다. 애드온당 4096 B, 키 32 B, 값 256 B. 실행 중에는 PSRAM 에만 두고, 바뀐 게 있을 때만 종료 시 한 번 플래시에 씁니다.
+- **화면 명령 큐·동기 flush** — 큐를 512 → 2048 명령, 8,192 → 16,384 글자(둘 다 PSRAM)로 키웠고, `mr.disp_dropped()` 와 `mr.flush(true)`(패널 전송 완료까지 최대 150 ms 대기)를 추가했습니다.
+- **오디오 스트림 안전성** — `audio_stream.c` 가 8 KiB 스택 위에 9,216 B `int32 tmp[]` 를 잡던 문제와 스테레오에서 샘플이 깨지던 문제를 고쳐 `pcm[]` 안에서 제자리로 볼륨을 곱합니다. `mr.i2s_setup` 은 Root 전용이 됐습니다.
+- **Weather 4페이지** — `NOW`(아이콘·현재 기온·`FEELS`/`HUM`/`WND`/`hPa` 카드·`PM2.5 est`/`PM10 est`), `7-DAY`(강수확률 %), `SPACE / DX`(캐시된 SFI·Kp·R·S·G), `LOCATIONS`(위치 설정이 비어 있거나 `AUTO` 면 배경에서 키 없는 IP 자동 위치 감지, 새 NVS 키 `wxlist` 에 최대 10곳 저장, 오프라인 시 서울 기본값; 저장해 둔 `weather_location` 은 덮어쓰지 않음). `mr.get_location()` 과 `Where?` 는 해석된 지명(`Korea, Busan` 형식)을 보여 줍니다.
+- **`Where?` 개편** — 전폭 308×104 지도와 2줄 정보 바: 방송국 이름 + km/BRG, `RX Country, City > TX Country, Place`(RODATA ITU→국가 표), 자리가 되면 SFI/Kp.
+- **Quick 메뉴 `Seek`** — 12번째 항목(비트 11). 기존 11개 전부 켬(`0x07FF`)은 `0x0FFF` 로 자동 이전되고 일부만 켠 마스크는 그대로입니다.
+- **문서** — `v2/docs/lua-api.md` 와 애드온 가이드에 새 API, Lua 5.4.7 `LUA_32BITS=1` 수학 함수 주의(`math.atan2` 대신 `math.atan(y, x)`, `pow`/`cosh`/`sinh`/`tanh` 없음), `mr.millis()` 로 만드는 350 ms 더블 클릭 예제(네이티브 `double` 없음, 클릭 즉시 반응 유지)를 추가했습니다.
 
 ## 2.2.4 새 소식
 
@@ -272,7 +284,7 @@ python3 v2/test/host/test_v210_bands.py
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.4 |
+| `main` | FoxClover 2.2.5 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

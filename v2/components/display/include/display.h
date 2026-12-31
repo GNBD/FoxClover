@@ -74,6 +74,16 @@ int display_drain_deferred(void);
 /** @brief 큐가 가득 차 버린 그리기 요청 수 */
 uint32_t display_cmd_dropped(void);
 
+/**
+ * @brief FoxClover 2.2.5: 동기 flush 요청. 소유 태스크가 아닌 쪽에서 부르면
+ *        DOP_FLUSH 를 단조 증가 시퀀스와 함께 큐에 넣고 그 시퀀스를 돌려준다.
+ *        소유 태스크이면 바로 flush 하고 0(기다릴 필요 없음)을 돌려준다.
+ */
+uint32_t display_flush_request(void);
+
+/** @brief display_flush_request() 가 돌려준 시퀀스의 flush 가 끝났는가 */
+bool display_flush_done(uint32_t seq);
+
 /** @brief flush 누계: 횟수, 전송 픽셀 수, 소요 시간(us) */
 void display_stats(uint32_t *flushes, uint32_t *pixels, uint64_t *us);
 void display_stats_reset(void);

@@ -43,6 +43,7 @@ static esp_err_t store_open(nvs_open_mode_t mode, nvs_handle_t *h)
 #define KEY_HICUT    "hicut"
 #define KEY_DECOPT   "decopt"
 #define KEY_QUICK    "quickcfg"
+#define KEY_WXLIST   "wxlist"
 #define KEY_BSTEP    "bandstep"
 #define KEY_BANDMEM  "bandmem"
 #define KEY_MODEMEM  "modemem"
@@ -442,7 +443,7 @@ esp_err_t storage_load_quick(storage_quick_t *out)
     ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
     memset(out, 0, sizeof(*out));
     out->magic = STORAGE_MAGIC_QUICK;
-    out->mask = 0x07FF;
+    out->mask = 0x0FFF;
 
     nvs_handle_t handle;
     esp_err_t err = store_open(NVS_READONLY, &handle);
@@ -456,12 +457,12 @@ esp_err_t storage_load_quick(storage_quick_t *out)
         out->magic != STORAGE_MAGIC_QUICK) {
         memset(out, 0, sizeof(*out));
         out->magic = STORAGE_MAGIC_QUICK;
-        out->mask = 0x07FF;
+        out->mask = 0x0FFF;
         return ESP_ERR_NOT_FOUND;
     }
     out->mask &= 0x7FFF;
     if (out->mask == 0) {
-        out->mask = 0x07FF;
+        out->mask = 0x0FFF;
     }
     return ESP_OK;
 }
@@ -474,6 +475,53 @@ esp_err_t storage_save_quick(const storage_quick_t *in)
     storage_quick_t tmp = *in;
     tmp.magic = STORAGE_MAGIC_QUICK;
     esp_err_t err = nvs_set_blob(handle, KEY_QUICK, &tmp, sizeof(tmp));
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return err;
+}
+
+/* FoxClover 2.2.5: 저장된 날씨 위치 목록 (별도 NVS 키 "wxlist") */
+esp_err_t storage_load_wxlist(storage_wxlist_t *out)
+{
+    ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
+    memset(out, 0, sizeof(*out));
+    out->magic = STORAGE_MAGIC_WXLIST;
+    nvs_handle_t handle;
+    if (store_open(NVS_READONLY, &handle) != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    size_t len = sizeof(*out);
+    esp_err_t err = nvs_get_blob(handle, KEY_WXLIST, out, &len);
+    nvs_close(handle);
+    if (err != ESP_OK || len != sizeof(*out) ||
+        out->magic != STORAGE_MAGIC_WXLIST) {
+        memset(out, 0, sizeof(*out));
+        out->magic = STORAGE_MAGIC_WXLIST;
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (out->count > STORAGE_WX_LOC_MAX) {
+        out->count = STORAGE_WX_LOC_MAX;
+    }
+    for (int i = 0; i < STORAGE_WX_LOC_MAX; ++i) {
+        out->item[i].name[sizeof(out->item[i].name) - 1] = '\0';
+        out->item[i].loc[sizeof(out->item[i].loc) - 1] = '\0';
+    }
+    return ESP_OK;
+}
+
+esp_err_t storage_save_wxlist(const storage_wxlist_t *in)
+{
+    ESP_RETURN_ON_FALSE(in, ESP_ERR_INVALID_ARG, TAG, "null in");
+    nvs_handle_t handle;
+    ESP_RETURN_ON_ERROR(store_open(NVS_READWRITE, &handle), TAG, "nvs open");
+    storage_wxlist_t tmp = *in;
+    tmp.magic = STORAGE_MAGIC_WXLIST;
+    if (tmp.count > STORAGE_WX_LOC_MAX) {
+        tmp.count = STORAGE_WX_LOC_MAX;
+    }
+    esp_err_t err = nvs_set_blob(handle, KEY_WXLIST, &tmp, sizeof(tmp));
     if (err == ESP_OK) {
         err = nvs_commit(handle);
     }

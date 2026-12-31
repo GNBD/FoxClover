@@ -121,7 +121,9 @@ typedef enum {
     HMI_BANDS,
     HMI_BANDS_CONFIRM,
     /* FoxClover 2.2.3: Add-ons > Get Add-ons (catalog downloader screen) */
-    HMI_ADDON_GET
+    HMI_ADDON_GET,
+    /* FoxClover 2.2.5: non-fatal fullscreen error (add-on errors; radio keeps playing) */
+    HMI_ERROR
 } hmi_t;
 
 /* 퀵 메뉴 동작 */

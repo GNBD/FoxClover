@@ -10,6 +10,7 @@
  *   Brightness  live adjust on turn
  *   Band / Mode / Bandwidth / Step / AGC / Squelch / Hi-Cut  open the existing
  *               option sheet and return here when it closes
+ *   Seek        2.2.5: runs the existing SEEK action (same as the menu SEEK)
  *   RDS / De-emphasis  toggle in place
  *
  * Which items appear is controlled by s_quick_mask (bit i = item i on),
@@ -37,14 +38,14 @@
 
 enum {
     QK_VOL = 0, QK_BRT, QK_BAND, QK_MODE, QK_BW, QK_STEP,
-    QK_AGC, QK_SQUELCH, QK_RDS, QK_DEEMPH, QK_HICUT,
+    QK_AGC, QK_SQUELCH, QK_RDS, QK_DEEMPH, QK_HICUT, QK_SEEK,
     QK_COUNT
 };
 
 typedef struct {
     const char *label;
-    uint8_t kind;      /* 0=live value, 1=option sheet, 2=toggle */
-    uint8_t arg;       /* RM_* for option/toggle */
+    uint8_t kind;      /* 0=live value, 1=option sheet, 2=toggle, 3=action */
+    uint8_t arg;       /* RM_* for option/toggle/action */
 } qitem_t;
 
 static const qitem_t s_items[QK_COUNT] = {
@@ -59,6 +60,8 @@ static const qitem_t s_items[QK_COUNT] = {
     { "RDS",          2, RM_RDS },
     { "De-emphasis",  2, RM_DEEMPH },
     { "Hi-Cut",       1, RM_HICUT },
+    /* 2.2.5: 12th item (bit 11 = 0x0800) - runs the same action as the menu */
+    { "Seek",         3, RM_SEEK },
 };
 
 #define QK_ALL_MASK   STATE_QK_ALL
@@ -356,6 +359,14 @@ void quick_press(void)
             opt_apply(HMI_MENU, RM_DEEMPH, s_deemph_75 ? 0 : 1);
         }
         quick_draw();
+        return;
+    }
+    if (it->kind == 3) {
+        /* 2.2.5: 단축 동작(Seek) — 메뉴와 똑같은 기존 동작을 실행한다.
+           menu_action_id(RM_SEEK) 가 page_radio() 로 퀵 팝업을 닫고
+           HMI_SEEK + s_ui.seek_mode 로 전환한다. */
+        s_q_edit = false;
+        menu_action_id(it->arg);
         return;
     }
     /* 옵션 시트는 메인 화면 위에 뜬다. 시트가 닫히면 quick_redraw 로

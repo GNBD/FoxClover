@@ -3,16 +3,23 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Extras > Where?  — compact offline DX map (320x170)
+ * Extras > Where?  — full-width offline DX map (320x170)
  *
- *   map box (x 6..212, y 20..120):
+ *   top bar                    : y 0..16 (fixed, common)
+ *   map box (x 6..314, y 19..123, 308x104):
  *     - coarse continent outlines (offline, equirectangular)
  *     - day/night terminator curve (solar declination + subsolar longitude)
  *     - great-circle arc receiver -> matched EiBi transmitter site
  *     - receiver marker (accent) and transmitter marker (secondary accent)
- *   right column (x 218..314):
- *     - station / ITU + site code, distance (km) and bearing (deg)
- *     - NOAA SFI / Kp strip
+ *   bottom info bar (x 6..314, y 124..154, 308 px, 2 rows):
+ *     row 1: station name (SMALL, truncated) + km / BRG
+ *     row 2: RX "Country, City" (resolved weather place, never "AUTO")
+ *            > TX "Country, Place" (RODATA ITU country table, falls back
+ *            to "<ITU> <site>") + SFI/Kp when it fits cleanly
+ *   hint line                  : y 160..170
+ *
+ * Auto-adapts to all 4 themes (UI_BG / UI_PANEL / UI_LINE / UI_ACC /
+ * UI_ACC_HI / UI_ACCENT_ALT / UI_FG / UI_MUTED / UI_WARN).
  *
  * Offline-safe: without a matching EiBi database entry the screen still draws
  * the map, the grey line and cached SFI/Kp, with a NO MATCH note.
@@ -21,6 +28,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <ctype.h>
 #include <stdlib.h>
 #include <math.h>
@@ -36,12 +44,15 @@
 #include "weather.h"
 #include "dx_math.h"
 #include "ui_where_sites.h"
+#include "ui_where_itu.h"
 #include "lang.h"
 
 #define WX_X 6
-#define WX_Y 20
-#define WX_W 206
-#define WX_H 100
+#define WX_Y 19
+#define WX_W 308
+#define WX_H 104
+#define INFO_Y 124
+#define INFO_H 30
 
 static eibi_entry_t s_ent[8];
 static int s_ent_n;
@@ -150,8 +161,10 @@ static void draw_map_lines(void)
             int dlon = lon2 - lon1;
             if (dlon > 180) { lon2 -= 360; }
             if (dlon < -180) { lon2 += 360; }
-            display_draw_line((int16_t)map_x((float)lon1), (int16_t)map_y((float)lat1),
-                              (int16_t)map_x((float)lon2), (int16_t)map_y((float)lat2),
+            display_draw_line((int16_t)map_x((float)lon1),
+                              (int16_t)map_y((float)lat1),
+                              (int16_t)map_x((float)lon2),
+                              (int16_t)map_y((float)lat2),
                               UI_LINE);
         }
     }
@@ -177,6 +190,58 @@ static void draw_terminator(double subsolar_lon, double decl)
     }
 }
 
+/* Row 2 of the info bar: RX place > TX place (+ SFI/Kp when it fits). */
+static void draw_route_row(int y, const char *rx_place, const char *tx_label)
+{
+    const int x0 = 12;
+    const int xr = 306;
+    const int avail = xr - x0;
+    char rxs[56], txs[72], sfi[32];
+    snprintf(rxs, sizeof(rxs), "RX %s", (rx_place && rx_place[0]) ? rx_place
+                                                                 : "SEOUL");
+    snprintf(txs, sizeof(txs), "TX %s",
+             (tx_label && tx_label[0]) ? tx_label : "--");
+    solar_sfi_kp_line(sfi, sizeof(sfi));
+
+    int sfiw = (int)display_text_width(sfi, DISPLAY_FONT_TINY);
+    int comb = avail;
+    bool with_sfi = false;
+    if (sfiw + 10 + 130 <= avail) {
+        comb = avail - sfiw - 10;
+        with_sfi = true;
+    }
+    int arroww = (int)display_text_width(" > ", DISPLAY_FONT_TINY);
+    char rxb[56], txb[72];
+    fit_text(rxb, sizeof(rxb), rxs, DISPLAY_FONT_TINY, comb);
+    int rw = (int)display_text_width(rxb, DISPLAY_FONT_TINY);
+    int txw = comb - rw - arroww;
+    if (txw < 70) {
+        /* give TX more room, shrink RX */
+        txw = (comb > 90) ? 70 : (comb - arroww - 12);
+        if (txw < 12) {
+            txw = 12;
+        }
+        fit_text(rxb, sizeof(rxb), rxs, DISPLAY_FONT_TINY,
+                 comb - txw - arroww);
+        rw = (int)display_text_width(rxb, DISPLAY_FONT_TINY);
+        txw = comb - rw - arroww;
+    }
+    fit_text(txb, sizeof(txb), txs, DISPLAY_FONT_TINY, txw > 0 ? txw : 0);
+    int cx = x0;
+    display_draw_text((int16_t)cx, (int16_t)y, rxb, DISPLAY_FONT_TINY,
+                      UI_ACC_HI, UI_PANEL, DISPLAY_DATUM_TL);
+    cx += rw;
+    display_draw_text((int16_t)cx, (int16_t)y, " > ", DISPLAY_FONT_TINY,
+                      UI_MUTED, UI_PANEL, DISPLAY_DATUM_TL);
+    cx += arroww;
+    display_draw_text((int16_t)cx, (int16_t)y, txb, DISPLAY_FONT_TINY,
+                      UI_FG, UI_PANEL, DISPLAY_DATUM_TL);
+    if (with_sfi) {
+        display_draw_text((int16_t)xr, (int16_t)y, sfi, DISPLAY_FONT_TINY,
+                          UI_ACC_HI, UI_PANEL, DISPLAY_DATUM_TR);
+    }
+}
+
 void ui_draw_where(int cursor, int count, const char *name, int matched,
                    const char *place, float tx_lat, float tx_lon,
                    int have_tx, int dirty)
@@ -192,7 +257,7 @@ void ui_draw_where(int cursor, int count, const char *name, int matched,
     }
     ui_topbar_draw(tr("Where?"), right[0] ? right : (const char *)tr("DX map"));
 
-    /* ---- 지도 상자 ---- */
+    /* ---- 지도 상자 (전폭 308 x 104) ---- */
     display_fill_round_rect(WX_X, WX_Y, WX_W, WX_H, 8, UI_PANEL);
     display_draw_round_rect(WX_X, WX_Y, WX_W, WX_H, 8, UI_LINE);
     display_set_clip(WX_X + 1, WX_Y + 1, WX_W - 2, WX_H - 2);
@@ -259,68 +324,92 @@ void ui_draw_where(int cursor, int count, const char *name, int matched,
     display_draw_text(WX_X + 4, WX_Y + WX_H - 11, tr("grey line"),
                       DISPLAY_FONT_TINY, UI_WARN, UI_PANEL, DISPLAY_DATUM_TL);
 
-    /* ---- 오른쪽 정보 ---- */
-    int rx0 = 218;
-    int maxw = UI_W - rx0 - 6;
-    char line[64];
-    if (matched && name && name[0]) {
-        fit_text(line, sizeof(line), name, DISPLAY_FONT_SMALL, maxw);
-        display_draw_text((int16_t)rx0, 22, line, DISPLAY_FONT_SMALL, UI_ACC_HI,
-                          UI_BG, DISPLAY_DATUM_TL);
-        if (s_ent_n > 0 && s_cur >= 0 && s_cur < s_ent_n) {
-            const eibi_entry_t *e = &s_ent[s_cur];
-            snprintf(line, sizeof(line), "%s %s", e->itu, e->site);
-            display_draw_text((int16_t)rx0, 40, line, DISPLAY_FONT_TINY,
-                              UI_MUTED, UI_BG, DISPLAY_DATUM_TL);
+    /* ---- 하단 정보 바 (전폭 308, 2줄) ---- */
+    panel(6, INFO_Y, 308, INFO_H, 8, UI_PANEL, UI_LINE);
+    int r1y = INFO_Y + 1;              /* SMALL row: 125..141 */
+    int r2y = INFO_Y + 17;             /* TINY row : 141..151 */
+
+    char tx_label[64] = "";
+    const eibi_entry_t *ent = NULL;
+    if (matched && s_ent_n > 0 && s_cur >= 0 && s_cur < s_ent_n) {
+        ent = &s_ent[s_cur];
+        const where_site_t *st = site_lookup(ent->itu, ent->site);
+        const char *ctry = where_itu_country(ent->itu);
+        if (ctry && st) {
+            snprintf(tx_label, sizeof(tx_label), "%s, %s", ctry, st->place);
+        } else if (ctry) {
+            snprintf(tx_label, sizeof(tx_label), "%s %s", ctry, ent->site);
+        } else if (st) {
+            snprintf(tx_label, sizeof(tx_label), "%s %s", ent->itu, st->place);
+        } else {
+            snprintf(tx_label, sizeof(tx_label), "%s %s", ent->itu, ent->site);
         }
+    }
+
+    if (matched && name && name[0]) {
+        /* row 1: station name (SMALL, truncated) + km / BRG */
+        char kb[16] = "", bb[16] = "";
+        int rightw = 0;
         if (have_tx) {
             double km = dx_gc_distance_km((double)rx_lat, (double)rx_lon,
                                           (double)tx_lat, (double)tx_lon);
             double brg = dx_gc_bearing_deg((double)rx_lat, (double)rx_lon,
                                            (double)tx_lat, (double)tx_lon);
-            snprintf(line, sizeof(line), "%.0f km", km);
-            display_draw_text((int16_t)rx0, 54, line, DISPLAY_FONT_TINY, UI_FG,
-                              UI_BG, DISPLAY_DATUM_TL);
-            snprintf(line, sizeof(line), "BRG %.0f deg", brg);
-            display_draw_text((int16_t)rx0, 66, line, DISPLAY_FONT_TINY, UI_FG,
-                              UI_BG, DISPLAY_DATUM_TL);
+            snprintf(kb, sizeof(kb), "%.0f km", km);
+            snprintf(bb, sizeof(bb), "BRG %.0f", brg);
+            rightw = (int)display_text_width(kb, DISPLAY_FONT_SMALL) +
+                     (int)display_text_width(bb, DISPLAY_FONT_SMALL) + 14;
         } else {
-            display_draw_text((int16_t)rx0, 54, tr("no coordinates"),
-                              DISPLAY_FONT_TINY, UI_MUTED, UI_BG,
+            rightw = (int)display_text_width(tr("no coordinates"),
+                                             DISPLAY_FONT_SMALL) + 6;
+        }
+        int namew = 306 - 12 - rightw - 4;
+        if (namew < 60) {
+            namew = 60;
+        }
+        char nb[48];
+        fit_text(nb, sizeof(nb), name, DISPLAY_FONT_SMALL, namew);
+        display_draw_text(12, (int16_t)r1y, nb, DISPLAY_FONT_SMALL, UI_ACC_HI,
+                          UI_PANEL, DISPLAY_DATUM_TL);
+        if (have_tx) {
+            int bw = (int)display_text_width(bb, DISPLAY_FONT_SMALL);
+            int kw = (int)display_text_width(kb, DISPLAY_FONT_SMALL);
+            display_draw_text((int16_t)(306 - bw), (int16_t)r1y, bb,
+                              DISPLAY_FONT_SMALL, UI_FG, UI_PANEL,
                               DISPLAY_DATUM_TL);
+            display_draw_text((int16_t)(306 - bw - kw - 10), (int16_t)r1y, kb,
+                              DISPLAY_FONT_SMALL, UI_FG, UI_PANEL,
+                              DISPLAY_DATUM_TL);
+        } else {
+            char nc[24];
+            fit_text(nc, sizeof(nc), tr("no coordinates"), DISPLAY_FONT_SMALL,
+                     120);
+            display_draw_text(306, (int16_t)r1y, nc, DISPLAY_FONT_SMALL,
+                              UI_MUTED, UI_PANEL, DISPLAY_DATUM_TR);
         }
     } else {
         /* 구버전 EiBi DB(v2 형식 등)는 읽지 않는다: "No station match" 로
            오해하게 두지 말고 재다운로드를 안내한다. */
         bool old_db = eibi_db_old();
-        fit_text(line, sizeof(line),
+        char nb[48];
+        fit_text(nb, sizeof(nb),
                  old_db ? tr("OLD DB - DOWNLOAD AGAIN")
                         : tr("No station match"),
-                 DISPLAY_FONT_SMALL, maxw);
-        display_draw_text((int16_t)rx0, 22, line, DISPLAY_FONT_SMALL,
-                          old_db ? UI_WARN : UI_MUTED, UI_BG,
+                 DISPLAY_FONT_SMALL, 212);
+        display_draw_text(12, (int16_t)r1y, nb, DISPLAY_FONT_SMALL,
+                          old_db ? UI_WARN : UI_MUTED, UI_PANEL,
                           DISPLAY_DATUM_TL);
-        snprintf(line, sizeof(line), "%u kHz", (unsigned)(s_ui.freq_hz / 1000));
-        display_draw_text((int16_t)rx0, 40, line, DISPLAY_FONT_TINY, UI_MUTED,
-                          UI_BG, DISPLAY_DATUM_TL);
+        char kb[16];
+        snprintf(kb, sizeof(kb), "%u kHz", (unsigned)(s_ui.freq_hz / 1000));
+        display_draw_text(306, (int16_t)r1y, kb, DISPLAY_FONT_SMALL, UI_MUTED,
+                          UI_PANEL, DISPLAY_DATUM_TR);
     }
 
-    /* 위치 이름 */
-    if (place && place[0]) {
-        fit_text(line, sizeof(line), place, DISPLAY_FONT_TINY, maxw);
-        display_draw_text((int16_t)rx0, 88, line, DISPLAY_FONT_TINY, UI_MUTED,
-                          UI_BG, DISPLAY_DATUM_TL);
-    }
-
-    /* NOAA SFI / Kp 스트립 */
-    solar_sfi_kp_line(line, sizeof(line));
-    display_fill_round_rect((int16_t)rx0, 104, (uint16_t)maxw, 14, 6,
-                            UI_PANEL);
-    display_draw_text((int16_t)(rx0 + 4), 107, line, DISPLAY_FONT_TINY,
-                      UI_ACC_HI, UI_PANEL, DISPLAY_DATUM_TL);
+    /* row 2: RX Country, City > TX Country, Place (+ SFI/Kp if it fits) */
+    draw_route_row(r2y, place, matched ? tx_label : "--");
 
     /* 하단 안내 */
-    display_draw_text(UI_W / 2, UI_H - 10,
+    display_draw_text((int16_t)(UI_W / 2), UI_H - 10,
                       tr("turn: station   press: refresh   hold: back"),
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
@@ -344,7 +433,8 @@ void where_redraw(void)
             have_tx = 1;
         }
     }
-    ui_draw_where(s_cur, s_ent_n, name, matched, s_weather_location, tlat,
+    /* 수신지 라벨은 해석된 "Country, City" (원시 "AUTO" 를 보여 주지 않는다) */
+    ui_draw_where(s_cur, s_ent_n, name, matched, weather_place(), tlat,
                   tlon, have_tx, 0);
 }
 

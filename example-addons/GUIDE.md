@@ -1,15 +1,18 @@
-# FoxClover Add-on Development Guide — Rules & Real Pitfalls (v2.2.2)
+# FoxClover Add-on Development Guide — Rules & Real Pitfalls (v2.2.5)
 
-Practical rules for Lua add-ons that run reliably on **FoxClover v2.2.2**. Every limit below was checked against the current firmware source (`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`) and [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
+Practical rules for Lua add-ons that run reliably on **FoxClover v2.2.5**. Every limit below was checked against the current firmware source (`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`) and [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
 
-## 1. Display command queue: 512 commands in 2.2.2 (192 in 2.2.1) — batch, don't redraw everything
+## 1. Display command queue: 2048 commands / 16,384 chars in 2.2.5 (512 / 8,192 in 2.2.2, 192 in 2.2.1) — batch, don't redraw everything
 
 An add-on task does not own the screen. Every draw call (`mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.scroll_rect`, `mr.flush`) is pushed into a display command queue (`v2/components/display/display.cpp`). The UI task drains that queue separately.
 
-- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` commands, `DISPLAY_TEXT_MAX = 8,192` text bytes, both in PSRAM.
+- **FoxClover 2.2.5:** `DISPLAY_CMD_MAX = 2048` commands, `DISPLAY_TEXT_MAX = 16,384` text bytes, both in PSRAM (0 B internal RAM).
+- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` commands, `DISPLAY_TEXT_MAX = 8,192` text bytes.
 - **FoxClover 2.2.1:** `DISPLAY_CMD_MAX = 192` commands, `DISPLAY_TEXT_MAX = 3072` text bytes.
 
 If more commands are waiting than the queue holds, the overflow is **dropped silently** (`s_cmd_dropped++`). On screen that looks like dashed or missing lines, text that never appears, partial frames, and lag.
+
+**2.2.5 diagnostics:** `mr.disp_dropped()` returns how many draw requests have been dropped so far — a waterfall/spectrum add-on can poll it and slow its frame rate or redraw fewer cells when it grows. `mr.flush(true)` (sync flush) waits until everything queued before it has actually reached the panel (at most **150 ms**, bails out on an exit request) and returns `true` (flushed) / `false` (timeout or exit). Plain `mr.flush()` is still the immediate async call.
 
 **Three real-world rules (found in third-party add-on testing):**
 
@@ -92,7 +95,8 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 - `max` is the body cap: **default 4,096 bytes**, clamped to 64..**65,536 bytes (64 KiB)** in **2.2.2** (it was 16,384 bytes in 2.2.1). The response buffer is allocated in PSRAM on call and freed before returning. A larger response is truncated, so JSON over 64 KB will not parse as one object. Ask for only what you need (`mr.http_get(url, 512)`) or choose endpoints with smaller payloads.
 - The HTTP client's `timeout_ms` is **10,000 ms (10 s)** in **2.2.2** (it was 8,000 ms in 2.2.1) — an inactivity/read wait, not a total-duration cap. A server that stays silent for 10 s fails with a short reason; up to 3 redirects (301/302/303/307/308) are followed.
 - Network needs Wi-Fi: put `-- @wifi` at the top of the file (or call `mr.wifi_on()`). In add-on mode Wi-Fi is off by default, and `http_get` returns `nil, "Wi-Fi is off"` when it is not up.
-- `/flash` is **read-only from Lua**: `mr.fs_write`, `mr.fs_append`, `mr.fs_remove` and `mr.fs_mkdir` always return `nil, "read-only add-on"`. Add-ons cannot persist CSV or config files; keep state in RAM for the run. Upload files through the Web UI **Files** tab / `/api/files`. `mr.fs_read()` returns up to **128 KiB** in 2.2.2 (64 KiB in 2.2.1).
+- `/flash` is **read-only from Lua**: `mr.fs_write`, `mr.fs_append`, `mr.fs_remove` and `mr.fs_mkdir` always return `nil, "read-only add-on"`. Upload files through the Web UI **Files** tab / `/api/files`. `mr.fs_read()` returns up to **128 KiB** in 2.2.2 (64 KiB in 2.2.1).
+- **2.2.5 per-add-on store (no Root needed):** `mr.store_get(key[, default])` / `mr.store_set(key, val)` (`nil` value deletes the key). The only file is `/flash/addons/.data/<file stem>.kv`, isolated to that add-on (sanitized stem; no path traversal, no cross add-on access). Caps: **4096 B** total per add-on, key 32 B (`[A-Za-z0-9_.-]`), value 256 B. Strings, numbers and booleans are supported; while running the state lives in PSRAM and is flushed to flash **once on add-on exit only when something changed**.
 
 ## 4. `mr.set_band(i)` raises an error; prefer string mode names
 
@@ -141,7 +145,7 @@ if r.valid then draw_bar(r.rssi, r.snr) end
 - **ADC2 test sampler (Root only, EXPERIMENTAL / UNVERIFIED on hardware — theory test only).** `mr.adc_sample(pin[, count, rate_hz])` in 2.2.2 reads raw ADC2 samples on GPIO 11..14 (`GPIO11 = ADC2_CH0`). `count` 16..1024, `rate_hz` 100..20000 (clamped, at most ~1 s). ADC2 is shared with the Wi-Fi radio, so with Wi-Fi active it refuses with `nil, "wifi active (ADC2 conflict)"`; turn Wi-Fi off (or don't use `-- @wifi`) first. Hardware timing and accuracy have not been verified on a device yet.
 - **Unknown sources.** Anyone installing a third-party `.lua` must first turn on **Add-ons → Add-on Settings → Unknown sources**. While it is off, the add-on is blocked with `Unknown sources is off`. Root is not required for these examples; Root-only calls return `nil, "root required: <api>"` without stopping the script.
 - **No personal data in shared scripts.** Never hardcode your own GPS coordinates, addresses or callsigns in an add-on you publish. Put a clearly marked constant at the top (as `fox_weather_dx.lua` does with its default Seoul `LAT` / `LON`) so each user sets their own location. In 2.2.2, `mr.get_location()` returns `{ lat, lon, name }` from the radio's stored weather/location setting so scripts don't need a hardcoded default at all.
-- **Exit cleanly.** Handle `"long"` in the input loop (or return from the script) and wrap risky calls in `pcall`. A failing add-on shows the first error line on an `ADD-ON ERROR` card and returns to the radio instead of rebooting. In 2.2.2 that card stays on screen until you press the button (click or long press) — it no longer auto-closes after 1.8 s. Restoring radio state (frequency, mute) is your script's job.
+- **Exit cleanly.** Handle `"long"` in the input loop (or return from the script) and wrap risky calls in `pcall`. A failing add-on shows a **non-fatal fullscreen error screen** (black background, red `! ERROR !` / `ADD-ON ERROR`, white wrapped message up to 160 B in 6 lines, muted `Press button to close`) instead of rebooting. Since **2.2.5** the radio audio keeps playing, the screen never auto-closes, and only a fresh button press (click or long press) returns to the radio screen; the old 0.6 s toast (clipped to 39 chars) is no longer used for errors. Restoring radio state (frequency, mute) is your script's job.
 - **Saving settings in 2.2.2.** While an add-on runs, transient tuning calls (`mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol`, …) no longer trigger automatic NVS saves (protected flash lifetime; no `SAVE` chip over the add-on screen). Only explicit `mr.save_settings()` and `mr.preset_save()` save during an add-on; automatic saving resumes after the add-on ends.
 
 ## 8. New APIs in 2.2.2 — all 7 at a glance
@@ -157,6 +161,64 @@ Seven Lua APIs were added in **FoxClover 2.2.2**. Full argument and return specs
 | `mr.get_location()` | `{ lat=, lon=, name= }` | Stored weather/location setting: `"lat,lon"` as-is, a city name with its last resolved coordinates, or the neutral Seoul default when empty |
 | `mr.get_solar()` | `{ sfi=, kp=, r=, s=, g=, pm10=, pm25=, ok= }` | Cached space-weather and air-quality values only — **never turns on Wi-Fi or starts a fetch**. `ok` is `true` only when SFI or Kp is present; missing fields are `0` |
 | `mr.adc_sample(pin[, count, rate_hz])` | `{ pin=, count=, rate_hz=, samples={ ... } }` or `nil, reason` | **Root only, EXPERIMENTAL / UNVERIFIED on hardware (theory test only)**. Raw 12-bit ADC2 samples on GPIO `11..14` (ADC2_CH0..3). `count` 16..1024, `rate_hz` 100..20000 (clamped, at most ~1 s total; defaults 256 samples at 8000 Hz). Refuses with `nil, "wifi active (ADC2 conflict)"` while Wi-Fi is active |
+
+## 9. New and changed APIs in 2.2.5 — at a glance
+
+What changed for Lua in **FoxClover 2.2.5**. Full argument and return specs live in [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
+
+| API | Returns | In one line |
+|---|---|---|
+| `mr.store_get(key[, default])` | value, or `default`/`nil` | **No Root needed.** Per-add-on isolated store read (string, number, boolean). Missing key returns `default` (or `nil`); bad key returns `nil, "invalid key"` |
+| `mr.store_set(key, val)` | `true` or `nil, reason` | **No Root needed.** Store a value; `val == nil` deletes the key. Caps: 4096 B total / key 32 B / value 256 B; over cap gives `nil, "store full"` or `nil, "value too large"`. Flushed once on exit only when dirty |
+| `mr.disp_dropped()` | integer | Draw requests dropped because the display command queue was full |
+| `mr.flush([sync])` | nothing, or `true`/`false` | Default is async (same as before). With `true`, waits up to 150 ms for queued commands to reach the panel and returns whether they did |
+| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | bool, or `nil, reason` | **Root only since 2.2.5** — without Root it returns `nil, "root required: i2s_setup"` |
+
+- **`audio_stream` note:** 2.2.5 removed the 9,216 B stack buffer (`int32 tmp[1152*2]`) from the stream task and scales volume in place inside `int16 pcm[]` (the stereo path also no longer reads `int32` words as `int16`, which corrupted the sound). Decoding to an external I2S DAC has not been verified on hardware yet — start with a low volume.
+- **`Weather` 4 pages / IP auto-location:** the Weather app now has `NOW`, `7-DAY`, `SPACE / DX` and `LOCATIONS` pages. When the location setting is empty or `AUTO`, a background task resolves country/city/coordinates with a keyless IP geolocation API (`ipwho.is`, fallback `get.geojs.io`; neutral Seoul fallback when offline). Up to 10 saved locations live in the new NVS key `wxlist`. `mr.get_location()` returns the resolved city name and coordinates when the setting is `AUTO`, and the `Where?` screen shows `RX Country, City > TX Country, Place`.
+
+## 10. Double-click (350 ms) and Lua 5.4.7 · `LUA_32BITS=1` notes
+
+### 10.1 Build double-click yourself with `mr.millis()`
+
+The encoder button only reports `left`, `right`, `click` and `long`. A native `double` event was **deliberately left out** so the short click stays instant. If your add-on wants a double click, make one from timestamps:
+
+```lua
+-- double click: two "click" events on the same frequency within 350 ms
+local last_click = -100000
+local last_x = -1
+
+local function poll_double()
+  local ev = mr.poll_input()
+  if ev == "click" then
+    local t = mr.millis()
+    local x = mr.get_freq() / 1000
+    if last_x == x and (t - last_click) <= 350 then
+      last_click = -100000        -- consume the second click
+      return true
+    end
+    last_click = t                -- first click: do the normal click action here
+    last_x = x
+  end
+  return false
+end
+```
+
+`mr.millis()` is milliseconds since boot and wraps after about 49.7 days, so always compare the **difference** as `(t - last) <= 350`. Keep calling `mr.poll_input()` from your `mr.sleep(10)`..`mr.sleep(20)` loop so no input is lost.
+
+### 10.2 Lua 5.4.7 · `LUA_32BITS=1` — math functions that are not there
+
+The firmware runs Lua 5.4.7 built with `LUA_32BITS=1` (32-bit integers, float numbers). Only `base`, `table`, `string`, `math` and `utf8` are open, and `LUA_COMPAT_MATHLIB` is off, so the old compatibility functions are missing:
+
+| Available | Not available | Use instead |
+|---|---|---|
+| `math.atan(y, x)` | `math.atan2` | `math.atan(y, x)` — the two-argument `atan` equals `atan2` |
+| `math.exp`, `math.log`, `math.sqrt`, `math.floor`, `math.fmod`, `math.abs`, `math.sin/cos/tan` | `math.pow`, `math.cosh`, `math.sinh`, `math.tanh`, `math.log10` | `x ^ y`, hand-written exponentials |
+
+```lua
+local b = math.atan(dy, dx)   -- good (math.atan2 is nil)
+local r = x ^ 2               -- instead of math.pow
+```
 
 ## Reference
 

@@ -170,12 +170,22 @@ void keypad_act(void)
             while (e > p && e[-1] == ' ') {
                 *--e = '\0';
             }
+            /* 2.2.5: 빈 칸은 AUTO (IP 자동 위치). 입력한 도시/좌표는
+               저장된 위치 목록(wxlist)에도 함께 넣는다 (최대 10개). */
             snprintf(s_weather_location, sizeof(s_weather_location), "%s",
-                     p[0] ? p : "SEOUL");
+                     p[0] ? p : "AUTO");
             storage_save_weather_location(s_weather_location);
-            s_weather_mode = 1;
-            weather_set_mode(1);
+            if (p[0]) {
+                weather_list_add(p, p);
+                s_weather_mode = 1;
+            } else {
+                s_weather_mode = 0;
+            }
+            weather_set_mode(s_weather_mode);
             weather_location_changed();
+            if (!p[0]) {
+                weather_geo_redetect();
+            }
             mark_change();
             weather_open();
             return;

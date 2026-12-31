@@ -290,7 +290,7 @@ void restore_settings(const storage_settings_t *cfg)
     {
         storage_quick_t qcfg;
         storage_load_quick(&qcfg);
-        /* v1 4개 퀵 기본값(0x000F)은 새 11개 목록의 '전부 켬'으로 이전 */
+        /* v1 4개 퀵 기본값(0x000F)·11개 전부 켬(0x07FF)은 새 12개 목록의 '전부 켬'으로 이전 */
         s_quick_mask = state_quick_mask_migrate(qcfg.mask);
     }
     {

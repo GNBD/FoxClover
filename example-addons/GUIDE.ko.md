@@ -1,15 +1,18 @@
-# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.2)
+# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.5)
 
-**FoxClover v2.2.2**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다.
+**FoxClover v2.2.5**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다.
 
-## 1. 화면 명령 큐: 2.2.2는 512개 (2.2.1은 192개) — 한 번에 모아 그리고 전체 재그리기는 피하세요
+## 1. 화면 명령 큐: 2.2.5는 2048개 / 16,384자 (2.2.2는 512개 / 8,192자, 2.2.1은 192개) — 한 번에 모아 그리고 전체 재그리기는 피하세요
 
 애드온 태스크는 화면을 직접 소유하지 않습니다. `mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.scroll_rect`, `mr.flush` 같은 모든 그리기 호출은 화면 명령 큐(`v2/components/display/display.cpp`)에 쌓이고, UI 태스크가 따로 꺼내 그립니다.
 
-- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` 명령, `DISPLAY_TEXT_MAX = 8,192` 글자 바이트 — 둘 다 PSRAM.
+- **FoxClover 2.2.5:** `DISPLAY_CMD_MAX = 2048` 명령, `DISPLAY_TEXT_MAX = 16,384` 글자 바이트 — 둘 다 PSRAM (내부 RAM 0 B).
+- **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` 명령, `DISPLAY_TEXT_MAX = 8,192` 글자 바이트.
 - **FoxClover 2.2.1:** `DISPLAY_CMD_MAX = 192` 명령, `DISPLAY_TEXT_MAX = 3072` 글자 바이트.
 
 한 번에 큐 크기를 넘게 쌓이면 초과분은 **아무 안내 없이 버려집니다**(`s_cmd_dropped++`). 화면에는 점선처럼 끊긴 선, 사라진 글자, 덜 그려진 프레임, 느려짐으로 나타납니다.
+
+**2.2.5 진단 도구:** `mr.disp_dropped()` 가 지금까지 버려진 그리기 요청 수를 돌려줍니다. 워터폴·스펙트럼처럼 자주 그리는 애드온은 이 값이 늘면 프레임 간격을 늘리거나 다시 그리는 칸을 줄이세요. 그리고 `mr.flush(true)`(동기 flush)는 이 호출 전에 쌓인 명령이 실제로 패널까지 나갈 때까지 최대 **150 ms** 기다린 뒤 `true`(끝까지 전송) / `false`(시간 초과 또는 종료 요청)를 돌려줍니다 — 화면을 바꾼 직후 바로 다음 화면을 그리기 전에 유용합니다. 인자 없는 `mr.flush()` 는 지금까지처럼 즉시 반환하는 비동기입니다.
 
 **서드파티 애드온 실기 테스트에서 나온 세 가지 규칙:**
 
@@ -93,6 +96,7 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 - HTTP 클라이언트의 `timeout_ms`는 **10,000 ms(10초)**로 — **2.2.2** 기준이며 2.2.1에서는 8,000 ms였습니다. 전체 전송 시간이 아니라 데이터가 끊긴 뒤 기다리는 시간(비활동 타임아웃)입니다. 10초 동안 응답이 없으면 짧은 사유와 함께 실패합니다. 리다이렉트(301/302/303/307/308)는 최대 3회 따라갑니다.
 - 네트워크를 쓰려면 Wi-Fi가 필요합니다. 파일 맨 위에 `-- @wifi`를 두거나 `mr.wifi_on()`을 부르세요. 애드온 모드에서는 Wi-Fi가 기본으로 꺼져 있고, 꺼져 있으면 `http_get`은 `nil, "Wi-Fi is off"`를 돌려줍니다.
 - `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다. `mr.fs_read()`는 2.2.2에서 최대 **128 KiB**(2.2.1은 64 KiB)를 돌려줍니다.
+- **2.2.5 애드온별 저장소:** `/flash` 읽기 전용은 그대로지만, Root 없이도 자기만의 작은 키/값 저장소를 쓸 수 있습니다 — `mr.store_get(key[, default])` / `mr.store_set(key, val)`(값이 `nil` 이면 키 삭제). 파일은 `/flash/addons/.data/<파일명>.kv` 하나이고 다른 애드온·다른 경로에는 닿지 않습니다. 한도는 애드온당 **4096 B**, 키 32 B(`[A-Za-z0-9_.-]`), 값 256 B. 문자열·숫자·불리언을 지원하고, 실행 중에는 PSRAM 에만 들고 있다가 **애드온이 끝날 때 바뀐 경우에만 한 번** 플래시에 씁니다.
 
 ## 4. `mr.set_band(i)`는 오류를 내고, 모드는 문자열 이름을 쓰세요
 
@@ -141,7 +145,7 @@ if r.valid then draw_bar(r.rssi, r.snr) end
 - **ADC2 테스트 샘플러 (Root 전용, EXPERIMENTAL / UNVERIFIED — 이론·호스트 테스트만).** 2.2.2의 `mr.adc_sample(pin[, count, rate_hz])`는 GPIO 11~14(`GPIO11 = ADC2_CH0`)에서 12비트 ADC2 원시값을 읽습니다. `count` 16~1024, `rate_hz` 100~20000(자동 클램프, 최대 약 1초). ADC2는 Wi-Fi 무선과 공유하므로 Wi-Fi가 켜져 있으면 `nil, "wifi active (ADC2 conflict)"`로 거부합니다. Wi-Fi를 끄거나 `-- @wifi`를 쓰지 않는 상태에서만 시도하세요. 실기 타이밍·정확도는 아직 검증되지 않았습니다.
 - **출처 불명 허용.** 서드파티 `.lua`를 받아 쓰는 사람은 먼저 **애드온 → 애드온 설정 → 출처 불명 허용**을 켜야 합니다. 꺼져 있으면 `Unknown sources is off` 안내와 함께 차단됩니다. 예제들은 Root가 필요 없고, Root 전용 API는 스크립트를 멈추지 않고 `nil, "root required: <api>"`를 돌려줍니다.
 - **공유 스크립트에 개인 정보를 넣지 마세요.** 공개하는 애드온에 자신의 GPS 좌표·주소·호출부호를 박아 두지 마세요. `fox_weather_dx.lua`처럼 파일 위쪽에 표시가 분명한 상수(기본 서울 `LAT` / `LON`)로 두어 각 사용자가 자기 위치를 넣게 하세요. 2.2.2에는 라디오에 저장된 날씨/위치 설정을 돌려주는 `mr.get_location()`(`{ lat, lon, name }`)이 있어 하드코딩 기본값 자체를 없앨 수 있습니다.
-- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요. 실패한 애드온은 재부팅 없이 `ADD-ON ERROR` 카드에 첫 오류 줄을 보여 주고 라디오로 돌아옵니다. 2.2.2에서는 이 카드가 저절로 사라지지 않고 사용자가 버튼을 눌러야(짧게/길게) 닫힙니다(1.8초 자동 종료 없음). 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
+- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요. 실패한 애드온은 재부팅 없이 **비치명 전체 화면 오류 화면**(검은 배경, 빨간 `! ERROR !` / `ADD-ON ERROR`, 흰 줄바꿈 메시지 최대 160 B·6줄, 회색 `Press button to close`)을 띄웁니다. **2.2.5**부터 이 화면은 라디오 소리를 그대로 두고, 자동으로 사라지지 않으며 새 버튼 입력(짧게/길게)으로만 닫힙니다. 예전의 0.6초 토스트(39자 잘림)는 더 이상 오류 표시에 쓰지 않습니다. 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
 - **2.2.2의 설정 저장.** 애드온이 실행 중일 때는 `mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol` 같은 잦은 조작이 자동 NVS 저장을 켜지 않습니다(플래시 수명 보호, 애드온 화면 위에 `SAVE` 칩이 덮이지 않음). 애드온 중 저장되는 것은 명시적 `mr.save_settings()`와 `mr.preset_save()`뿐이고, 자동 저장은 애드온이 끝난 뒤로 미뤄집니다.
 
 ## 8. 2.2.2 새로 추가된 API 7종 한눈에 보기
@@ -157,6 +161,64 @@ FoxClover **2.2.2**에서 새로 들어온 Lua API 7종입니다. 인자·반환
 | `mr.get_location()` | `{ lat=, lon=, name= }` | 기기에 저장된 날씨/위치 설정. `"lat,lon"`은 그대로, 도시 이름은 마지막으로 찾은 좌표, 비어 있으면 서울 기본값 |
 | `mr.get_solar()` | `{ sfi=, kp=, r=, s=, g=, pm10=, pm25=, ok= }` | 캐시된 우주날씨·대기질 값만 읽는다. **Wi-Fi를 켜거나 새로 받지 않는다**. `ok`는 SFI 또는 Kp가 있을 때만 `true`, 없는 항목은 `0` |
 | `mr.adc_sample(pin[, count, rate_hz])` | `{ pin=, count=, rate_hz=, samples={ ... } }` 또는 `nil, 사유` | **Root 전용, EXPERIMENTAL / UNVERIFIED(이론·호스트 테스트만)**. GPIO `11..14`(ADC2_CH0..3)의 12비트 원시값을 읽는다. `count` 16..1024, `rate_hz` 100..20000(자동 클램프, 전체 약 1초 이하), 기본은 256개·8000 Hz. Wi-Fi가 켜져 있으면 `nil, "wifi active (ADC2 conflict)"`로 거부 |
+
+## 9. 2.2.5 새로 추가·변경된 API 한눈에 보기
+
+FoxClover **2.2.5**에서 바뀐 Lua API 입니다. 자세한 규격은 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에 있습니다.
+
+| API | 돌려주는 값 | 한 줄 설명 |
+|---|---|---|
+| `mr.store_get(key[, default])` | 값 또는 `default`/`nil` | **Root 불필요.** 애드온 전용 격리 저장소에서 읽기(문자열·숫자·불리언). 키가 없으면 `default`(없으면 `nil`), 잘못된 키면 `nil, "invalid key"` |
+| `mr.store_set(key, val)` | `true` 또는 `nil, 사유` | **Root 불필요.** 저장, `val == nil` 이면 키 삭제. 한도: 전체 4096 B / 키 32 B / 값 256 B. 넘으면 `nil, "store full"`·`nil, "value too large"`. 종료할 때 바뀐 게 있을 때만 한 번 플래시에 씀 |
+| `mr.disp_dropped()` | 정수 | 화면 명령 큐가 가득 차 버린 그리기 요청 수 |
+| `mr.flush([sync])` | 없음 또는 `true`/`false` | 기본은 비동기(이전과 같음). `true` 면 쌓인 명령이 패널까지 나갈 때까지 최대 150 ms 기다리고 결과를 돌려준다 |
+| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | bool 또는 `nil, 사유` | **2.2.5부터 Root 전용** — Root 가 꺼져 있으면 `nil, "root required: i2s_setup"` |
+
+- **`audio_stream` 메모:** 2.2.5에서 스트림 태스크의 9,216 B 스택 버퍼(`int32 tmp[1152*2]`)를 없애고 `int16 pcm[]` 안에서 제자리로 볼륨을 곱하도록 고쳤습니다(스테레오는 `int32` 단어를 `int16` 처럼 읽어 소리가 깨지던 버그도 함께). 외부 I²S DAC 실기 검증은 아직 안 됐으니 작은 볼륨부터 시험하세요.
+- **`Weather` 4페이지 / IP 자동 위치:** 날씨 앱은 `NOW` · `7-DAY` · `SPACE / DX` · `LOCATIONS` 4페이지가 됐습니다. 위치 설정이 비어 있거나 `AUTO` 면 배경 태스크가 키 없는 IP 지오로케일(`ipwho.is`, 실패 시 `get.geojs.io`)로 국가·도시를 찾고(오프라인이면 서울 기본값), 저장된 위치는 최대 10개(`wxlist`, NVS)입니다. `mr.get_location()` 은 `AUTO` 일 때 실제로 해석된 도시 이름(`name`)과 좌표를 돌려주고, `Where?` 화면도 `RX Country, City > TX Country, Place` 를 보여 줍니다.
+
+## 10. 더블 클릭(350 ms)과 Lua 5.4.7 · `LUA_32BITS=1` 주의사항
+
+### 10.1 더블 클릭은 `mr.millis()` 로 직접
+
+인코더 버튼 이벤트는 `left` · `right` · `click` · `long` 4종뿐입니다. **네이티브 `double` 이벤트는 일부러 넣지 않았습니다** — 클릭 응답에 지연이 생기지 않도록 짧게 누르면 즉시 `click` 이 오기 때문입니다. 더블 클릭이 필요하면 시각으로 직접 만드세요:
+
+```lua
+-- 같은 주파수에서 350 ms 안에 click 이 두 번 오면 더블 클릭
+local last_click = -100000
+local last_x = -1
+
+local function poll_double()
+  local ev = mr.poll_input()
+  if ev == "click" then
+    local t = mr.millis()
+    local x = mr.get_freq() / 1000
+    if last_x == x and (t - last_click) <= 350 then
+      last_click = -100000        -- 두 번째 클릭 소비
+      return true
+    end
+    last_click = t                -- 첫 클릭: 보통 클릭 동작은 여기서
+    last_x = x
+  end
+  return false
+end
+```
+
+`mr.millis()` 는 부팅 후 ms 이고 약 49.7일마다 한 바퀴 도므로 항상 `(t - last) <= 350` 처럼 **차이**로 비교하세요. `mr.sleep(10)`~`mr.sleep(20)` 루프에서 `mr.poll_input()` 을 계속 불러야 입력을 놓치지 않습니다.
+
+### 10.2 Lua 5.4.7 · `LUA_32BITS=1` — 없는 수학 함수
+
+펌웨어 Lua 는 5.4.7, `LUA_32BITS=1` 입니다(정수 32비트, 실수 float). 표준 라이브러리는 `base`, `table`, `string`, `math`, `utf8` 만 열려 있고 `LUA_COMPAT_MATHLIB` 가 꺼져 있어 옛 함수가 빠져 있습니다.
+
+| 있는 것 | 없는 것 | 대신 쓸 것 |
+|---|---|---|
+| `math.atan(y, x)` | `math.atan2` | `math.atan(y, x)` — 2인자 `atan` 이 `atan2` 와 같습니다 |
+| `math.exp`, `math.log`, `math.sqrt`, `math.floor`, `math.fmod`, `math.abs`, `math.sin/cos/tan` | `math.pow`, `math.cosh`, `math.sinh`, `math.tanh`, `math.log10` | `x ^ y`, 지수 함수로 직접 계산 |
+
+```lua
+local b = math.atan(dy, dx)   -- 좋은 예 (math.atan2 는 nil)
+local r = x ^ 2               -- math.pow 대신
+```
 
 ## 참고
 

@@ -337,6 +337,8 @@ void on_encoder(int d)
         break;
     case HMI_LUA:
         break;
+    case HMI_ERROR:
+        break;      /* 2.2.5: 버튼으로만 닫는다 (on_button) */
     case HMI_SET:
         break;
     case HMI_OPT:
@@ -469,6 +471,12 @@ void on_button(bool long_press)
         return;
     }
     if ((int32_t)(now - s_input_lock) < 0) {
+        return;
+    }
+    if (s_hmi == HMI_ERROR) {
+        /* 2.2.5: 비치명 오류 화면 — 새 버튼 입력(짧게/길게)으로만 닫는다.
+           자동으로 사라지지 않고, 라디오 소리는 그대로 나온다. */
+        ui_error_dismiss();
         return;
     }
     if (s_digit_mode) {
@@ -776,10 +784,12 @@ void on_button(bool long_press)
         app_back();
         break;
     case HMI_WEATHER:
+        /* 2.2.5: 페이지별 동작 (LOCATIONS=행 선택/삭제, SPACE=새로고침,
+           NOW/7-DAY=위치 입력 키패드) */
         if (long_press) {
-            app_back();
+            weather_long_press();
         } else {
-            open_weather_keypad();
+            weather_press();
         }
         break;
     case HMI_SCAN:
@@ -852,6 +862,7 @@ void on_button(bool long_press)
     case HMI_THEME_CUSTOM:
     case HMI_BANDS:
     case HMI_BANDS_CONFIRM:
+    case HMI_ERROR:
         break;
     }
 }

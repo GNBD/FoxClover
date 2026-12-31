@@ -3,7 +3,7 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Embedded single-page web UI — FoxClover 2.2.4 (all-in-one SPA).
+ * Embedded single-page web UI — FoxClover 2.2.5 (all-in-one SPA).
  * Served at /, /app and /radio unless a user file (flash web/index.html) overrides.
  * Plain inline HTML/CSS/JS/SVG, no external assets or CDNs, wired only to the
  * real endpoints:
@@ -67,6 +67,9 @@ static const char WEB_UI_HTML[] =
 ".modeRow{display:flex;gap:6px;margin-bottom:12px}\n"
 ".modeRow button{flex:1;padding:9px 0;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--mut);font:inherit;font-size:12px;font-weight:800;cursor:pointer}\n"
 ".modeRow button.on{background:var(--accs);border-color:var(--acc);color:var(--acc)}\n"
+".bandRow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}\n"
+".bandRow button{padding:8px 0;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--mut);font:inherit;font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation}\n"
+".bandRow button.on{background:var(--accs);border-color:var(--acc);color:var(--acc)}\n"
 ".volRow{display:flex;align-items:center;gap:10px}\n"
 ".volRow .btn{flex:0 0 auto;min-width:38px;padding:8px 0}\n"
 ".volRow .track{flex:1}\n"
@@ -135,7 +138,7 @@ static const char WEB_UI_HTML[] =
 ".links{grid-template-columns:1fr 1fr}\n"
 "}\n"
 "</style></head><body><div class='wrap'>\n"
-"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.4</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
+"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.5</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
 "<nav><button class='on' data-t='radio'>Radio</button><button data-t='presets'>Presets</button><button data-t='addons'>Add-ons</button><button data-t='files'>Files</button><button data-t='system'>System</button></nav>\n"
 "\n"
 "<section id='tab-radio' class='tab on'><div class='card hero'>\n"
@@ -147,6 +150,7 @@ static const char WEB_UI_HTML[] =
 "<div class='barBox'><div class='barTop'><span>SNR</span><b><span id='snr'>--</span> dB</b></div><div class='track'><div class='fill' id='snrBar'></div></div></div></div>\n"
 "<div class='btnRow'><button class='btn' onclick='tune(-1)'>&minus;</button><button class='btn' onclick='tune(1)'>+</button><button class='btn pri' onclick='savePreset()'>+ Save</button></div>\n"
 "<form class='btnRow' onsubmit='return goFreq(event)'><input type='text' id='freqin' inputmode='decimal' placeholder='87.5 or 1200' style='flex:2;min-width:120px'><button class='btn soft' style='flex:1'>Go</button></form></div>\n"
+"<div class='card'><div class='sec'>BAND</div><div class='bandRow' id='bands'></div></div>\n"
 "<div class='grid2'>\n"
 "<div class='card'><div class='sec'>MODE &amp; VOLUME</div><div class='modeRow' id='modes'><button data-m='FM'>FM</button><button data-m='AM'>AM</button><button data-m='LSB'>LSB</button><button data-m='USB'>USB</button></div>\n"
 "<div class='volRow'><button class='btn' onclick='vol(-1)'>&minus;</button><div class='track'><div class='fill' id='volBar'></div></div><span class='volVal' id='vol'>--</span><button class='btn' onclick='vol(1)'>+</button></div></div>\n"
@@ -215,7 +219,7 @@ static const char WEB_UI_HTML[] =
 "<div class='hint'>Browser login (HTTP Basic). Password blank keeps current. Initial: admin / 12345678</div></div>\n"
 "\n"
 "<div class='card' id='sec-info'><div class='sec'>INFO</div>\n"
-"<div class='row'><span class='k'>Version</span><span class='v'>2.2.4</span></div>\n"
+"<div class='row'><span class='k'>Version</span><span class='v'>2.2.5</span></div>\n"
 "<div class='row'><span class='k'>Firmware</span><span class='v'>FoxClover</span></div>\n"
 "<div class='row'><span class='k'>Chip</span><span class='v'>ESP32-S3 + SI4732</span></div>\n"
 "<div class='row'><span class='k'>Access point</span><span class='v'>FoxClover</span></div>\n"
@@ -247,6 +251,7 @@ static const char WEB_UI_HTML[] =
 "function goFreq(e){e.preventDefault();const v=$('freqin').value.trim();if(v)cmd('freq='+encodeURIComponent(v));return false;}\n"
 "function vol(d){const c=parseInt($('vol').textContent)||0;cmd('volume='+Math.max(0,Math.min(63,c+d)));}\n"
 "function setMode(m){cmd('mode='+m);}\n"
+"function drawBands(s){const el=$('bands');if(!el||!s.bands)return;if(el.dataset.n!=s.bands.length){el.innerHTML='';el.dataset.n=s.bands.length;s.bands.forEach((nm,i)=>{const b=document.createElement('button');b.textContent=nm;b.onclick=()=>cmd('band='+i);el.appendChild(b);});}Array.prototype.forEach.call(el.children,(b,i)=>b.classList.toggle('on',i===s.band_idx));}\n"
 "function savePreset(){cmd('save=1',loadPresets);}\n"
 "function saveCurPreset(){cmd('save=1',loadPresets);}\n"
 "document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));\n"
@@ -256,7 +261,7 @@ static const char WEB_UI_HTML[] =
 "async function poll(){try{const s=await J('/api/status');\n"
 "$('wdot').className='dot'+((s.wifi&&s.wifi!=='OFF')?' on':'');\n"
 "put('wifi',s.wifi+(s.ip?'  '+s.ip:'')+(s.ssid?'  '+s.ssid:''));\n"
-"put('bandpill',s.band);put('modepill',s.mode);$('stereo').style.display=s.stereo?'':'none';\n"
+"put('bandpill',s.band);put('modepill',s.mode);$('stereo').style.display=s.stereo?'':'none';drawBands(s);\n"
 "put('battpill',s.battery?(s.battery+'%'+(s.mv?'  '+(s.mv/1000).toFixed(2)+'V':'')):'--');\n"
 "put('freq',s.freq);put('station',s.station||(s.preset>=0?('Preset P'+(s.preset+1)):'No station info'));\n"
 "put('clock',s.clock+'  '+s.date);\n"
@@ -278,6 +283,7 @@ static const char WEB_UI_HTML[] =
 "if(!timeTouched&&document.activeElement!==$('dTime'))$('dTime').value=s.date+'T'+s.clock;\n"
 "if(document.activeElement!==$('utc'))$('utc').value=s.utc_min;\n"
 "if(document.activeElement!==$('follow'))$('follow').value=s.follow?'1':'0';\n"
+"if($('wa')&&document.activeElement!==$('wa'))$('wa').checked=!!s.web_auth;\n"
 "if(s.follow&&!followOn){followOn=true;syncNow();}else if(!s.follow)followOn=false;\n"
 "}catch(e){$('wdot').className='dot';put('wifi','Offline');}}\n"
 "setInterval(poll,2000);\n"

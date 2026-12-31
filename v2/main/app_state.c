@@ -150,7 +150,7 @@ bool     s_eibi_yes;
 
 storage_splash_t s_splash;
 
-uint16_t s_quick_mask = 0x07FF;
+uint16_t s_quick_mask = 0x0FFF;
 uint8_t  s_dbg_sig = 1;   /* 0=LOW(250ms), 1=HIGH(30ms) */
 uint8_t  s_sig_view;  /* SIG 칸 표시 (0=그래프) */
 int      s_qcfg_cur;

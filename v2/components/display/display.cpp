@@ -298,10 +298,12 @@ typedef struct {
     uint16_t aux;
     uint16_t toff;
     uint16_t tlen;
+    uint32_t seq;       /* 2.2.5: DOP_FLUSH sync tag (0 = async) */
 } display_cmd_t;
 
-#define DISPLAY_CMD_MAX   512
-#define DISPLAY_TEXT_MAX  8192
+/* FoxClover 2.2.5: 512 -> 2048 cmds, 8192 -> 16384 chars (both PSRAM only). */
+#define DISPLAY_CMD_MAX   2048
+#define DISPLAY_TEXT_MAX  16384
 
 static TaskHandle_t       s_owner;
 static SemaphoreHandle_t  s_cmd_mtx;
@@ -315,6 +317,11 @@ static char              *s_text;
 static uint16_t           s_text_len;
 static bool               s_in_drain;
 static uint32_t           s_cmd_dropped;
+/* 2.2.5: sync flush sequence (DOP_FLUSH with seq > 0). The owner task stores
+   the seq of the last executed tagged flush here; display_flush_done() checks
+   it with a signed difference so wrap-around stays correct. */
+static uint32_t           s_flush_req_seq;
+static volatile uint32_t  s_flush_done_seq;
 
 /* 프레임 계측 (flush 단위) */
 static uint32_t s_flush_count;
@@ -459,7 +466,12 @@ int display_drain_deferred(void)
             display_scroll_rect(c.x, c.y, c.w, c.h, (int16_t)c.c2,
                                 (int16_t)c.aux, c.c1);
             break;
-        case DOP_FLUSH:            display_flush(); break;
+        case DOP_FLUSH:
+            display_flush();
+            if (c.seq > 0) {
+                s_flush_done_seq = c.seq;
+            }
+            break;
         default: break;
         }
         s_in_drain = false;
@@ -471,6 +483,50 @@ int display_drain_deferred(void)
 uint32_t display_cmd_dropped(void)
 {
     return s_cmd_dropped;
+}
+
+/* 2.2.5: tag a DOP_FLUSH with a monotonic sequence number so a non-owner
+   task (Lua mr.flush(true)) can wait until the owner really flushed.
+   Returns 0 when nothing has to be waited for (owner task: flushed directly;
+   queue unavailable: nothing to wait for). Returns 1 on a full queue (never
+   completes, so the caller's timeout reports false). */
+uint32_t display_flush_request(void)
+{
+    if (!s_inited) {
+        return 0;
+    }
+    if (display_owner_is_current()) {
+        display_flush();
+        return 0;
+    }
+    if (!s_cmd_mtx || !s_cmd || !s_text) {
+        return 0;
+    }
+    xSemaphoreTake(s_cmd_mtx, portMAX_DELAY);
+    if (s_cmd_head - s_cmd_tail >= DISPLAY_CMD_MAX) {
+        ++s_cmd_dropped;
+        xSemaphoreGive(s_cmd_mtx);
+        return 1;               /* dropped: caller times out -> false */
+    }
+    display_cmd_t *d = &s_cmd[s_cmd_head % DISPLAY_CMD_MAX];
+    memset(d, 0, sizeof(*d));
+    d->op = DOP_FLUSH;
+    d->seq = ++s_flush_req_seq;
+    if (d->seq == 0) {
+        d->seq = ++s_flush_req_seq;
+    }
+    uint32_t seq = d->seq;
+    ++s_cmd_head;
+    xSemaphoreGive(s_cmd_mtx);
+    return seq;
+}
+
+bool display_flush_done(uint32_t seq)
+{
+    if (seq == 0) {
+        return true;
+    }
+    return (int32_t)(s_flush_done_seq - seq) >= 0;
 }
 
 void display_stats(uint32_t *flushes, uint32_t *pixels, uint64_t *us)

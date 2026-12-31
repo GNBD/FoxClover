@@ -254,12 +254,12 @@ def test_state_mem():
     check("storage_save_bandmem" in savec and "storage_save_modemem" in savec and
           "state_quick_mask_migrate" in savec, "save.c persists band/mode memory + migrates quick mask")
 
-    # 4) QUICK mask rules (mirror of state_mem.h)
-    ALL = (1 << 11) - 1
+    # 4) QUICK mask rules (mirror of state_mem.h; 2.2.5: 12 items incl. Seek)
+    ALL = (1 << 12) - 1
 
     def migrate(raw):
         m = raw & ALL
-        return ALL if m == 0 or m == 0x000F else m
+        return ALL if m == 0 or m == 0x000F or m == 0x07FF else m
 
     def toggle(mask, idx):
         m = (mask & ALL) or ALL
@@ -273,16 +273,30 @@ def test_state_mem():
         return m, True
 
     check(migrate(0x000F) == ALL and migrate(0) == ALL and migrate(0x0003) == 0x0003,
-          "legacy 0x000F / 0 masks migrate to all 11 items ON")
+          "legacy 0x000F / 0 masks migrate to all 12 items ON")
+    check(ALL == 0x0FFF and migrate(0x07FF) == 0x0FFF,
+          "2.2.5: previous 11-item all-on mask 0x07FF migrates to 0x0FFF")
+    check(migrate(0x03FF) == 0x03FF and migrate(0x0800) == 0x0800,
+          "custom partial masks are preserved (incl. Seek-only 0x0800)")
     m, ok = toggle(ALL, 10)
     check(ok and (m & (1 << 10)) == 0, "Hi-Cut (item 10) can be turned off")
+    m, ok = toggle(ALL, 11)
+    check(ok and (m & (1 << 11)) == 0, "Seek (item 11, 0x0800) can be turned off")
     m, ok = toggle(0x0001, 0)
     check((not ok) and m == 0x0001, "cannot turn off the last remaining item")
-    check(src.count("STATE_QK_ITEMS 11") == 1 and "0x000Fu" in src,
-          "state_mem.h defines 11 items + legacy 0x000F rule")
+    check(src.count("STATE_QK_ITEMS 12") == 1 and "0x07FFu" in src and "0x000Fu" in src,
+          "state_mem.h defines 12 items + legacy 0x000F/0x07FF rule")
+    check("(1u << STATE_QK_ITEMS) - 1u" in src and "0x07FFu" in src[src.find("state_quick_mask_migrate"):],
+          "state_mem.h STATE_QK_ALL is (1<<12)-1 = 0x0FFF; migrate checks 0x000Fu/0x07FFu")
     qc = read("ui/ui_quick.c")
     check('"Hi-Cut"' in qc and "QK_HICUT" in qc and "state_quick_mask_toggle" in qc,
           "quick list has Hi-Cut + ON/OFF editor wired to mask")
+    check('"Seek"' in qc and "QK_SEEK" in qc and "menu_action_id" in qc,
+          "2.2.5: quick list has Seek (12th) invoking the existing seek action")
+    qh = read("ui/ui_quick.h")
+    check("QK_ITEM_COUNT 12" in qh, "ui_quick.h QK_ITEM_COUNT is 12")
+    sc = read("app_state.c")
+    check("0x0FFF" in sc, "app_state.c default quick mask is 0x0FFF")
     check("storage_save_quick(&q)" in savec, "save.c persists s_quick_mask")
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.4 (no hardware needed).
+"""Host checks for FoxClover 2.2.5 (no hardware needed).
 
-Covers the 2.2.4 scope:
+Covers the 2.2.5 scope:
   1. Get Add-ons URL / filename allow-list (header-only C harness, zig cc)
   2. SHA-256 verification: valid digest matches, 1-bit flip rejected
   3. index.json parsing of the real catalog (10 entries) + all real file
@@ -13,7 +13,7 @@ Covers the 2.2.4 scope:
      trust registration, no auto-run, Lua stays read-only, UI routing)
   6. Language tables clean (0 duplicates, lengths, DE/PT Latin-1 only) and
      the 29 new keys present in all four built-in tables
-  7. Version 2.2.4 strings, sdkconfig unchanged, prebuilt SHA256SUMS valid
+  7. Version 2.2.5 strings, sdkconfig unchanged, prebuilt SHA256SUMS valid
 
 Run:  python3 test/host/test_v223.py
 """
@@ -549,7 +549,7 @@ def test_get_addons_wiring():
     check("trust_missing" in ie and "trust_register(s_examples[i].name, crc)" in ie,
           "upgrade path registers built-in CRCs without wiping other trust entries")
 
-    # 2.2.4: got-ip is a one-shot toast flag only; connection state is
+    # 2.2.5: got-ip is a one-shot toast flag only; connection state is
     # s_sta_connected everywhere else
     check("s_wifi_got_ip" not in ac, "addons.c no longer reads s_wifi_got_ip")
     lua4 = read(os.path.join(MAIN, "lua_mr.c"))
@@ -644,12 +644,12 @@ def test_lang():
 
 # ------------------------------------------------------------------ 7
 def test_version_and_prebuilt():
-    print("[7] version 2.2.4, sdkconfig unchanged, prebuilt SHA256SUMS")
+    print("[7] version 2.2.5, sdkconfig unchanged, prebuilt SHA256SUMS")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.4")' in cm and "project(foxclover VERSION 2.2.4)" in cm,
-          "CMake version 2.2.4")
-    check('#define WEB_UI_VERSION "2.2.4"' in read(os.path.join(MAIN, "web.c")),
-          "WEB_UI_VERSION 2.2.4")
+    check('set(PROJECT_VER "2.2.5")' in cm and "project(foxclover VERSION 2.2.5)" in cm,
+          "CMake version 2.2.5")
+    check('#define WEB_UI_VERSION "2.2.5"' in read(os.path.join(MAIN, "web.c")),
+          "WEB_UI_VERSION 2.2.5")
     cfg_path = os.path.join(V2, "sdkconfig")
     h = hashlib.sha256(open(cfg_path, "rb").read()).hexdigest()
     check(h.startswith("bdfe37a0b83d32ce"), "sdkconfig hash unchanged (bdfe37a0b83d32ce…)")
@@ -675,8 +675,8 @@ def test_version_and_prebuilt():
     d = open(os.path.join(pb, "foxclover.bin"), "rb").read(144)
     ver = d[48:80].split(b"\0")[0].decode()
     proj = d[80:112].split(b"\0")[0].decode()
-    check(ver == "2.2.4" and proj == "foxclover",
-          "prebuilt foxclover.bin app descriptor: 2.2.4 / foxclover")
+    check(ver == "2.2.5" and proj == "foxclover",
+          "prebuilt foxclover.bin app descriptor: 2.2.5 / foxclover")
     merged = open(os.path.join(pb, "foxclover-merged.bin"), "rb").read()
     app = open(os.path.join(pb, "foxclover.bin"), "rb").read()
     check(len(merged) == 0x10000 + len(app) and merged[0x10000:] == app,
@@ -697,7 +697,7 @@ def main():
     if FAILS:
         print("%d CHECK(S) FAILED" % len(FAILS))
         sys.exit(1)
-    print("ALL FOXCLOVER 2.2.4 CHECKS PASSED")
+    print("ALL FOXCLOVER 2.2.5 CHECKS PASSED")
 
 
 if __name__ == "__main__":

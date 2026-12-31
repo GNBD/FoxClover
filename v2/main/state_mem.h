@@ -116,16 +116,18 @@ static inline int state_pick_mode(bool band_fm, bool band_ham, bool mem_valid,
 
 /* ------------------------------------------------------------ QUICK mask */
 
-#define STATE_QK_ITEMS 11
+#define STATE_QK_ITEMS 12
 #define STATE_QK_ALL   ((uint16_t)((1u << STATE_QK_ITEMS) - 1u))
 
-/* Old firmware stored the v1 4-item quick menu mask 0x000F as its default.
-   Those bits mean something else in the new 11-item vertical list, so a
-   legacy default (or 0) migrates to "all items on". */
+/* Old firmware stored the v1 4-item quick menu mask 0x000F as its default,
+   and FoxClover 2.2.0-2.2.4 stored the previous "all items on" mask 0x07FF
+   (11 items) as their default. Those legacy defaults (or 0) migrate to "all
+   items on" so existing users also get the new 12th item (Seek). Any custom
+   partial mask is kept as it is. */
 static inline uint16_t state_quick_mask_migrate(uint16_t raw)
 {
     uint16_t m = (uint16_t)(raw & STATE_QK_ALL);
-    if (m == 0 || m == 0x000Fu) {
+    if (m == 0 || m == 0x000Fu || m == 0x07FFu) {
         return STATE_QK_ALL;
     }
     return m;

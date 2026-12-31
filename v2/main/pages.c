@@ -194,6 +194,9 @@ void page_restore(void)
     case HMI_WEATHER:
         weather_redraw();
         break;
+    case HMI_ERROR:
+        ui_error_draw();
+        break;
     case HMI_SCAN:
         ui_draw_spectrum(&s_ui, band_table[s_spec_band].name, s_spec_min,
                          s_spec_max, s_spec_rssi, s_spec_snr, s_spec_count,
@@ -308,6 +311,9 @@ void ui_refresh_top(void)
         break;
     case HMI_WEATHER:
         weather_redraw();
+        break;
+    case HMI_ERROR:
+        ui_error_draw();
         break;
     case HMI_SCAN:
         ui_draw_spectrum(&s_ui, band_table[s_spec_band].name, s_spec_min,

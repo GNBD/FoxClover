@@ -1070,7 +1070,9 @@ void reload_state_after_import(void)
     if (storage_load_weather_location(s_weather_location,
                                       sizeof(s_weather_location)) != ESP_OK ||
         s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
+        /* 2.2.5: first run / empty setting -> AUTO (background IP detect,
+           neutral Seoul fallback). A saved location is never overwritten. */
+        snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
     }
     radio_hicut_load();
     if (cpu_apply(s_cpu_mhz) != ESP_OK) {
@@ -1131,7 +1133,9 @@ void app_main(void)
     if (storage_load_weather_location(s_weather_location,
                                       sizeof(s_weather_location)) != ESP_OK ||
         s_weather_location[0] == '\0') {
-        snprintf(s_weather_location, sizeof(s_weather_location), "SEOUL");
+        /* 2.2.5: first run / empty setting -> AUTO (background IP detect,
+           neutral Seoul fallback). A saved location is never overwritten. */
+        snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
     }
     storage_settings_t settings;
     esp_err_t settings_err = storage_load_settings(&settings);
@@ -1532,14 +1536,17 @@ void app_main(void)
         mod_runtime_tick(now);
         if (addons_take_done()) {
             /* 애드온 종료: 자원 회수 후 메인 라디오로 복귀.
-               오류로 끝났으면 라디오 화면 위에 사유를 잠깐 띄운다. */
-            char addon_err[80];
-            bool addon_bad = addons_take_error(addon_err, sizeof(addon_err));
+               2.2.5: 오류로 끝났으면 토스트(39자·0.6초) 대신 비치명 전체 화면
+               HMI_ERROR 로 보여 준다. 라디오 소리는 그대로 나오고 새 버튼
+               입력이 들어올 때까지 사라지지 않는다. 오류 문자열은 160 B
+               PSRAM 버퍼(addons_last_error)를 그대로 넘겨 잘림이 없다. */
+            bool addon_bad = addons_take_error(NULL, 0);
             addons_loading_screen("CLOSING...");
             addons_restore_system();
             page_radio();
-            if (addon_bad && addon_err[0]) {
-                toast(addon_err);
+            s_toast[0] = '\0';
+            if (addon_bad && addons_last_error()[0]) {
+                ui_error_show("ADD-ON ERROR", addons_last_error());
             }
             display_flush();
         }

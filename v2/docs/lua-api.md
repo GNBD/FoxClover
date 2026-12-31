@@ -1,4 +1,4 @@
-# FoxClover v2.2.4 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.5 — Lua 애드온 API (`mr` 모듈)
 
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
@@ -17,9 +17,11 @@
   만든다(`LOW MEM: task` 완화).
 - 스크립트 파일 상한 **128 KiB** (그 이상은 Files 에서 실행되지 않는다).
 - Lua 힙 상한 **1 MiB** (PSRAM 전용, 내부 RAM 폴백 없음).
-- 화면 지연 명령 큐 **512개 / 8,192자** — 그리기 명령은 한 번에 약 140–150개
-  안쪽으로 나눠 보내는 편이 좋다. 워터폴처럼 큰 사각형을 한 칸씩 미는
-  작업은 `mr.scroll_rect()` 한 명령으로 처리한다.
+- 화면 지연 명령 큐 **2048개 / 16,384자** (2.2.5 에서 512개 / 8,192자 → 확장,
+  둘 다 PSRAM) — 그리기 명령은 한 번에 약 140–150개 안쪽으로 나눠 보내는
+  편이 좋다. 워터폴처럼 큰 사각형을 한 칸씩 미는 작업은 `mr.scroll_rect()`
+  한 명령으로 처리한다. 큐가 가득 차 버린 명령 수는 `mr.disp_dropped()` 로
+  읽고, `mr.flush(true)` 로 패널 전송이 끝날 때까지 기다릴 수 있다(4장).
 - 쓸 수 있는 표준 라이브러리는 `base`, `table`, `string`, `math`, `utf8` 다.
 - 한 번 실행에 8,000,000 명령까지 돈다. 넘으면 `E_BUDGET` 오류로 끝난다.
 
@@ -111,11 +113,16 @@ end
 |---|---|
 | `Unknown sources` OFF | 펌웨어가 심은 예제(첫-party)만 실행. 다른 `.lua` 는 `Unknown sources is off` 토스트와 함께 차단 |
 | `Unknown sources` ON, `Root` OFF | 모든 애드온 실행 + 상태 읽기 + 기본 라디오 제어 + 화면/입력 + `/flash/addons` 목록·읽기 |
-| `Root` ON | 위 전부 + `si_set_prop`, GPIO, I²C, 밝기, 설정 저장, 전원, `/flash` 전체 읽기 |
+| `Root` ON | 위 전부 + `si_set_prop`, GPIO, I²C, I²S(오디오), 밝기, 설정 저장, 전원, `/flash` 전체 읽기 |
 
 - 첫-party 판정은 `/flash/addons/.trust` 의 CRC 목록과 파일 CRC 비교.
 - Root 전용 API 를 부르면 `nil, "root required: <api>"` 를 돌려주고
   `Root required` 토스트를 띄운다. 스크립트는 계속 실행된다.
+- 2.2.5 부터 `mr.i2s_setup()` 도 Root 전용이다(I²S 핀을 직접 여는 하드웨어
+  접근). Root 가 꺼져 있으면 `nil, "root required: i2s_setup"` 을 돌려준다.
+- `mr.store_get()` / `mr.store_set()`(애드온별 격리 저장소)은 **Root 없이**
+  동작한다. 애드온마다 자기 파일 하나(`/flash/addons/.data/<파일명>.kv`)만
+  쓰므로 다른 애드온이나 `/flash` 의 다른 파일에는 닿지 않는다(6장).
 - 점(`.`)으로 시작하는 파일과 `/flash/addons` 밖 경로는 Root 전용이다.
 - **eFuse·Secure Boot·Flash Encryption 은 API 로도 열지 않는다.** 어떤 함수도
   그쪽을 건드리지 않는다.
@@ -195,7 +202,8 @@ end
 | `mr.circle(cx,cy,r,color)` / `mr.fill_circle(cx,cy,r,color)` | 원 |
 | `mr.pixel(x,y,color)` | 점 |
 | `mr.toast(msg)` | 화면 아래 알림 (그리기 권한 없이도 됨) |
-| `mr.flush()` | 그린 부분을 패널로 전송 |
+| `mr.flush([sync])` | 그린 부분을 패널로 전송. 인자 없음/`false` 는 이전과 같은 비동기(즉시 반환). 2.2.5: `true` 면 이 호출 전에 쌓인 명령이 실제로 패널까지 나갈 때까지 기다린다(최대 **150 ms**, 종료 요청 시 즉시 빠짐). 끝까지 전송되면 `true`, 시간 초과/종료면 `false` 반환 |
+| `mr.disp_dropped()` | 2.2.5: 화면 명령 큐가 가득 차 버린 그리기 요청 수(정수). 워터폴·스펙트럼처럼 자주 그릴 때 스스로 진단해 프레임을 줄이는 데 쓴다 |
 | `mr.scroll_rect(x,y,w,h,dx,dy[,fill])` | 2.2.2: 사각형 안의 픽셀을 `(dx,dy)` 만큼 밀고 빈 곳을 `fill`(기본 `COLOR_BG`)로 채운다. 화면 밖은 잘리고, `abs(dx)>=w` 또는 `abs(dy)>=h` 면 사각형 전체를 채운다. 지연 명령 **1개**로 처리한다(워터폴용) |
 | `mr.text_w(s[,sz])` | 2.2.2: `mr.text()` 와 같은 글꼴 단계(`sz<=8` TINY, `9..25` SMALL, `>=26` LARGE)로 렌더링했을 때의 픽셀 폭. 한글·키릴 넓은 글자 포함 |
 
@@ -258,6 +266,64 @@ function main()
 end
 ```
 
+### 5.1 더블 클릭(350 ms) — `mr.millis()` 로 Lua 에서 구현하기
+
+펌웨어의 인코더 버튼 이벤트는 `left` · `right` · `click` · `long` 4종뿐이다.
+**네이티브 `double` 이벤트는 일부러 넣지 않았다** — 클릭 응답에 지연이 생기면
+튜닝·메뉴 조작이 굼떠지기 때문이다(짧게 누르면 즉시 `click`). 더블 클릭이
+필요한 애드온은 `mr.millis()` 시각으로 직접 만든다:
+
+```lua
+-- 더블 클릭 판정: 같은 자리에서 350 ms 안에 "click" 이 두 번 오면 실행
+local last_click = -100000
+local last_x, last_y = -1, -1
+
+local function poll_double()
+  local ev, dir = mr.poll_input()
+  if ev == "click" then
+    local t = mr.millis()
+    local x = mr.get_freq() / 1000
+    if last_x == x and (t - last_click) <= 350 then
+      last_click = -100000              -- 두 번째 클릭 소비
+      return true                       -- 필요 없으면 이번 클릭은 버리기
+    end
+    last_click = t                      -- 첫 클릭: 보통 클릭 동작을 여기서 처리
+    last_x = x
+  end
+  return false
+end
+```
+
+- 단위는 ms, `mr.millis()` 는 부팅 후 경과 시간이다(약 49.7일마다 한 바퀴
+  도므로 `(t - last_click) <= 350` 처럼 차이로 비교한다).
+- 첫 클릭의 동작(예: 채널 이동)을 즉시 실행하지 않으려면 350 ms 기다린 뒤
+  두 번째 클릭이 없을 때 실행하도록 작은 상태 기계를 만들면 된다.
+- `mr.sleep(10)`·`mr.sleep(20)` 루프 안에서 `mr.poll_input()` 을 계속 불러야
+  입력을 놓치지 않는다.
+
+### 5.2 Lua 5.4.7 · `LUA_32BITS=1` 주의사항
+
+펌웨어의 Lua 는 **5.4.7**, `LUA_32BITS=1` 로 빌드된다. 32비트수(`lua_Integer`
+= int32, `lua_Number` = float)라서 큰 정수(±2,147,483,647 밖)나 7자리 넘는
+소수 정밀도는 기대하지 말 것. 표준 라이브러리는 `base`, `table`, `string`,
+`math`, `utf8` 만 열려 있고(`os`, `io`, `package`, `debug` 없음),
+`LUA_COMPAT_MATHLIB` 가 꺼져 있어 **옛 수학 함수가 빠져 있다**:
+
+| 있는 것 | 없는 것 (쓰지 말 것) | 대신 |
+|---|---|---|
+| `math.atan(y, x)` | `math.atan2` | `math.atan(y, x)` — 2인자 `atan` 이 `atan2` 와 같다 |
+| `math.floor`, `math.ceil`, `math.abs`, `math.sqrt`, `math.sin/cos/tan`, `math.asin/acos/atan`, `math.exp`, `math.log`, `math.fmod`, `math.min/max`, `math.modf`, `math.ult` | `math.pow`, `math.cosh`, `math.sinh`, `math.tanh`, `math.log10` | `x ^ y`, 지수함수로 직접 계산 |
+
+```lua
+-- 나쁜 예 (전부 nil 호출 오류)
+-- local b = math.atan2(dy, dx)
+-- local r = math.pow(x, 2)
+
+-- 좋은 예
+local b = math.atan(dy, dx)      -- atan2 와 같은 결과 (-pi..pi)
+local r = x * x                  -- 또는 x ^ 2
+```
+
 ---
 
 ## 6. 파일 — `/flash` (읽기 전용)
@@ -279,6 +345,52 @@ end
 **애드온은 `/flash` 를 읽기만 한다.** 파일을 만들거나 고치는 일은 웹 파일
 API(11장)나 파일 관리자에서 한다. 일반 권한은 `/flash/addons` 안쪽만, Root 는
 `/flash` 전체를 읽는다.
+
+### 6.1 애드온별 격리 저장소 — `mr.store_get` / `mr.store_set` (2.2.5, Root 불필요)
+
+애드온은 `/flash` 에 쓸 수 없지만, **자기 자신만의 작은 키/값 저장소**를
+가질 수 있다. Root 는 필요 없고, 파일은 `/flash/addons/.data/<파일명>.kv`
+하나뿐이다. 파일 이름은 스크립트 파일 이름에서 안전한 글자(`A-Za-z0-9_-`)만
+남겨 만든다 — `..`·`/`·다른 폴더가 끼어들 수 없고, 다른 애드온의 파일에도
+접근할 수 없다. `.data` 폴더는 점으로 시작하므로 파일 관리자/애드온 목록에
+보이지 않는다.
+
+| 함수 | 반환 | 설명 |
+|---|---|---|
+| `mr.store_get(key[, default])` | 값 또는 `default`/`nil` | 키가 없으면 두 번째 인자(없으면 `nil`). 형식은 넣을 때의 문자열/숫자/불리언 그대로 |
+| `mr.store_set(key, val)` | `true` 또는 `nil, 사유` | 값을 저장. `val == nil` 이면 **키 삭제**. 문자열·숫자(정수/실수)·불리언 지원 |
+
+- **한도:** 애드온당 전체 **4096 바이트**, 키 **1~32 바이트**(`[A-Za-z0-9_.-]`),
+  값 **256 바이트**. 넘으면 `nil, "store full"` / `nil, "value too large"`,
+  키가 잘못되면 `nil, "invalid key"`, 지원하지 않는 형식(테이블·함수)은
+  `nil, "unsupported type"`.
+- **형식:** `키=type:값` 한 줄(`s:` 문자열, `n:` 숫자, `b:` 0/1)로 적는다.
+  문자열의 `\`, 줄바꿈은 이스케이프해서 줄이 깨지지 않는다. JSON 파서는 없다.
+- **쓰기 시점:** 실행 중에는 PSRAM 버퍼만 바꾸고, 애드온이 **끝날 때**
+  (정상 종료·오류·`mr.exit()` 모두) 바뀐 게 있을 때만 딱 한 번 플래시에 쓴다.
+  바뀐 값이 없으면 플래시를 건드리지 않는다(수명 보호).
+- **읽기:** 첫 `store_get`/`store_set` 때 파일을 읽어 PSRAM(최대 4 KiB)에
+  올린다. 파일이 없으면 빈 저장소로 시작한다.
+
+```lua
+-- @name Best frequency keeper
+local best = { rssi = mr.store_get("best_rssi", 0), hz = mr.store_get("best_hz", 0) }
+
+function main()
+  local r = mr.read_rsq()
+  if r.rssi > best.rssi then
+    best.rssi, best.hz = r.rssi, mr.get_freq()
+    mr.store_set("best_rssi", best.rssi)
+    mr.store_set("best_hz", best.hz)
+    mr.store_set("seen", true)
+  end
+  -- 키 지우기
+  -- mr.store_set("seen", nil)
+end
+```
+
+> 참고: 이 저장소는 `mr.store_set`/`store_get` 전용이다. `mr.fs_write()` 등
+> 기존 파일 함수는 2.2.5 에서도 계속 `nil, "read-only add-on"` 이다.
 
 ---
 
@@ -327,7 +439,7 @@ end
 
 | 함수 | 설명 |
 |---|---|
-| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | I²S 송신 초기화. `mclk` 는 −1 이면 없음, `rate` 기본 44100 → bool |
+| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | **Root 전용(2.2.5)** — I²S 송신 초기화. `mclk` 는 −1 이면 없음, `rate` 기본 44100 → bool. Root 가 꺼져 있으면 `nil, "root required: i2s_setup"` |
 | `mr.audio_play(url)` | HTTP/HTTPS MP3 스트림(ICECAST 포함) 재생 시작 → bool |
 | `mr.audio_stop()` | 재생 정지 |
 | `mr.audio_volume(pct)` | 0~100 |
@@ -357,6 +469,14 @@ end
 ```
 
 애드온이 끝나면 재생과 I²S 는 자동으로 정리된다.
+
+**2.2.5 `audio_stream` 수정 메모:** 예전 스트림 태스크는 9,216 B 짜리 `int32`
+임시 버퍼를 8 KiB 스택 위에 잡아 두어 스택 오버플로가 났고, 스테레오에서
+`int32` 단어를 `int16` 처럼 읽어 소리가 깨졌다. 이제 임시 버퍼 없이 `pcm[]`
+안에서 제자리로 볼륨을 곱하고(모노는 뒤에서부터 스테레오로 복제), 스택을
+쓰지 않는다. `mr.i2s_setup()` 은 2.2.5 부터 Root 전용이다. 외부 I²S DAC
+실기 검증은 아직 하지 않았으니(이론·호스트 테스트만) 먼저 작은 볼륨으로
+시험할 것.
 
 ---
 
@@ -486,13 +606,46 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
   그 버퍼를 그대로 태스크에 넘긴다(태스크가 플래시를 다시 읽지 않는다).
 - 끝나거나 길게 눌러 나가면 Lua 상태·태스크 스택·스크립트 버퍼를 모두
   해제하고 메인 라디오 화면으로 돌아간다.
-- 오류로 끝나면 첫 줄을 토스트와 시리얼 로그(`addon: <파일>: ...`)로 남긴다.
-  문법 오류는 `E_SYNTAX: ...`, 실행 오류는 `E_RUNTIME: ...` 로 표시된다.
-  화면의 `ADD-ON ERROR` 카드는 자동으로 닫히지 않는다 — 버튼을 누르거나(짧게/길게)
-  눌러야 라디오로 돌아간다(2.2.2).
+- 오류로 끝나면 시리얼 로그(`addon: <파일>: ...`)에 남는다. 문법 오류는
+  `E_SYNTAX: ...`, 실행 오류는 `E_RUNTIME: ...` 로 표시된다.
+- **2.2.5 오류 화면 (`HMI_ERROR`):** 애드온이 오류로 끝나면 이제 0.6초 토스트
+  (39자에서 잘림) 대신 **비치명 전체 화면 오류 화면**이 뜬다. 검은 배경·빨간
+  `! ERROR !` 머리글·`ADD-ON ERROR`·흰 줄바꿈 메시지(최대 160 B, 6줄)·회색
+  `Press button to close` 안내다. **라디오 소리는 계속 나오고**, 자동으로
+  사라지지 않으며, 새 버튼 입력(짧게/길게)으로만 닫혀 라디오 화면으로 돌아간다.
+  부팅 시 패닉/WDT 을 알리는 기존 크래시 보고 화면은 그대로다.
+- 애드온이 오류로 끝나도 `mr.store_set()` 으로 바꾼 저장소는 `mr_lua_close()`
+  에서 그대로 플래시에 기록된다.
 - 애드온이 도는 동안 `mr.set_freq()`·`set_band()`·`set_mode()`·`set_vol()` 같은
   잦은 조작은 자동 저장(`mark_change()` → 0.8초/15초 NVS 저장)을 켜지 않는다
   (플래시 수명 보호, 상단바 `SAVE` 칩이 애드온 화면을 덮지 않음). **명시적 저장**
   `mr.save_settings()` 와 `mr.preset_save()` 만 예외로 저장된다. 자동 저장은
   애드온이 끝난 뒤로 미뤄진다.
 - 상단바 알림 슬롯과 `SAVE` 칩은 애드온이 화면을 소유한 동안 그리지 않는다.
+
+---
+
+## 13. 앱 화면 메모 (2.2.5) — Weather · Where? · Quick
+
+- **Weather 4페이지** (회전으로 페이지 이동): `NOW`(아이콘·현재 기온·체감/습도/풍속/
+  기압 카드, `PM2.5 est`·`PM10 est` 는 Open-Meteo 대기질 **모델 추정치**), `7-DAY`
+  (7일 아이콘·최고/최저·강수확률 %), `SPACE / DX`(캐시된 SFI·Kp·R·S·G, 새 네트워크
+  요청 없음), `LOCATIONS`(아래).
+- **위치:** `weather_location`(NVS `wxloc`)은 그대로 호환된다. 값이 비어 있거나
+  `AUTO` 면 **배경 태스크**가 키 없는 IP 지오로케일(`https://ipwho.is/`, 실패 시
+  `https://get.geojs.io/v1/ip/geo.json`)로 국가·도시·좌표를 찾고, 오프라인이거나
+  실패하면 중립 기본값 `SEOUL` / `Korea` 로 떨어진다. 부팅을 막지 않으며, 결과는
+  `/flash/wxgeo.txt` 에 캐시한다. 기존 사용자가 저장해 둔 `weather_location` 은
+  자동으로 덮어쓰지 않는다. 도시 이름을 넣으면 Open-Meteo 지오코딩이 국가도
+  함께 읽는다(`weather_country()`, `weather_place()` = `"Korea, Busan"` 형식).
+- **LOCATIONS 페이지:** 회전=행 이동, 누르기=선택, 길게=`Current Location (IP)`/
+  `+ Add City` 에서는 뒤로, 저장된 위치에서는 삭제. `Current Location (IP)` 는
+  `AUTO` 로 두고 즉시 IP 재감지, `+ Add City` 는 키패드로 도시 이름 또는
+  `lat,lon` 입력. 저장된 위치는 최대 **10개**이고 새 NVS 키 `wxlist` 에 들어간다.
+  선택하면 Weather·`Where?`·`mr.get_location()` 이 즉시 그 위치로 바뀐다.
+- **`Where?`** — 지도가 전폭 `308×104`, 아래 2줄 정보 바: 방송국 이름 + km/BRG,
+  `RX Country, City  >  TX Country, Place`(+자리가 되면 SFI/Kp). 국가 이름은
+  RODATA ITU 표(`ui_where_itu.h`)를 쓰고, 모르는 코드는 `<ITU> <site>` 로 떨어진다.
+- **Quick 메뉴**: 12번째 항목 `Seek`(비트 11 = `0x0800`) 추가. 메뉴의 SEEK 와
+  같은 동작을 실행한다. 기존에 11개 전부 켬(`0x07FF`)으로 저장된 설정은 12개 전부
+  켬(`0x0FFF`)으로 자동 이전되고, 사용자가 일부만 켜 둔 마스크는 그대로 남는다.

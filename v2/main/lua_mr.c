@@ -51,6 +51,7 @@
 #include "solar.h"
 #include "weather.h"
 #include "adc_theory.h"
+#include "addon_store.h"
 #include "lua_mr.h"
 
 #define LUA_MEM_CAPS (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -63,8 +64,14 @@ static size_t s_lua_mem_used;
 typedef struct {
     bool app;
     bool root;
-    char file[40];
+    char file[64];
     int  budget;
+    /* 2.2.5: per-add-on key/value store (PSRAM, lazily loaded; flushed to
+       /flash/addons/.data/<stem>.kv once on close when dirty). */
+    char    *store;
+    uint16_t store_len;
+    uint16_t store_pad;
+    bool     store_dirty;
 } mr_ctx_t;
 
 static char s_err[160];
@@ -152,7 +159,9 @@ static int deny_app(lua_State *L)
     return 2;
 }
 
-/* 애드온은 /flash 읽기 전용: 자기 스택이 PSRAM 이라 flash 쓰기가 금지된다. */
+/* 애드온은 /flash 읽기 전용이다 (샌드박스 규칙). 데이터를 저장하는 곳은
+   2.2.5에 추가된 애드온별 격리 저장소 mr.store_get/store_set 뿐이고,
+   그 파일은 addons/.data/<파일명>.kv 하나로 제한된다. */
 static int deny_ro(lua_State *L)
 {
     lua_pushnil(L);
@@ -948,8 +957,46 @@ static int l_flush(lua_State *L)
     if (!ctx(L)->app) {
         return deny_app(L);
     }
-    display_flush();
-    return 0;
+    /* 2.2.5: mr.flush([sync]) — 기본은 이전과 같은 비동기(즉시 반환).
+       sync == true 면 이 호출 전에 낸 그리기 명령이 패널까지 나갈 때까지
+       기다린다(최대 150 ms). 종료 요청을 받으면 바로 빠진다. */
+    bool sync = false;
+    if (lua_isboolean(L, 1)) {
+        sync = lua_toboolean(L, 1) != 0;
+    } else if (lua_isnumber(L, 1)) {
+        sync = lua_tointeger(L, 1) != 0;
+    }
+    if (!sync) {
+        display_flush();
+        return 0;
+    }
+    uint32_t seq = display_flush_request();
+    if (seq == 0) {
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    uint32_t t0 = (uint32_t)(esp_timer_get_time() / 1000);
+    bool ok = false;
+    while ((uint32_t)(esp_timer_get_time() / 1000) - t0 < 150u) {
+        if (display_flush_done(seq)) {
+            ok = true;
+            break;
+        }
+        if (addons_exit_requested()) {
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+/* 2.2.5: mr.disp_dropped() — 화면 명령 큐가 가득 차 버린 그리기 요청 수.
+   워터폴/스펙트럼처럼 자주 그리는 애드온이 자체 진단(부드러움 조절)에 쓴다. */
+static int l_disp_dropped(lua_State *L)
+{
+    lua_pushinteger(L, (lua_Integer)display_cmd_dropped());
+    return 1;
 }
 
 static int l_rgb(lua_State *L)
@@ -1420,6 +1467,10 @@ static int l_log(lua_State *L)
 
 static int l_i2s_setup(lua_State *L)
 {
+    /* 2.2.5: I2S 핀을 직접 여는 것은 GPIO 와 같은 Root 전용 하드웨어 접근이다. */
+    if (!ctx(L)->root) {
+        return deny_root(L, "i2s_setup");
+    }
     int bclk = (int)luaL_checkinteger(L, 1);
     int lrck = (int)luaL_checkinteger(L, 2);
     int din = (int)luaL_checkinteger(L, 3);
@@ -1713,10 +1764,16 @@ static int l_get_location(lua_State *L)
             lat = la;
             lon = lo;
         }
-    } else if (name[0] == '\0') {
-        name = "SEOUL";
-        lat = 37.5665f;
-        lon = 126.9780f;
+    } else if (name[0] == '\0' || strcasecmp(name, "AUTO") == 0) {
+        /* 2.2.5: AUTO (IP 자동 위치)면 실제로 해석된 도시 이름을 돌려준다
+           (원시 "AUTO" 문자열을 넘기지 않는다). IP 감지 실패 시 서울. */
+        if (weather_city()[0]) {
+            name = weather_city();
+        } else {
+            name = "SEOUL";
+            lat = 37.5665f;
+            lon = 126.9780f;
+        }
     }
     lua_newtable(L);
     lua_pushnumber(L, (lua_Number)lat);
@@ -1866,6 +1923,185 @@ static int l_adc_sample(lua_State *L)
     return 1;
 }
 
+/* ------------------------------------------- 2.2.5 애드온별 격리 저장소 ----
+ * mr.store_get(key[, default]) / mr.store_set(key, val) — Root 없이 동작.
+ * 파일은 /flash/addons/.data/<스크립트 파일명 stem>.kv 하나이며, stem 은
+ * as_stem_from_path() 가 [A-Za-z0-9_-] 만 남기므로 경로 이탈이나 다른
+ * 애드온 파일 접근이 불가능하다. 내용은 PSRAM 버퍼에 들고 있다가 add-on
+ * 종료(mr_lua_close) 때 한 번만 플래시에 쓴다. 바뀐 게 없으면 안 쓴다. */
+
+static void store_kv_path(const mr_ctx_t *c, char *out, size_t n)
+{
+    char stem[ADDON_STORE_STEM_MAX + 1];
+    as_stem_from_path(c ? c->file : "", stem, sizeof(stem));
+    snprintf(out, n, "addons/.data/%s.kv", stem);
+}
+
+static bool store_ensure(mr_ctx_t *c)
+{
+    if (c->store) {
+        return true;
+    }
+    c->store = (char *)heap_caps_malloc(ADDON_STORE_TOTAL_MAX + 1, LUA_MEM_CAPS);
+    if (!c->store) {
+        c->store = (char *)malloc(ADDON_STORE_TOTAL_MAX + 1);
+    }
+    if (!c->store) {
+        return false;
+    }
+    c->store[0] = '\0';
+    c->store_len = 0;
+    c->store_dirty = false;
+    if (flashfs_ready()) {
+        char path[64];
+        size_t len = 0;
+        store_kv_path(c, path, sizeof(path));
+        if (flashfs_read_file(path, c->store, ADDON_STORE_TOTAL_MAX + 1, &len) &&
+            len > 0) {
+            if (len > ADDON_STORE_TOTAL_MAX) {
+                len = ADDON_STORE_TOTAL_MAX;
+            }
+            c->store_len = (uint16_t)len;
+            c->store[c->store_len] = '\0';
+        }
+    }
+    return true;
+}
+
+static void store_flush(mr_ctx_t *c)
+{
+    if (!c || !c->store || !c->store_dirty || !flashfs_ready()) {
+        return;
+    }
+    char path[64];
+    store_kv_path(c, path, sizeof(path));
+    flashfs_mkdir("addons/.data");
+    if (flashfs_write_file(path, c->store, c->store_len, false)) {
+        c->store_dirty = false;
+        ESP_LOGI("addon", "store saved %s (%u B)", path,
+                 (unsigned)c->store_len);
+    } else {
+        ESP_LOGW("addon", "store write failed: %s", path);
+    }
+}
+
+static int l_store_get(lua_State *L)
+{
+    const char *key = luaL_checkstring(L, 1);
+    if (!as_key_ok(key)) {
+        lua_pushnil(L);
+        lua_pushstring(L, "invalid key");
+        return 2;
+    }
+    mr_ctx_t *c = ctx(L);
+    char type = 0;
+    char val[ADDON_STORE_VAL_MAX + 1];
+    bool found = false;
+    if (store_ensure(c)) {
+        found = as_get_raw(c->store, c->store_len, key, &type, val,
+                           sizeof(val));
+    }
+    if (!found) {
+        if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
+            lua_pushvalue(L, 2);
+            return 1;
+        }
+        lua_pushnil(L);
+        return 1;
+    }
+    if (type == 's') {
+        char dec[ADDON_STORE_VAL_MAX + 1];
+        size_t dl = as_unescape(val, strlen(val), dec, sizeof(dec));
+        lua_pushlstring(L, dec, dl);
+    } else if (type == 'b') {
+        lua_pushboolean(L, val[0] == '1');
+    } else {
+        /* 정수로 저장된 값은 정수로, 실수는 실수로 돌려준다. */
+        char *end = NULL;
+        long iv = strtol(val, &end, 10);
+        if (end && *end == '\0' && end != val) {
+            lua_pushinteger(L, (lua_Integer)iv);
+        } else {
+            lua_pushnumber(L, (lua_Number)strtod(val, NULL));
+        }
+    }
+    return 1;
+}
+
+static int l_store_set(lua_State *L)
+{
+    const char *key = luaL_checkstring(L, 1);
+    if (!as_key_ok(key)) {
+        lua_pushnil(L);
+        lua_pushstring(L, "invalid key");
+        return 2;
+    }
+    mr_ctx_t *c = ctx(L);
+    if (!store_ensure(c)) {
+        lua_pushnil(L);
+        lua_pushstring(L, "no memory");
+        return 2;
+    }
+    if (lua_isnoneornil(L, 2)) {
+        /* nil 값은 키 삭제 */
+        uint16_t off = 0, ll = 0;
+        if (as_find_line(c->store, c->store_len, key, &off, &ll)) {
+            as_delete_line(c->store, &c->store_len, off, ll);
+            c->store_dirty = true;
+        }
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    char type = 0;
+    char raw[ADDON_STORE_VAL_MAX + 1];
+    size_t rl = 0;
+    if (lua_isboolean(L, 2)) {
+        type = 'b';
+        rl = (size_t)snprintf(raw, sizeof(raw), "%d",
+                              lua_toboolean(L, 2) ? 1 : 0);
+    } else if (lua_isnumber(L, 2)) {
+        type = 'n';
+        if (lua_isinteger(L, 2)) {
+            rl = (size_t)snprintf(raw, sizeof(raw), "%ld",
+                                  (long)lua_tointeger(L, 2));
+        } else {
+            rl = (size_t)snprintf(raw, sizeof(raw), "%.7g",
+                                  (double)lua_tonumber(L, 2));
+        }
+        if (rl >= sizeof(raw)) {
+            rl = 0;
+        }
+    } else if (lua_isstring(L, 2)) {
+        type = 's';
+        size_t sl = 0;
+        const char *sv = luaL_checklstring(L, 2, &sl);
+        if (sl > ADDON_STORE_VAL_MAX) {
+            lua_pushnil(L);
+            lua_pushstring(L, "value too large");
+            return 2;
+        }
+        rl = as_escape(sv, sl, raw, sizeof(raw));
+        if (rl == 0 && sl > 0) {
+            lua_pushnil(L);
+            lua_pushstring(L, "value too large");
+            return 2;
+        }
+    } else {
+        lua_pushnil(L);
+        lua_pushstring(L, "unsupported type");
+        return 2;
+    }
+    if (!as_upsert_line(c->store, &c->store_len, key, type, raw, rl,
+                        ADDON_STORE_TOTAL_MAX)) {
+        lua_pushnil(L);
+        lua_pushstring(L, "store full");
+        return 2;
+    }
+    c->store_dirty = true;
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 /* ------------------------------------------------------------- 등록 */
 
 static const luaL_Reg s_radio_funcs[] = {
@@ -1901,6 +2137,7 @@ static const luaL_Reg s_radio_funcs[] = {
     {"fs_list", l_fs_list}, {"fs_read", l_fs_read}, {"fs_write", l_fs_write},
     {"fs_append", l_fs_write}, {"fs_size", l_fs_size},
     {"fs_remove", l_fs_remove}, {"fs_mkdir", l_fs_mkdir},
+    {"store_get", l_store_get}, {"store_set", l_store_set},
     {"poll_input", l_poll_input}, {"input_text", l_input_text},
     {"millis", l_millis}, {"sleep", l_sleep}, {"exit", l_exit},
     {"log", l_log},
@@ -1912,6 +2149,7 @@ static const luaL_Reg s_radio_funcs[] = {
     {"clear", l_clear}, {"rect", l_rect}, {"text", l_text},
     {"line", l_line}, {"pixel", l_pixel}, {"circle", l_circle},
     {"fill_circle", l_fill_circle}, {"toast", l_toast}, {"flush", l_flush},
+    {"disp_dropped", l_disp_dropped},
     {"rgb", l_rgb},
     {"scroll_rect", l_scroll_rect}, {"text_w", l_text_w},
     {"get_lang", l_get_lang}, {"get_band_range", l_get_band_range},
@@ -2043,6 +2281,15 @@ void mr_lua_close(lua_State *L)
         return;
     }
     mr_ctx_t *c = *(mr_ctx_t **)lua_getextraspace(L);
+    /* 2.2.5: 저장소는 add-on 종료 때 딱 한 번, 바뀐 경우에만 플래시에 쓴다.
+       app_task 스택은 내부 RAM 이라 LittleFS 쓰기가 안전하다. */
+    if (c) {
+        store_flush(c);
+        if (c->store) {
+            heap_caps_free(c->store);
+            c->store = NULL;
+        }
+    }
     lua_close(L);
     s_lua_mem_used = 0;
     if (c) {

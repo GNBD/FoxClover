@@ -96,7 +96,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.4"
+#define WEB_UI_VERSION "2.2.5"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -399,7 +399,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.4 &middot; UI layouts</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.5 &middot; UI layouts</b>"
         "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
         "<section class='card'>"
@@ -1087,7 +1087,7 @@ esp_err_t http_status_handler(httpd_req_t *req)
         "\"rssi\":%d,\"snr\":%d,\"volume\":%u,\"vmax\":%u,"
         "\"battery\":%u,\"mv\":%u,\"preset\":%d,"
         "\"wifi\":\"%s\",\"ip\":\"%s\",\"ssid\":\"%s\","
-        "\"utc_min\":%d,\"follow\":%s,"
+        "\"utc_min\":%d,\"follow\":%s,\"web_auth\":%s,"
         "\"date\":\"%04d-%02d-%02d\",\"clock\":\"%02d:%02d\","
         "\"seeking\":%s,\"radio\":%s,\"lineflt\":%s,\"nb\":%s,\"nbprobe\":%d,"
         "\"sram_used\":%u,\"sram_total\":%u,\"psram_used\":%u,"
@@ -1115,6 +1115,7 @@ esp_err_t http_status_handler(httpd_req_t *req)
         s_ui.have_battery ? s_ui.battery.millivolt : 0,
         s_ui.preset_slot, wifi_state_str(), wifi_ip_str(), ssid,
         s_utc_min, s_follow_browser ? "true" : "false",
+        s_web_auth_on ? "true" : "false",
         yy, mo, dd, hh, mm,
         s_ui.seeking ? "true" : "false", s_ui.radio_ok ? "true" : "false",
         radio_am_line_filter() ? "true" : "false",

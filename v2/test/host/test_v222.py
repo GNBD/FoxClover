@@ -85,8 +85,10 @@ def test_weather_coords():
     for rel in ("main.c", "keypad.c"):
         src = read(os.path.join(MAIN, rel))
         check(("POH" + "ANG") not in src, "%s has no old place fallback" % rel)
-    check('"SEOUL"' in read(os.path.join(MAIN, "main.c")),
-          "main.c default weather location is SEOUL")
+    # 2.2.5: first run / empty setting defaults to AUTO (background IP detect,
+    # weather.c keeps the neutral Seoul fallback literals above).
+    check('"AUTO"' in read(os.path.join(MAIN, "main.c")),
+          "main.c default weather location is AUTO (2.2.5)")
     # repo-wide (source, docs, examples): personal place/coords must be gone
     bad_hits = []
     for base in (V2, os.path.join(ROOT, "example-addons"),
@@ -241,8 +243,8 @@ def test_lang():
 def test_display():
     print("[4] display.cpp PSRAM queue + 512/8192 limits + scroll_rect")
     d = read(os.path.join(V2, "components", "display", "display.cpp"))
-    check("#define DISPLAY_CMD_MAX   512" in d and "#define DISPLAY_TEXT_MAX  8192" in d,
-          "DISPLAY_CMD_MAX 512 / DISPLAY_TEXT_MAX 8192")
+    check("#define DISPLAY_CMD_MAX   2048" in d and "#define DISPLAY_TEXT_MAX  16384" in d,
+          "DISPLAY_CMD_MAX 2048 / DISPLAY_TEXT_MAX 16384 (2.2.5)")
     check("static display_cmd_t     *s_cmd;" in d and "static char              *s_text;" in d,
           "s_cmd / s_text are pointers, not internal static arrays")
     check("static display_cmd_t s_cmd[" not in d and "static char s_text[" not in d,
@@ -363,10 +365,34 @@ def test_addons():
           "honest LOW MEM message reports free + largest block")
     check("s_task_live = false;" in fn_body(ac, "static void app_task(void *arg)"),
           "app_task marks s_task_live false before vTaskDelete(NULL)")
-    err = fn_body(ac, "static void addons_error_screen(const char *msg)")
-    check("1800u" not in err and "ADDON_IN_CLICK" in err and "ADDON_IN_LONG" in err,
-          "error screen waits for click/long press (no 1.8 s auto-timeout)")
-    check("press button: return to radio" in err, "error screen hint tells user to press")
+    # 2.2.5: the blocking add-on error card (which broke on s_app_exit and
+    # vanished in 0 ms) is gone; errors go to the non-fatal HMI_ERROR screen.
+    check("addons_error_screen" not in ac,
+          "2.2.5: blocking addons_error_screen removed (no s_app_exit discard)")
+    check("s_app_error = true;" in fn_body(ac, "static void app_task(void *arg)"),
+          "app_task records s_app_error and finishes for the main loop")
+    check("#define ADDON_ERR_MAX 160" in ac and "heap_caps_malloc(ADDON_ERR_MAX" in ac,
+          "addons.c error text is a 160 B PSRAM buffer (no internal .bss)")
+    ue = read(os.path.join(MAIN, "ui", "ui_error.c"))
+    check("void ui_error_show(const char *source, const char *msg)" in ue and
+          "s_hmi = HMI_ERROR;" in ue, "ui_error.c exposes ui_error_show -> HMI_ERROR")
+    check('tr("Press button to close")' in ue, "error screen hint tells user to press")
+    check("1800u" not in ue and "150000u" not in ue and "vTaskDelay" not in ue and
+          "toast(" not in ue,
+          "error screen has no auto-dismiss / timeout (button press only)")
+    check("void ui_error_dismiss(void)" in ue and "page_radio();" in ue,
+          "ui_error_dismiss returns to the radio screen (audio keeps playing)")
+    mc = read(os.path.join(MAIN, "main.c"))
+    done = fn_body(mc, "void app_main(void)")
+    check("ui_error_show(\"ADD-ON ERROR\", addons_last_error())" in done and
+          "addon_err[80]" not in done,
+          "main.c shows add-on errors on HMI_ERROR without 80 B truncation")
+    check("crash_report_screen" in mc, "boot crash_report_screen stays untouched")
+    ic = read(os.path.join(MAIN, "input.c"))
+    check("if (s_hmi == HMI_ERROR)" in ic and "ui_error_dismiss();" in ic,
+          "input.c: fresh button press dismisses HMI_ERROR")
+    ah = read(os.path.join(MAIN, "app.h"))
+    check("HMI_ERROR" in ah, "app.h defines HMI_ERROR")
 
 
 # ------------------------------------------------------------------ 6
@@ -405,7 +431,7 @@ def test_flags():
 
 # ------------------------------------------------------------------ 8
 def test_about_and_version():
-    print("[8] About page 2/4 credit line + copyright + version 2.2.4")
+    print("[8] About page 2/4 credit line + copyright + version 2.2.5")
     misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
     p1 = misc[misc.find("} else if (page == 1) {"):misc.find("} else if (page == 3) {")]
     check(CREDIT_LINE in p1, "About page 2/4 (page==1) has the approved credit line")
@@ -432,12 +458,12 @@ def test_about_and_version():
         check("miniradio Contributors &amp; FoxClover" in src,
               "%s user-facing copyright is miniradio Contributors & FoxClover" % label)
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.4")' in cm and "project(foxclover VERSION 2.2.4)" in cm,
-          "CMake version 2.2.4")
-    check('#define WEB_UI_VERSION "2.2.4"' in webc, "WEB_UI_VERSION 2.2.4")
-    check("<span class='fver'>2.2.4</span>" in webui and
-          "<span class='v'>2.2.4</span>" in webui, "web_ui.h shows 2.2.4")
-    check("UI Editor &middot; 2.2.4" in webu, "ui_web.c notice shows 2.2.4")
+    check('set(PROJECT_VER "2.2.5")' in cm and "project(foxclover VERSION 2.2.5)" in cm,
+          "CMake version 2.2.5")
+    check('#define WEB_UI_VERSION "2.2.5"' in webc, "WEB_UI_VERSION 2.2.5")
+    check("<span class='fver'>2.2.5</span>" in webui and
+          "<span class='v'>2.2.5</span>" in webui, "web_ui.h shows 2.2.5")
+    check("UI Editor &middot; 2.2.5" in webu, "ui_web.c notice shows 2.2.5")
     # single exception audit in firmware/docs/examples
     hits = []
     for base in (MAIN, os.path.join(V2, "docs"), ROOT, os.path.join(ROOT, "example-addons"),
@@ -574,7 +600,7 @@ int main(void) {
 def test_docs():
     print("[10] docs/lua-api.md + example-lang-packs + example-addons guides")
     doc = read(os.path.join(V2, "docs", "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.4"), "lua-api.md title is FoxClover v2.2.4")
+    check(doc.startswith("# FoxClover v2.2.5"), "lua-api.md title is FoxClover v2.2.5")
     for token in ("128 KiB", "1 MiB", "65536", "10초", "512개 / 8,192자",
                   "16 KiB, 실패 시 12 KiB → 10 KiB", "example-lang-packs/GUIDE.ko.md"):
         check(token in doc, "lua-api.md mentions %r" % token)

@@ -1,4 +1,4 @@
-# FoxClover 2.2.5 — prebuilt images
+# FoxClover 2.2.6 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,24 +6,56 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,528,816 | `3dfa49a09a2fb820f8662d018976aa944e8314229278f065eb3449d0ac2ff83d` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,463,280 | `1d93a4d04070f78190dd5140a594d5580ad8b68db8e4a915cad3abbd211afe0f` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,535,680 | `8fd50f61dacdd8a509f6e3745d7d8f82566e7be191f66e4a86e322fc77ea80d3` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,470,144 | `7514bd11f26b1d04aa0ddc719229a3e58ec8ac045ef84b2be5a23dd312761c18` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.5` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.5"`). Build number embedded in
-this image: `261231095656` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,206,736 B
-(`0x1269D0`)** — 12,576 B less than 2.2.4. `sdkconfig` unchanged
+App version: `2.2.6` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.6"`). Build number embedded in
+this image: `261231104214` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,199,872 B
+(`0x124F00`)** — 6,864 B less than 2.2.5. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
 (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.5](https://github.com/GNBD/FoxClover/releases/tag/v2.2.5)
+**GitHub Release:** [FoxClover v2.2.6](https://github.com/GNBD/FoxClover/releases/tag/v2.2.6)
 
-## FoxClover 2.2.5 changes
+## FoxClover 2.2.6 changes
+
+* **Clover-Fox animated boot splash** (normal cold boot only): a ~1.6 s
+  320x170 splash rendered from pure anti-aliased SDF math — four-leaf clover
+  blooms with a staggered `ease_out_back` pop and `#9CF5C2` inner highlight,
+  compact wide lavender fox ears rise from behind the top leaves and wiggle,
+  dual symmetric radio-wave arcs (inner `#EEE4FF`, outer `#9CF5C2`) expand,
+  the two-tone `Fox` (`#B698F8`) + `Clover` (`#37C978`) wordmark fades and
+  glides up (`DISPLAY_FONT_LARGE` AA glyphs), and the muted build number sits
+  at `y=152`. 30 fps paced by `esp_timer_get_time()`, late frames skipped;
+  frames blit through the existing PSRAM display sprite (swap565). Two
+  temporary PSRAM buffers (background + frame) are freed before the splash
+  returns, so steady-state RAM is basically unchanged (`.dram0.bss` +16 B,
+  `.dram0.data` +0 B). `splash_policy.h`: the animation plays only on genuine
+  normal boot (`POWERON`, `EXT`, sleep-timer `DEEPSLEEP`); every software /
+  panic / watchdog / brownout / SDIO / USB / recovery / factory-reset /
+  setup-finish / crash-dump restart keeps the existing wordmark wipe splash.
+  Pressing the encoder during the animation still opens `RECOVERY`.
+* **Weather `LOCATIONS` page escape fix** (`weather_nav.h` + `weather.c`):
+  page 3 no longer wraps the cursor inside the list forever. Turning past the
+  last row moves to `NOW` (page 0); turning back past the first row moves to
+  `SPACE / DX` (page 2, re-kicks solar data). Entering `LOCATIONS` from
+  `SPACE / DX` selects row 0; entering from `NOW` selects the last row with
+  the list scrolled so it is visible. Works with 0, 1 and 10 saved cities.
+* **Web Login default hint** (`web_ui.h`): the System tab shows a small
+  muted `Default: admin / 12345678` hint right under the **Require login**
+  switch (static ROM text, 0 B RAM, wraps cleanly on narrow screens).
+* **Build stats**: build `261231104214`; `foxclover.bin` 2,470,144 B (+6,864 B vs
+  2.2.5), merged 2,535,680 B; `.dram0.bss` 118,008 B (+16 B vs 117,992),
+  `.dram0.data` 24,184 B (±0 B); app0 free 1,199,872 B (`0x124F00`).
+  Host suites: 12 files, new `test_v226.py`.
+
+## FoxClover 2.2.5 changes (previous)
 
 * **Web UI (embedded `web_ui.h`)**: 14 band chip buttons on the Radio tab
   (built from `s.bands`, active band from `s.band_idx`, wired to the existing

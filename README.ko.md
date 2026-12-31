@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.5-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.5"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.6-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.6"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231095656-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231095656">
+  <img src="https://img.shields.io/badge/Build-261231104214-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231104214">
 </p>
 
 <p align="center">
@@ -28,6 +28,13 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
+
+## 2.2.6 새 소식
+
+- **클로버-여우 애니메이션 부팅 스플래시 (정상 콜드 부팅 전용)** — 약 1.6초짜리 320×170 애니메이션을 순수 안티에일리어싱 SDF 수식으로 그립니다. 네잎클로버가 시차를 두고 톡 터지듯 피어나고(`ease_out_back`, `#9CF5C2` 안쪽 하이라이트), 위쪽 잎 뒤에서 납작하고 넓은 라벤더 여우 귀가 솟아올라 작게 흔들리며, 좌우 대칭 전파 아크(안쪽 `#EEE4FF`, 바깥쪽 `#9CF5C2`)가 퍼지고, **`Fox`**(`#B698F8`) + **`Clover`**(`#37C978`) 두 색 워드마크가 살짝 올라오며 페이드 인(`DISPLAY_FONT_LARGE` 글리프), 맨 아래엔 차분한 빌드 번호(`y=152`). `esp_timer_get_time()` 기준 30 fps로 박자를 맞추고(늦은 프레임은 건너뛰어 부팅 시간을 늘이지 않음) 기존 PSRAM 디스플레이 스프라이트로 내보내며, 임시 PSRAM 버퍼 두 개는 스플래시가 끝나기 전에 해제합니다. `splash_policy.h`로 정상 부팅(`POWERON`, `EXT`, 슬립 타이머 `DEEPSLEEP`)에만 띄우고, 소프트웨어/패닉/워치독/브라운아웃/SDIO/USB/복구/공장초기화/셋업 종료/크래시 덤프 재시작은 모두 기존 워드마크 와이프 스플래시를 씁니다. 애니메이션 중 엔코더를 눌러도 `RECOVERY` 메뉴가 그대로 열립니다.
+- **Weather `LOCATIONS` 페이지 이탈 수정** — 4번째 페이지에서 엔코더가 목록 안만 맴돌던 문제를 고쳤습니다. 마지막 행에서 더 돌리면 `NOW`로, 첫 행에서 뒤로 돌리면 `SPACE / DX`로 나가며(우주날씨 갱신도 다시 요청), `SPACE / DX`에서 진입하면 0번 행부터, `NOW`에서 진입하면 저장 도시의 마지막 행이 보이도록 스크롤된 상태로 시작합니다. 저장 도시 0·1·10개 모두 동일(`weather_nav.h`).
+- **Web Login 기본 계정 안내** — System 탭의 **Require login** 스위치 바로 아래에 작은 회색 글씨로 `Default: admin / 12345678` 안내를 추가했습니다(정적 텍스트, RAM 0 B, 좁은 모바일 폭에서도 줄바꿈).
+- **빌드 통계** — 빌드 `261231104214`; `foxclover.bin` 2,470,144 B(2.2.5 대비 +6,864 B), app0 여유 1,199,872 B(`0x124F00`); `.dram0.bss` 118,008 B(+16 B), `.dram0.data` 24,184 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v226.py`.
 
 ## 2.2.5 새 소식
 
@@ -278,13 +285,15 @@ python3 v2/test/host/test_phase3_pure.py
 python3 v2/test/host/test_splash_brand.py
 python3 v2/test/host/test_v201_fixes.py
 python3 v2/test/host/test_v210_bands.py
+python3 v2/test/host/test_v225.py
+python3 v2/test/host/test_v226.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.5 |
+| `main` | FoxClover 2.2.6 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

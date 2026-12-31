@@ -19,6 +19,8 @@
 
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "esp_core_dump.h"
 #include "driver/gpio.h"
 
 #include "board.h"
@@ -26,15 +28,17 @@
 #include "storage.h"
 
 #include "display.h"
+#include "aafont.h"
 #include "lang.h"
 #include "ui.h"
 #include "app.h"
 
 #include "ui_tokens.h"
 #include "splash.h"
+#include "splash_policy.h"
+#include "splash_fox.h"
+#include "splash_fox_text.h"
 #include "ui_shell.h"
-
-static uint32_t s_last_progress_ms;
 
 /* 미니멀 스플래시 (FoxClover 2.1.0): 테마 반응형 워드마크(Clover→"Clover",
    Lavender→"Fox", Blue/Amber→두 가지 색 "FoxClover") 왼→오른쪽 색 채우기
@@ -43,6 +47,7 @@ static uint32_t s_last_progress_ms;
    부팅 마지막 페이드 전환(ui_boot_reveal 의 120/240 ms)은 그대로 둔다. */
 #define SP_WORD_Y   60
 
+static uint32_t s_last_progress_ms;
 static int s_sp_target;      /* 목표 퍼센트 */
 static int s_sp_shown;       /* 지금까지 칠한 진행 (부드러운 보간) */
 
@@ -67,8 +72,110 @@ static void splash_draw(int reveal)
                       UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
 }
 
+/* FoxClover 2.2.6: Clover-Fox animated splash (genuine normal boot only,
+   see splash_policy.h). The final frame stays on screen while the rest of
+   the boot initializes, until ui_boot_reveal() fades to the radio page.
+   Every other restart keeps the existing wordmark wipe splash. */
+static bool s_cfox_active;
+static int  s_cfox_used_ms;
+static bool s_splash_called_once;
+
+static bool splash_btn_down(void);
+static void splash_wait_btn_release(void);
+static void splash_recovery_menu(void);
+
+/* copy the logical RGB565 frame into the existing PSRAM display sprite
+   (LovyanGFX stores swap565, i.e. byte-swapped logical RGB565) */
+static void cfox_copy_to_sprite(const uint16_t *fb)
+{
+    uint16_t *sprite = display_sprite_words();
+    if (!sprite) {
+        return;
+    }
+    const int n = FX_W * FX_H;
+    for (int i = 0; i < n; ++i) {
+        sprite[i] = __builtin_bswap16(fb[i]);
+    }
+}
+
+static void cfox_render_and_push(uint16_t *fb, const uint16_t *bg, int t_ms,
+                                 const char *build)
+{
+    fx_render_frame(fb, FX_W, FX_H, bg, t_ms, build);
+    cfox_copy_to_sprite(fb);
+    display_invalidate_all();
+    display_flush();
+}
+
+/* ~1.62 s animation, ~30 fps paced by esp_timer_get_time(); late frames are
+   skipped rather than stretching the boot. Two temporary PSRAM buffers
+   (background + frame) are freed before returning -> 0 B steady-state. */
+static void cfox_play(void)
+{
+    const size_t bytes = (size_t)FX_W * (size_t)FX_H * sizeof(uint16_t);
+    uint16_t *fb = (uint16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint16_t *bg = (uint16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!fb || !bg) {
+        if (fb) heap_caps_free(fb);
+        if (bg) heap_caps_free(bg);
+        s_cfox_active = false;
+        s_sp_target = 0;
+        s_sp_shown = 0;
+        splash_draw(0);
+        display_flush();
+        s_cfox_used_ms = 0;
+        return;
+    }
+
+    const char *build = app_build_no();
+    fx_render_bg(bg, FX_W, FX_H);
+
+    int64_t t0 = esp_timer_get_time();
+    int last_frame = -1;
+    for (;;) {
+        int elapsed = (int)((esp_timer_get_time() - t0) / 1000);
+        if (elapsed >= FX_T_TOTAL) {
+            break;
+        }
+        int frame = elapsed / 33;      /* 30 fps */
+        if (frame != last_frame) {
+            last_frame = frame;
+            cfox_render_and_push(fb, bg, elapsed, build);
+        }
+        if (splash_btn_down()) {
+            splash_wait_btn_release();
+            splash_recovery_menu();
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(4));
+    }
+    cfox_render_and_push(fb, bg, FX_T_TOTAL, build);
+    s_cfox_used_ms = (int)((esp_timer_get_time() - t0) / 1000);
+
+    heap_caps_free(fb);
+    heap_caps_free(bg);
+}
+
+
 void splash_show(void)
 {
+    bool post = s_splash_called_once;
+    s_splash_called_once = true;
+    bool use_fox = splash_use_clover_fox((int)esp_reset_reason(), post);
+    if (use_fox) {
+        /* a crash dump present means the last run ended abnormally */
+        size_t ca = 0, cs = 0;
+        if (esp_core_dump_image_get(&ca, &cs) == ESP_OK && cs > 0) {
+            use_fox = false;
+        }
+    }
+    if (use_fox && display_has_sprite()) {
+        s_cfox_active = true;
+        s_cfox_used_ms = 0;
+        cfox_play();
+        return;
+    }
+    s_cfox_active = false;
     s_sp_target = 0;
     s_sp_shown = 0;
     splash_draw(0);
@@ -80,6 +187,9 @@ void splash_show(void)
 void splash_progress(const char *label, int pct)
 {
     (void)label;
+    if (s_cfox_active) {
+        return;      /* the animated final frame stays until ui_boot_reveal */
+    }
     if (pct < 0) { pct = 0; }
     if (pct > 100) { pct = 100; }
     if (pct > s_sp_target) {
@@ -253,8 +363,18 @@ static void splash_recovery_menu(void)
 void splash_service_input(void)
 {
     /* 스플래시가 떠 있는 동안 클릭하면 복구 메뉴 */
+    int window_us = 1500000;
+    if (s_cfox_active) {
+        /* the animated loop already watched the button while playing;
+           only wait the remainder of the 1.5 s recovery window */
+        int remain_ms = 1500 - s_cfox_used_ms;
+        if (remain_ms <= 0) {
+            return;
+        }
+        window_us = remain_ms * 1000;
+    }
     int64_t t0 = esp_timer_get_time();
-    while ((esp_timer_get_time() - t0) < 1500000) {
+    while ((esp_timer_get_time() - t0) < window_us) {
         if (splash_btn_down()) {
             splash_wait_btn_release();
             splash_recovery_menu();

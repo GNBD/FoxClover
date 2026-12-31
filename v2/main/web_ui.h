@@ -3,7 +3,7 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Embedded single-page web UI — FoxClover 2.2.5 (all-in-one SPA).
+ * Embedded single-page web UI — FoxClover 2.2.6 (all-in-one SPA).
  * Served at /, /app and /radio unless a user file (flash web/index.html) overrides.
  * Plain inline HTML/CSS/JS/SVG, no external assets or CDNs, wired only to the
  * real endpoints:
@@ -138,7 +138,7 @@ static const char WEB_UI_HTML[] =
 ".links{grid-template-columns:1fr 1fr}\n"
 "}\n"
 "</style></head><body><div class='wrap'>\n"
-"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.5</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
+"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.6</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
 "<nav><button class='on' data-t='radio'>Radio</button><button data-t='presets'>Presets</button><button data-t='addons'>Add-ons</button><button data-t='files'>Files</button><button data-t='system'>System</button></nav>\n"
 "\n"
 "<section id='tab-radio' class='tab on'><div class='card hero'>\n"
@@ -215,11 +215,12 @@ static const char WEB_UI_HTML[] =
 "<div class='hint'>When ON, the clock syncs with this browser while this page is open.</div>\n"
 "<div class='sec' style='margin-top:16px'>WEB LOGIN</div>\n"
 "<div class='setrow'><span class='k'>Require login</span><label class='switch'><input type='checkbox' id='wa' onchange='setWebAuth(this.checked)'><span class='slider0'></span></label></div>\n"
+"<div class='hint' style='margin-top:4px'>Default: admin / 12345678</div>\n"
 "<form method='post' action='/api/webauth'><div class='fieldrow'><input name='u' maxlength='15' placeholder='ID (admin)' required><input name='p' type='password' maxlength='31' placeholder='New password (blank = keep)'><button class='btn pri' type='submit'>Save login</button></div></form>\n"
-"<div class='hint'>Browser login (HTTP Basic). Password blank keeps current. Initial: admin / 12345678</div></div>\n"
+"<div class='hint'>Browser login (HTTP Basic). Password blank keeps current.</div></div>\n"
 "\n"
 "<div class='card' id='sec-info'><div class='sec'>INFO</div>\n"
-"<div class='row'><span class='k'>Version</span><span class='v'>2.2.5</span></div>\n"
+"<div class='row'><span class='k'>Version</span><span class='v'>2.2.6</span></div>\n"
 "<div class='row'><span class='k'>Firmware</span><span class='v'>FoxClover</span></div>\n"
 "<div class='row'><span class='k'>Chip</span><span class='v'>ESP32-S3 + SI4732</span></div>\n"
 "<div class='row'><span class='k'>Access point</span><span class='v'>FoxClover</span></div>\n"

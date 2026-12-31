@@ -35,6 +35,7 @@
 #include "hmi.h"
 #include "ui_shell.h"
 #include "solar.h"
+#include "weather_nav.h"
 
 static const char *WX_TAG = "weather";
 
@@ -1026,20 +1027,13 @@ void weather_page_move(int d)
     if (d == 0) {
         return;
     }
-    if (s_page == 3) {
-        /* LOCATIONS 페이지: 회전 = 행 이동 */
-        storage_wxlist_t *l = wxlist();
-        int total = 2 + (l ? (int)l->count : 0);
-        s_loc_cur = wrap(s_loc_cur + (d > 0 ? 1 : -1), total);
-        if (s_loc_cur < s_loc_top) {
-            s_loc_top = s_loc_cur;
-        } else if (s_loc_cur >= s_loc_top + WX_LOC_ROWS) {
-            s_loc_top = s_loc_cur - WX_LOC_ROWS + 1;
-        }
-        weather_redraw();
-        return;
-    }
-    s_page = (s_page + (d > 0 ? 1 : -1) + WX_PAGES) % WX_PAGES;
+    storage_wxlist_t *l = wxlist();
+    int total = 2 + (l ? (int)l->count : 0);
+    weather_nav_t nav = { s_page, s_loc_cur, s_loc_top };
+    weather_nav_move(&nav, d, total);
+    s_page = nav.page;
+    s_loc_cur = nav.loc_cur;
+    s_loc_top = nav.loc_top;
     if (s_page == 2) {
         solar_kick();               /* SPACE/DX 페이지: 우주날씨 갱신 요청 */
     }

@@ -846,15 +846,15 @@ def test_docs():
 def test_build_and_hygiene():
     print("[8] version, sdkconfig, prebuilt SHA256SUMS, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.8")' in cm and "project(foxclover VERSION 2.2.8)" in cm,
-          "CMakeLists version 2.2.8")
+    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
+          "CMakeLists version 2.2.9")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('WEB_UI_VERSION "2.2.8"' in wc, "web.c WEB_UI_VERSION 2.2.8")
+    check('WEB_UI_VERSION "2.2.9"' in wc, "web.c WEB_UI_VERSION 2.2.9")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.8</span>" in wu and "<span class='v'>2.2.8</span>" in wu,
-          "web_ui.h shows 2.2.8")
+    check("<span class='fver'>2.2.9</span>" in wu and "<span class='v'>2.2.9</span>" in wu,
+          "web_ui.h shows 2.2.9")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.8" in uw, "ui_web.c shows 2.2.8")
+    check("UI Editor &middot; 2.2.9" in uw, "ui_web.c shows 2.2.9")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -894,8 +894,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.8" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.8 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.9" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.9 / foxclover")
     # build number YYMMDDHHMMSS from build date/time, strictly newer than 2.2.4
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
@@ -906,9 +906,9 @@ def test_build_and_hygiene():
           "build number %s (KST) strictly newer than 261231104214" % bno)
     check(len(appb) > 2000000, "foxclover.bin size %d B" % len(appb))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.8 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.9 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.8, build number and both hashes")
+          "prebuilt/README.md records 2.2.9, build number and both hashes")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",

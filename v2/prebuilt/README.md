@@ -1,4 +1,4 @@
-# FoxClover 2.2.8 — prebuilt images
+# FoxClover 2.2.9 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,22 +6,57 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,542,992 | `45b7378a6c385c7d5d0fee706b848130d6066a595a6c3458c2a7c660bfcc25f2` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,477,456 | `7a792a1255e9887ae62a62535b1a0e690afc5fc6cf9840cc6c447bd73716ce8d` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,543,872 | `7c38cecb36546554921864520a044c6ce2b24a38daa6e428814e6889ab48fcd0` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,478,336 | `016a79590859e5622ced76cf2b0fb699ece0c7ac7d71efb6a547ec0ed5ddce29` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.8` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.8"`). Build number embedded in
-this image: `261231112936` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,192,560 B
-(`0x123270`)** — 7,264 B less than 2.2.7. `sdkconfig` unchanged
+App version: `2.2.9` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.9"`). Build number embedded in
+this image: `261231114415` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,191,680 B
+(`0x122F00`)** — 880 B less than 2.2.8. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
 (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.8](https://github.com/GNBD/FoxClover/releases/tag/v2.2.8)
+**GitHub Release:** [FoxClover v2.2.9](https://github.com/GNBD/FoxClover/releases/tag/v2.2.9)
+
+## FoxClover 2.2.9 changes
+
+* **Smoother internal UI motion — surgical, Animations-aware**:
+  - `ui/ui_shell.c`: menu transition slides built from the PSRAM snapshots
+    (`ANIM_TO_RADIO`, `ANIM_FORWARD`, `ANIM_BACK`) are now time-based.
+    `anim_tick()` reads `esp_timer_get_time()` and derives progress from
+    absolute elapsed time (`anim_time_t()` / `anim_ease()` in the new pure
+    header `ui/ui_motion.h`): 11 slots of 17 ms (187 ms total), ease-out
+    cubic. Skipped or late frames never stretch the motion and the end frame
+    is always exactly `p = 1000`. Each frame now marks only the rows that
+    actually changed (`display_clear_dirty()` then `display_mark_dirty()` for
+    the changed strip on TO_RADIO / FORWARD; full-screen invalidate for BACK,
+    where every row shifts). `anim_cancel()` resets the slide offset
+    `s_shift_y`, the strip cursor and the display clip. `main.c` only shortens
+    its loop delay to 1 ms while `anim_busy()`; idle cadence and power
+    behaviour are unchanged, and with Animations OFF every transition stays
+    instant (no `anim_begin`).
+  - `ui/ui_dx.c`: the RSSI / SNR bars get a tiny Q8 fixed-point low-pass
+    (`ui_meter_step()` in `ui_motion.h`, two `int16_t` = 4 B state) so the
+    bars glide between RSQ samples (250 ms) instead of jumping. First sample,
+    band / frequency / mode change, no-RSQ and Animations OFF snap straight
+    to the target, so tuning stays snappy. A lightweight `ui_dx_meter_tick()`
+    (called from the main loop) redraws only the two meter rows (y 120..139)
+    and only when the shown value changes — no full-screen redraw.
+  - Optional cursor / slider-knob glide and category-row focus animation were
+    intentionally skipped: those screens redraw whole rows/pages per detent,
+    so a partial glide risks flicker or stale pixels. Keeping the change
+    surgical was the priority.
+* **Build stats**: build `261231114415`; `foxclover.bin` 2,478,336 B (+880 B
+  vs 2.2.8), merged 2,543,872 B; `.dram0.bss` 118,048 B (+40 B),
+  `.dram0.data` 24,184 B (±0 B), `.rtc_noinit` 4 B (±0 B); app0 free
+  1,191,680 B (`0x122F00`). Host suites: 15 files, new `test_v229.py`
+  (existing suites pass with only the version-string bump). `sdkconfig`
+  unchanged, bootloader / partition table byte-identical.
 
 ## FoxClover 2.2.8 changes
 

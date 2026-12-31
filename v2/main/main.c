@@ -1557,6 +1557,7 @@ void app_main(void)
             ui_battery_text_tick(now);
         }
         ui_dx_station_tick(now);
+        ui_dx_meter_tick(now);   /* 2.2.9: RSSI/SNR 막대 저역 통과 보간 */
         solar_poll();
         if (solar_take_dirty() && !addons_capture_input()) {
             if (s_hmi == HMI_WEATHER) {
@@ -1797,6 +1798,11 @@ toast_done:;
 
         if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
             vTaskDelay(TICK_MS(10));
+        } else if (anim_busy()) {
+            /* 2.2.9: 메뉴 전환 애니메이션(~187 ms) 중에만 짧게 기다려 ~17 ms
+               슬롯을 놓치지 않는다. 유휴 상태(anim_busy 거짓)의 절전 동작은
+               그대로이며 애니메이션이 끝나는 순간 원래 주기로 돌아온다. */
+            vTaskDelay(TICK_MS(1));
         } else {
             vTaskDelay(TICK_MS(20));
         }

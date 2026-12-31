@@ -431,7 +431,7 @@ def test_flags():
 
 # ------------------------------------------------------------------ 8
 def test_about_and_version():
-    print("[8] About page 2/4 credit line + copyright + version 2.2.8")
+    print("[8] About page 2/4 credit line + copyright + version 2.2.9")
     misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
     p1 = misc[misc.find("} else if (page == 1) {"):misc.find("} else if (page == 3) {")]
     check(CREDIT_LINE in p1, "About page 2/4 (page==1) has the approved credit line")
@@ -458,12 +458,12 @@ def test_about_and_version():
         check("miniradio Contributors &amp; FoxClover" in src,
               "%s user-facing copyright is miniradio Contributors & FoxClover" % label)
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.8")' in cm and "project(foxclover VERSION 2.2.8)" in cm,
-          "CMake version 2.2.8")
-    check('#define WEB_UI_VERSION "2.2.8"' in webc, "WEB_UI_VERSION 2.2.8")
-    check("<span class='fver'>2.2.8</span>" in webui and
-          "<span class='v'>2.2.8</span>" in webui, "web_ui.h shows 2.2.8")
-    check("UI Editor &middot; 2.2.8" in webu, "ui_web.c notice shows 2.2.8")
+    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
+          "CMake version 2.2.9")
+    check('#define WEB_UI_VERSION "2.2.9"' in webc, "WEB_UI_VERSION 2.2.9")
+    check("<span class='fver'>2.2.9</span>" in webui and
+          "<span class='v'>2.2.9</span>" in webui, "web_ui.h shows 2.2.9")
+    check("UI Editor &middot; 2.2.9" in webu, "ui_web.c notice shows 2.2.9")
     # single exception audit in firmware/docs/examples
     hits = []
     for base in (MAIN, os.path.join(V2, "docs"), ROOT, os.path.join(ROOT, "example-addons"),

@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.8-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.8"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.9-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.9"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231112936-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231112936">
+  <img src="https://img.shields.io/badge/Build-261231114415-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231114415">
 </p>
 
 <p align="center">
@@ -28,6 +28,11 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
+
+## What's new in 2.2.9
+
+- **Smoother internal UI motion (surgical, Animations-aware)** — the menu transition slides (`ANIM_TO_RADIO`, `ANIM_FORWARD`, `ANIM_BACK`) are now time-based: `anim_tick()` reads `esp_timer_get_time()` and derives progress from absolute elapsed time (`anim_time_t()` / `anim_ease()` in the new pure header `ui/ui_motion.h`), 11 slots of 17 ms (187 ms total), ease-out cubic. Late or skipped frames never stretch the motion and the end frame is always exactly `p = 1000`. Each frame marks only the rows that actually changed (`display_clear_dirty()` + `display_mark_dirty()` strip for TO_RADIO / FORWARD; full-screen invalidate for BACK, where every row shifts), and `anim_cancel()` resets the slide offset, the strip cursor and the display clip. `main.c` shortens its loop delay to 1 ms only while `anim_busy()`; idle cadence and power behaviour are unchanged, and with Animations OFF every transition stays instant. The RSSI / SNR bars on the radio screen get a tiny Q8 fixed-point low-pass (two `int16_t`, 4 B) so they glide between RSQ samples instead of jumping; first sample, band / frequency / mode change, no-RSQ and Animations OFF snap straight to the target so tuning stays snappy. A lightweight `ui_dx_meter_tick()` redraws only the two meter rows (y 120..139) and only when the shown value changes. Optional cursor / slider-knob glides and category-row focus animation were intentionally skipped (those screens redraw whole rows/pages per detent — partial glides risked flicker or stale pixels).
+- **Build stats** — build `261231114415`; `foxclover.bin` 2,478,336 B (+880 B vs 2.2.8), app0 free 1,191,680 B (`0x122F00`); `.dram0.bss` 118,048 B (+40 B), `.dram0.data` 24,184 B (±0 B), `.rtc_noinit` 4 B (±0 B); `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off; `LUA_32BITS=1`; new host suite `test_v229.py`.
 
 ## What's new in 2.2.8
 
@@ -299,13 +304,14 @@ python3 v2/test/host/test_v225.py
 python3 v2/test/host/test_v226.py
 python3 v2/test/host/test_v227.py
 python3 v2/test/host/test_v228.py
+python3 v2/test/host/test_v229.py
 ```
 
 ## Repository Layout
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.8 |
+| `main` | FoxClover 2.2.9 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

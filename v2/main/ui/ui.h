@@ -293,6 +293,8 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
 void ui_dx_afc_poll(const ui_state_t *s);
 /* Main: 같은 주파수에 여러 EiBi 방송국이면 5초마다 한 줄씩 돌려 보여 준다 */
 void ui_dx_station_tick(uint32_t now);
+/* Main: RSSI/SNR 미터 저역 통과 보간 한 걸음 (2.2.9, Animations 꺼짐이면 무동작) */
+void ui_dx_meter_tick(uint32_t now);
 /* Where? 화면 */
 void ui_draw_where(int cursor, int count, const char *name, int matched,
                    const char *place, float tx_lat, float tx_lon,

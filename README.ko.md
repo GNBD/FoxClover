@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.8-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.8"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.9-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.9"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231112936-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231112936">
+  <img src="https://img.shields.io/badge/Build-261231114415-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231114415">
 </p>
 
 <p align="center">
@@ -28,6 +28,11 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
+
+## 2.2.9 새 소식
+
+- **내부 UI 움직임을 더 매끄럽게 (최소 수술 변경, Animations 토글 존중)** — 메뉴 전환 슬라이드(`ANIM_TO_RADIO`, `ANIM_FORWARD`, `ANIM_BACK`)를 시간 기반으로 바꿨습니다. `anim_tick()`이 `esp_timer_get_time()`을 읽어 절대 경과 시간으로 위치를 계산하고(새 순수 헤더 `ui/ui_motion.h`의 `anim_time_t()` / `anim_ease()`), 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 씁니다. 프레임을 건너뛰거나 늦어도 애니메이션이 늘어지지 않고 마지막 프레임은 항상 정확히 `p = 1000`입니다. 프레임마다 실제로 바뀐 행만 표시하고(`ANIM_TO_RADIO`·`ANIM_FORWARD`는 `display_clear_dirty()` + `display_mark_dirty()` 스트립, 모든 행이 움직이는 `ANIM_BACK`은 전체 무효화), `anim_cancel()`은 슬라이드 오프셋·스트립 커서·표시 클립을 모두 되돌립니다. `main.c`는 `anim_busy()`인 동안에만 루프 지연을 1 ms로 줄입니다(유휴 주기·전력 동작은 그대로). Animations를 끄면 모든 전환이 즉시 전환입니다. 라디오 화면의 RSSI/SNR 막대에는 아주 작은 Q8 고정소수점 저역 통과(`int16_t` 2개, 4 B)를 둬 RSQ 샘플 사이에도 부드럽게 미끄러지고, 첫 샘플·밴드/주파수/모드 변경·RSQ 없음·Animations 꺼짐에서는 즉시 목표값으로 스냅해 동조가 굼뜨지 않습니다. 가벼운 `ui_dx_meter_tick()`이 표시 값이 바뀔 때만 미터 두 줄(y 120..139)만 다시 그립니다. 선택 커서·슬라이더 노브 미끄러짐과 카테고리 행 포커스 애니메이션은 의도적으로 넣지 않았습니다(그 화면들은 한 번 돌릴 때마다 행/페이지 전체를 다시 그려서 부분 미끄러짐은 깜빡임·잔상 위험이 있습니다).
+- **빌드 통계** — 빌드 `261231114415`; `foxclover.bin` 2,478,336 B(2.2.8 대비 +880 B), app0 여유 1,191,680 B(`0x122F00`); `.dram0.bss` 118,048 B(+40 B), `.dram0.data` 24,184 B(±0 B), `.rtc_noinit` 4 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v229.py`.
 
 ## 2.2.8 새 소식
 
@@ -299,13 +304,14 @@ python3 v2/test/host/test_v225.py
 python3 v2/test/host/test_v226.py
 python3 v2/test/host/test_v227.py
 python3 v2/test/host/test_v228.py
+python3 v2/test/host/test_v229.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.8 |
+| `main` | FoxClover 2.2.9 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

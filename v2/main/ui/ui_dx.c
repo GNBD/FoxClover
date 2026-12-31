@@ -33,6 +33,8 @@
 #include "ui_asset.h"
 #include "app.h"
 #include "lang.h"
+#include "ui_motion.h"
+#include "ui_shell.h"
 
 #define ADV_HIST 64
 static uint8_t s_hist_rssi[ADV_HIST];
@@ -55,6 +57,49 @@ static uint32_t s_stn_rot_ms;
 
 /* AFC 알약 마지막 표시 상태 (주기적 RSQ 갱신에서 변화 시에만 부분 재그림) */
 static int s_afc_shown = -1;
+
+/* ---- 신호 미터 저역 통과 (Q8 고정소수점, 2.2.9) -------------------------
+ * RSQ 샘플(기본 250 ms) 사이에도 RSSI/SNR 막대가 부드럽게 미끄러지도록
+ * Q8 저역 통과 상태를 둔다. 밴드·주파수·모드가 바뀌거나 첫 샘플,
+ * Animations 꺼짐이면 즉시 목표값으로 스냅한다(동조가 굼뜨지 않게).
+ * 상태: Q8 x2 + 목표 x2 + 키/플래그 + 시각 = 약 20 B (내부 DRAM). */
+#define MTR_STEP_MS   10u   /* 미터 보간 슬롯 = 라디오 화면 루프 지연(10 ms) */
+#define MTR_RSSI_Y    120
+#define MTR_SNR_Y     131
+
+static int16_t  s_mtr_rssi_q8;
+static int16_t  s_mtr_snr_q8;
+static uint8_t  s_mtr_tgt_rssi;
+static uint8_t  s_mtr_tgt_snr;
+static uint32_t s_mtr_freq;
+static int16_t  s_mtr_band;
+static uint8_t  s_mtr_mode;
+static bool     s_mtr_valid;
+static uint32_t s_mtr_ms;
+
+/* 현재 상태를 미터 목표값으로 읽어 들인다. 밴드·주파수·모드 변경/첫 샘플/
+ * Animations 꺼짐이면 스냅하고, 아니면 새 목표를 보관한다(보간은 tick 이 함). */
+static void meter_sync(const ui_state_t *s)
+{
+    int r = s->have_rsq ? s->rsq.rssi : 0;
+    int n = s->have_rsq ? s->rsq.snr : 0;
+    if (r > 63) { r = 63; }
+    if (n > 63) { n = 63; }
+    bool jump = !s_mtr_valid || !s->have_rsq || !s_anim_on ||
+                s->freq_hz != s_mtr_freq || s->band_idx != s_mtr_band ||
+                (uint8_t)s->mode != s_mtr_mode;
+    if (jump) {
+        s_mtr_rssi_q8 = ui_meter_snap(r);
+        s_mtr_snr_q8 = ui_meter_snap(n);
+    }
+    s_mtr_tgt_rssi = (uint8_t)r;
+    s_mtr_tgt_snr = (uint8_t)n;
+    s_mtr_freq = s->freq_hz;
+    s_mtr_band = (int16_t)s->band_idx;
+    s_mtr_mode = (uint8_t)s->mode;
+    s_mtr_valid = s->have_rsq;
+    s_mtr_ms = now_ms();
+}
 
 /* ------------------------------------------------------------------ 주파수 숫자 */
 
@@ -604,6 +649,7 @@ void ui_asset_sig(const ui_state_t *s)
         return;
     }
     adv_hist_add(s);
+    meter_sync(s);
 
     /* 신호 영역(118..170)만 지운다 */
     display_fill_rect(0, SIG_Y, UI_W, UI_H - SIG_Y, UI_BG);
@@ -615,18 +661,52 @@ void ui_asset_sig(const ui_state_t *s)
         return;
     }
 
-    int rssi = s->have_rsq ? s->rsq.rssi : 0;
-    int snr = s->have_rsq ? s->rsq.snr : 0;
-    if (rssi > 63) { rssi = 63; }
-    if (snr > 63) { snr = 63; }
-    slim_meter_row(120, "RSSI", rssi, s->have_rsq, UI_ACC, "dB\xC2\xB5V");
-    slim_meter_row(131, "SNR", snr, s->have_rsq,
+    /* 표시값은 저역 통과 상태에서 읽는다 (Animations 꺼짐이면 이미 스냅됨) */
+    int rssi = ui_meter_value(s_mtr_rssi_q8);
+    int snr = ui_meter_value(s_mtr_snr_q8);
+    slim_meter_row(MTR_RSSI_Y, "RSSI", rssi, s->have_rsq, UI_ACC,
+                   "dB\xC2\xB5V");
+    slim_meter_row(MTR_SNR_Y, "SNR", snr, s->have_rsq,
                    snr < 10 ? UI_WARN : UI_OK, "dB");
     dial_ruler(s);
 
     /* 하단 한 줄 안내 (영어 기본) */
     display_draw_text(UI_W / 2, CUE_Y, "Press: Menu   \xC2\xB7   Hold: Quick",
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+}
+
+/* 메인 루프가 매 바퀴 부른다: RSQ 샘플 사이에도 막대가 부드럽게 목표를 향해
+ * 움직이도록 한 걸음 보간한다. 값이 바뀔 때만 두 줄(라벨·막대·값)을 다시
+ * 그리고 dirty 영역도 그 두 줄로만 한정된다(전체 화면 재그림 없음).
+ * Animations 꺼짐/애드온/커스텀 레이아웃/보유 화면이 아니면 아무것도 안 한다. */
+void ui_dx_meter_tick(uint32_t now)
+{
+    if (!s_anim_on || s_hold_ring || ui_addon_busy() || ui_custom_active() ||
+        s_boot_splash) {
+        return;
+    }
+    if (s_hmi != HMI_TUNE && s_hmi != HMI_SEEK) {
+        return;
+    }
+    if (s_sig_view == 1 || !s_mtr_valid || !s_ui.have_rsq) {
+        return;
+    }
+    if ((uint32_t)(now - s_mtr_ms) < MTR_STEP_MS) {
+        return;
+    }
+    s_mtr_ms = now;
+    int pr = ui_meter_value(s_mtr_rssi_q8);
+    int ps = ui_meter_value(s_mtr_snr_q8);
+    s_mtr_rssi_q8 = ui_meter_step(s_mtr_rssi_q8, s_mtr_tgt_rssi, true);
+    s_mtr_snr_q8 = ui_meter_step(s_mtr_snr_q8, s_mtr_tgt_snr, true);
+    int nr = ui_meter_value(s_mtr_rssi_q8);
+    int ns = ui_meter_value(s_mtr_snr_q8);
+    if (nr == pr && ns == ps) {
+        return;
+    }
+    slim_meter_row(MTR_RSSI_Y, "RSSI", nr, true, UI_ACC, "dB\xC2\xB5V");
+    slim_meter_row(MTR_SNR_Y, "SNR", ns, true,
+                   ns < 10 ? UI_WARN : UI_OK, "dB");
 }
 
 /* 신호 영역 전체(미터 + 눈금 자 또는 밴드맵) */

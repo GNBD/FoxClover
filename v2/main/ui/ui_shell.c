@@ -21,6 +21,7 @@
 #include <ctype.h>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
@@ -42,6 +43,7 @@
 #include "ui_lang.h"
 #include "addons.h"
 #include "ui_icons.h"
+#include "ui_motion.h"
 
 /* ------------------------------------------------------------------ 정의 */
 
@@ -254,14 +256,18 @@ static int s_cur;
 
 static uint8_t  s_anim_kind;
 static uint8_t  s_anim_step;
-static uint32_t s_anim_t0;
+static int64_t  s_anim_t0_us;    /* 시작 시각 (esp_timer, us) */
+static int64_t  s_anim_last_us;  /* 마지막으로 그린 프레임 시각 (us) */
 
-/* 12프레임 x 14 ms = 168 ms. 눈으로 따라갈 수 있는 길이지만
-   엔코더/버튼 입력이 오면 다음 틱에 바로 중단된다. */
+/* 11 슬롯 x 17 ms = 187 ms. 슬롯마다 esp_timer_get_time() 의 절대 경과 시간으로
+   위치를 계산하므로 flush 가 느려 슬롯을 건너뛰어도 애니메이션이 늘어나지
+   않는다. 엔코더/버튼 입력이 오면 다음 틱에 바로 중단된다. */
 #define ANIM_FRAMES    11
-#define ANIM_FRAME_MS  14
+#define ANIM_SLOT_US   17000
+#define ANIM_DUR_US    ((int64_t)ANIM_FRAMES * ANIM_SLOT_US)
 
 static int s_shift_y;   /* 세로 슬라이드 오프셋 (애니메이션) */
+static int s_anim_prev_y; /* 직전 프레임의 분할선 (dirty 스트립 시작 행) */
 
 /* ---- 전환 스냅샷 (PSRAM) -------------------------------------------------
  * 끊김의 원인: ANIM_TO_RADIO 는 프레임마다 메인 화면 전체 + 메뉴 화면 전체를
@@ -309,7 +315,11 @@ void anim_begin(int kind)
     s_anim_step = 0;
     s_anim_armed = false;
     /* 첫 프레임은 다음 틱에 바로 그린다 */
-    s_anim_t0 = now_ms() - ANIM_FRAME_MS;
+    s_anim_t0_us = esp_timer_get_time();
+    s_anim_last_us = s_anim_t0_us;
+    /* 첫 프레임에서 바뀌기 시작하는 행: TO_RADIO 는 맨 위(0)부터,
+       FORWARD 는 아직 0 px(맨 아래)에서 시작한다. */
+    s_anim_prev_y = (kind == ANIM_FORWARD) ? UI_H : 0;
 }
 
 bool anim_busy(void)
@@ -322,17 +332,11 @@ void anim_cancel(void)
     s_anim_kind = ANIM_NONE;
     s_anim_step = 0;
     s_anim_armed = false;
-    /* 중간 프레임에서 멈췄을 수 있으므로 슬라이드 오프셋을 반드시 되돌린다
-       (안 그러면 이후 모든 그리기가 아래로 밀린다) */
+    s_anim_prev_y = 0;
+    /* 중간 프레임에서 멈췄을 수 있으므로 슬라이드 오프셋과 클립을 반드시
+       되돌린다 (안 그러면 이후 모든 그리기가 아래로 밀린다) */
     s_shift_y = 0;
-}
-
-/* ease-out cubic (정수 연산: 부동소수 없이 0..1000 스케일) */
-static int anim_ease(int t)
-{
-    int u = 1000 - t;
-    int e = 1000 - (u * u * u) / 1000000;
-    return e;
+    display_clear_clip();
 }
 
 static void shell_draw_body(bool clear_bg, int dx);
@@ -413,6 +417,7 @@ static void anim_snap_arm(uint16_t *sprite)
 
 void anim_tick(uint32_t now)
 {
+    (void)now;
     if (s_anim_kind == ANIM_NONE) {
         return;
     }
@@ -423,17 +428,19 @@ void anim_tick(uint32_t now)
         anim_cancel();
         return;
     }
-    if ((uint32_t)(now - s_anim_t0) < ANIM_FRAME_MS) {
+    int64_t t_us = esp_timer_get_time();
+    int64_t el = t_us - s_anim_t0_us;
+    /* 첫 프레임은 즉시, 그 뒤로는 ~17 ms 슬롯마다 한 장 */
+    if (s_anim_step > 0 && (t_us - s_anim_last_us) < ANIM_SLOT_US) {
         return;
     }
-    s_anim_t0 = now;
-
+    s_anim_last_us = t_us;
     s_anim_step++;
-    bool last = (s_anim_step >= ANIM_FRAMES);
-    int t = (int)s_anim_step * 1000 / (ANIM_FRAMES - 1);
-    if (t > 1000) {
-        t = 1000;
-    }
+
+    /* 절대 경과 시간 기반 보간: 슬롯을 건너뛰어도(느린 flush) 위치가
+       따라오며, 끝은 항상 정확히 p == 1000 이다. */
+    bool last = (el >= ANIM_DUR_US);
+    int t = anim_time_t(el, ANIM_DUR_US);
     int p = anim_ease(t);
 
     uint16_t *sprite = display_sprite_words();
@@ -444,6 +451,9 @@ void anim_tick(uint32_t now)
     if (!s_anim_armed) {
         anim_snap_arm(sprite);
     }
+    /* anim_snap_arm() 이 도착 화면을 그리며 남긴 dirty 는 버리고, 이번
+       프레임이 실제로 바꾼 영역만 정확히 표시한다 (dirty 는 flush 가 비운다). */
+    display_clear_dirty();
 
     if (s_anim_kind == ANIM_TO_RADIO) {
         /* 메뉴가 아래로 dy 만큼 내려가고 위쪽에 메인이 드러난다.
@@ -459,12 +469,19 @@ void anim_tick(uint32_t now)
             memcpy(sprite + (size_t)dy * UI_W, s_snap_src,
                    (size_t)(UI_H - dy) * UI_W * sizeof(uint16_t));
         }
-        display_invalidate_all();
+        /* 바뀐 행은 직전 분할선(y0)부터 맨 아래까지 (dy 는 단조 증가) */
+        int y0 = s_anim_prev_y;
+        if (dy < y0) { y0 = dy; }
+        if (y0 < UI_H) {
+            display_mark_dirty(0, (int16_t)y0, UI_W, (uint16_t)(UI_H - y0));
+        }
         display_flush();
+        s_anim_prev_y = dy;
         if (dy >= UI_H) {
             /* 마지막 프레임 = 완성된 메인 화면 */
             s_anim_kind = ANIM_NONE;
             s_anim_armed = false;
+            s_anim_prev_y = 0;
             radio_enter_state();
         }
         return;
@@ -484,18 +501,25 @@ void anim_tick(uint32_t now)
             memcpy(sprite + (size_t)dy * UI_W, s_snap_dst,
                    (size_t)(UI_H - dy) * UI_W * sizeof(uint16_t));
         }
-        display_invalidate_all();
+        /* 바뀐 행은 새 분할선부터 맨 아래까지 (dy 는 단조 감소) */
+        int y0 = s_anim_prev_y;
+        if (dy < y0) { y0 = dy; }
+        if (y0 < UI_H) {
+            display_mark_dirty(0, (int16_t)y0, UI_W, (uint16_t)(UI_H - y0));
+        }
         display_flush();
+        s_anim_prev_y = dy;
         if (last) {
             s_anim_kind = ANIM_NONE;
             s_anim_armed = false;
+            s_anim_prev_y = 0;
         }
         return;
     }
 
     /* ANIM_BACK: 도착 화면이 위로 빠지며 아래가 배경으로 드러난다.
        sprite [0,UI_H-sh) = 도착 스냅샷 [sh,UI_H)
-       sprite [UI_H-sh,UI_H) = 배경 */
+       sprite [UI_H-sh,UI_H) = 배경. 모든 행이 매 프레임 이동하므로 전체 전송. */
     int sh = UI_H - (UI_H * p) / 1000;
     if (sh < 0) { sh = 0; }
     if (sh > UI_H) { sh = UI_H; }
@@ -509,6 +533,7 @@ void anim_tick(uint32_t now)
     if (last) {
         s_anim_kind = ANIM_NONE;
         s_anim_armed = false;
+        s_anim_prev_y = 0;
     }
 }
 

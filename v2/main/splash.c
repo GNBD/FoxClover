@@ -18,6 +18,7 @@
 #include "freertos/task.h"
 
 #include "esp_attr.h"
+#include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -47,6 +48,8 @@
    문구는 넣지 않는다.
    부팅 마지막 페이드 전환(ui_boot_reveal 의 120/240 ms)은 그대로 둔다. */
 #define SP_WORD_Y   60
+
+static const char *TAG = "splash";
 
 static uint32_t s_last_progress_ms;
 static int s_sp_target;      /* 목표 퍼센트 */
@@ -92,40 +95,28 @@ static bool splash_btn_down(void);
 static void splash_wait_btn_release(void);
 static void splash_recovery_menu(void);
 
-/* copy the logical RGB565 frame into the existing PSRAM display sprite
-   (LovyanGFX stores swap565, i.e. byte-swapped logical RGB565) */
-static void cfox_copy_to_sprite(const uint16_t *fb)
-{
-    uint16_t *sprite = display_sprite_words();
-    if (!sprite) {
-        return;
-    }
-    const int n = FX_W * FX_H;
-    for (int i = 0; i < n; ++i) {
-        sprite[i] = __builtin_bswap16(fb[i]);
-    }
-}
+/* FoxClover 2.2.8: 60 fps Clover-Fox splash.
+   - renders straight into the existing PSRAM display sprite (swap565 words,
+     byte-swapped logical RGB565), so the per-frame frame-buffer copy is gone
+   - settled layers are painted into the background buffer once: leaf layer
+     505 ms, stem 560 ms, build number 760 ms, whole emblem 1220 ms, wordmark
+     1300 ms -> nothing animated is recomputed, 0 B steady-state after free
+   - only the dirty rect of the layers alive at time t is copied, drawn and
+     pushed to the panel (32% of the screen on average instead of 100%)
+   - esp_timer_get_time() paced in 60 fps slots; late slots are skipped, the
+     button is polled every frame, and the exact frame rate is logged */
+#define CFOX_FPS 60
 
-static void cfox_render_and_push(uint16_t *fb, const uint16_t *bg, int t_ms,
-                                 const char *build)
-{
-    fx_render_frame(fb, FX_W, FX_H, bg, t_ms, build);
-    cfox_copy_to_sprite(fb);
-    display_invalidate_all();
-    display_flush();
-}
-
-/* ~1.62 s animation, ~30 fps paced by esp_timer_get_time(); late frames are
-   skipped rather than stretching the boot. Two temporary PSRAM buffers
-   (background + frame) are freed before returning -> 0 B steady-state. */
 static void cfox_play(void)
 {
     const size_t bytes = (size_t)FX_W * (size_t)FX_H * sizeof(uint16_t);
-    uint16_t *fb = (uint16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint16_t *sprite = display_sprite_words();
     uint16_t *bg = (uint16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!fb || !bg) {
-        if (fb) heap_caps_free(fb);
+    uint32_t *leaf_patch = (uint32_t *)heap_caps_malloc(
+        (size_t)FX_LEAF_PATCH_N * sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!bg || !sprite) {
         if (bg) heap_caps_free(bg);
+        if (leaf_patch) heap_caps_free(leaf_patch);
         s_cfox_active = false;
         s_sp_target = 0;
         s_sp_shown = 0;
@@ -136,31 +127,78 @@ static void cfox_play(void)
     }
 
     const char *build = app_build_no();
-    fx_render_bg(bg, FX_W, FX_H);
+    fx_scene_t scene;
+    fx_scene_init(&scene, bg, leaf_patch, FX_W, FX_H);
 
-    int64_t t0 = esp_timer_get_time();
+    /* sparse glyph caches: the non-transparent pixels of the wordmark and the
+       build number, rasterised once from the same AA font tables */
+    fx_text_cache_t word, bld;
+    uint32_t *word_px = NULL, *bld_px = NULL;
+    fx_tc_wordmark(&word, NULL, 0, FX_W, FX_H);
+    fx_tc_build(&bld, NULL, 0, FX_W, FX_H, build);
+    if (word.count > 0) {
+        word_px = (uint32_t *)heap_caps_malloc((size_t)word.count * sizeof(uint32_t),
+                                               MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+    if (bld.count > 0) {
+        bld_px = (uint32_t *)heap_caps_malloc((size_t)bld.count * sizeof(uint32_t),
+                                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+    if (word_px) fx_tc_wordmark(&word, word_px, word.count, FX_W, FX_H);
+    else fx_tc_reset(&word, NULL, 0);
+    if (bld_px) fx_tc_build(&bld, bld_px, bld.count, FX_W, FX_H, build);
+    else fx_tc_reset(&bld, NULL, 0);
+
+    const int64_t t0 = esp_timer_get_time();
     int last_frame = -1;
+    int frames = 0;
     for (;;) {
-        int elapsed = (int)((esp_timer_get_time() - t0) / 1000);
+        int64_t now = esp_timer_get_time();
+        int elapsed = (int)((now - t0) / 1000);
         if (elapsed >= FX_T_TOTAL) {
             break;
         }
-        int frame = elapsed / 33;      /* 30 fps */
+        int frame = (int)(((now - t0) * CFOX_FPS) / 1000000);
         if (frame != last_frame) {
             last_frame = frame;
-            cfox_render_and_push(fb, bg, elapsed, build);
+            fx_rect_t r = fx_scene_draw(&scene, sprite, elapsed, &word, &bld,
+                                        frames == 0);
+            if (!fx_rect_empty(r)) {
+                display_mark_dirty((int16_t)r.x, (int16_t)r.y,
+                                   (uint16_t)r.w, (uint16_t)r.h);
+                display_flush();
+            }
+            frames++;
         }
         if (splash_btn_down()) {
             splash_wait_btn_release();
             splash_recovery_menu();
             break;
         }
-        vTaskDelay(pdMS_TO_TICKS(4));
+        int64_t next_us = t0 + ((int64_t)(frame + 1) * 1000000) / CFOX_FPS;
+        int64_t remain = next_us - esp_timer_get_time();
+        if (remain > 1500) {
+            vTaskDelay((TickType_t)((remain - 1000) / 1000));
+        } else {
+            taskYIELD();
+        }
     }
-    cfox_render_and_push(fb, bg, FX_T_TOTAL, build);
-    s_cfox_used_ms = (int)((esp_timer_get_time() - t0) / 1000);
+    int loop_ms = (int)((esp_timer_get_time() - t0) / 1000);
 
-    heap_caps_free(fb);
+    /* resting frame, full screen (also repairs the sprite after an early
+       exit into the recovery menu) */
+    fx_scene_draw(&scene, sprite, FX_T_TOTAL, &word, &bld, 1);
+    display_invalidate_all();
+    display_flush();
+
+    s_cfox_used_ms = (int)((esp_timer_get_time() - t0) / 1000);
+    if (frames > 0 && loop_ms > 0) {
+        ESP_LOGI(TAG, "cfox splash: %d frames in %d ms (%.1f fps)",
+                 frames, loop_ms, (float)frames * 1000.0f / (float)loop_ms);
+    }
+    if (word_px) heap_caps_free(word_px);
+    if (bld_px) heap_caps_free(bld_px);
+    if (leaf_patch) heap_caps_free(leaf_patch);
     heap_caps_free(bg);
 }
 

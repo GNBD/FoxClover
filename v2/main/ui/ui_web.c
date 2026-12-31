@@ -411,7 +411,7 @@ static const char UI_MOVED_HTML[] =
 "<circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/>"
 "</svg></span>"
 "<span class='brand'><span class='fx'>Fox</span><span class='cl'>Clover</span></span>"
-"<span class='ver'>UI Editor &middot; 2.2.7</span></header>"
+"<span class='ver'>UI Editor &middot; 2.2.8</span></header>"
 "<div class='card'><h1>UI Editor moved to the web</h1>"
 "<p>The built-in browser editor was removed from the firmware to keep FoxClover small and fast. "
 "Edit 320x170 layouts in the web editor, then drop the <code>.layout</code> file on the radio.</p>"

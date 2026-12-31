@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.7-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.7"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.8-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.8"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231105957-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231105957">
+  <img src="https://img.shields.io/badge/Build-261231112936-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231112936">
 </p>
 
 <p align="center">
@@ -28,6 +28,11 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
+
+## 2.2.8 새 소식
+
+- **클로버-여우 부팅 스플래시 60 fps 최적화 + 전파 아크 완전 페이드아웃** — 같은 1.62초 애니메이션을 이제 60 fps 슬롯(`CFOX_FPS 60`, `esp_timer_get_time()` 기준, 늦은 슬롯은 건너뜀, 버튼은 매 프레임 확인)으로 돌리고 기존 PSRAM 디스플레이 스프라이트(swap565)에 바로 그립니다. 매 프레임 54,400픽셀 전체를 `bg → fb` 복사 + 바이트 스왑 복사하던 경로가 사라졌습니다. 정지한 레이어는 배경 버퍼에 한 번만 굽습니다 — 45×45 잎 레이어는 505 ms부터 `(색, 알파)` 패치로, 줄기는 560 ms, 빌드 번호는 760 ms, 엠블럼(귀+잎+코어) 전체는 1220 ms, 워드마크는 1300 ms — 그리고 시간 t에 살아 있는 레이어의 dirty 사각형만 복사·드로잉·전송합니다(`display_mark_dirty()` + `display_flush()`, 화면의 평균 32 %만 전송). `fx_draw_arcs()`는 이제 픽셀마다 `atan2f`·`cosf`·`sinf`·`sqrtf`를 부르지 않고(행별 원호 셸 + `tan(반각)` 쐐기 판정, 스캔 창은 기존과 동일), 삼각형 SDF 가장자리 상수는 밖으로 빼고, 줄기는 픽셀당 `sqrtf` 한 번(제곱거리 최솟값), 픽셀별 나눗셈은 도형당 한 번의 역수 곱으로 바꿨고, 뜨거운 헬퍼는 강제 인라인했으며, 워드마크·빌드 번호는 같은 AA 폰트에서 한 번만 뽑아 둔 희소 글리프 캐시로 그립니다. **안쪽·바깥쪽 전파 아크 둘 다 `FX_T_ARC1`까지 완전히 0.0으로 사라집니다**(바깥쪽 `smoothstep(0,0.14,u) * (1 - smoothstep(0.42,0.98,u))`), 그래서 마지막 정지 화면은 남는 아크 없이 깔끔한 클로버-여우 엠블럼 + `FoxClover` 워드마크 + 빌드 번호입니다. 2.2.7 수식과의 픽셀 일치 검증: 98개 슬롯(533만 픽셀) 전부 차이 0, dirty 사각형 밖 쓰기 0. 실기 FPS는 시리얼 로그 `splash: cfox splash: <frames> frames in <ms> ms (<fps> fps)`로 바로 읽을 수 있습니다. 2.2.7 규칙(DBFM `ESP_RST_SW` + 원샷 스킵 토큰, 복구 메뉴, 그 밖의 동작)은 그대로입니다.
+- **빌드 통계** — 빌드 `261231112936`; `foxclover.bin` 2,477,456 B(2.2.7 대비 +7,264 B), app0 여유 1,192,560 B(`0x123270`); `.dram0.bss` 118,008 B(±0 B), `.dram0.data` 24,184 B(±0 B), `.rtc_noinit` 4 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v228.py`.
 
 ## 2.2.7 새 소식
 
@@ -293,13 +298,14 @@ python3 v2/test/host/test_v210_bands.py
 python3 v2/test/host/test_v225.py
 python3 v2/test/host/test_v226.py
 python3 v2/test/host/test_v227.py
+python3 v2/test/host/test_v228.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.7 |
+| `main` | FoxClover 2.2.8 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

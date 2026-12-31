@@ -96,7 +96,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.7"
+#define WEB_UI_VERSION "2.2.8"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -399,7 +399,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.7 &middot; UI layouts</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.8 &middot; UI layouts</b>"
         "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
         "<section class='card'>"

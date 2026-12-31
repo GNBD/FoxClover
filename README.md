@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.7-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.7"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.8-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.8"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231105957-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231105957">
+  <img src="https://img.shields.io/badge/Build-261231112936-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231112936">
 </p>
 
 <p align="center">
@@ -28,6 +28,11 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
+
+## What's new in 2.2.8
+
+- **Clover-Fox boot splash at 60 fps — and both radio arcs now fade out completely** — the same 1.62 s animation, now paced in 60 fps slots (`CFOX_FPS 60` on `esp_timer_get_time()`, late slots skipped, encoder checked every frame) and rendered straight into the existing PSRAM display sprite (swap565), so the old full-frame `bg → fb` copy + byte-swap copy of all 54,400 px every frame is gone. Every settled layer is painted into the background buffer once — the 45×45 leaf layer as a `(colour, alpha)` patch from 505 ms, the stem from 560 ms, the build number from 760 ms, the whole emblem (ears + leaves + core) from 1220 ms, the wordmark from 1300 ms — and only the dirty rect of the layers alive at time t is copied, drawn and pushed (`display_mark_dirty()` + `display_flush()`, 32 % of the screen on average instead of 100 %). `fx_draw_arcs()` no longer calls `atan2f` / `cosf` / `sinf` / `sqrtf` per pixel (row-by-row radial shells, `tan(half angle)` wedge test, identical scan window), triangle SDF edge terms are hoisted, the stem takes one `sqrtf` per pixel, per-pixel divisions became one reciprocal per shape, hot helpers are force-inlined, and the wordmark / build number are sparse glyph caches rasterised once from the same AA fonts. **Both** radio-wave arcs now fade to `0.0` by `FX_T_ARC1` (outer `smoothstep(0,0.14,u) * (1 - smoothstep(0.42,0.98,u))`), so the resting frame is a clean Clover-Fox emblem + `FoxClover` wordmark + build number with no lingering arcs. Host parity vs the 2.2.7 formulas: 0 differing pixels across all 98 slots (5.33 M px), 0 writes outside the dirty rect. Frame rate is logged on serial: `splash: cfox splash: <frames> frames in <ms> ms (<fps> fps)`. All 2.2.7 rules kept (DBFM `ESP_RST_SW` + one-shot skip token, recovery menu, everything else unchanged).
+- **Build stats** — build `261231112936`; `foxclover.bin` 2,477,456 B (+7,264 B vs 2.2.7), app0 free 1,192,560 B (`0x123270`); `.dram0.bss` 118,008 B (±0 B), `.dram0.data` 24,184 B (±0 B), `.rtc_noinit` 4 B (±0 B); `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off; `LUA_32BITS=1`; new host suite `test_v228.py`.
 
 ## What's new in 2.2.7
 
@@ -293,13 +298,14 @@ python3 v2/test/host/test_v210_bands.py
 python3 v2/test/host/test_v225.py
 python3 v2/test/host/test_v226.py
 python3 v2/test/host/test_v227.py
+python3 v2/test/host/test_v228.py
 ```
 
 ## Repository Layout
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.7 |
+| `main` | FoxClover 2.2.8 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

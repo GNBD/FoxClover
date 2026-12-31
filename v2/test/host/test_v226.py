@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.6 (kept passing on 2.2.7; new checks in test_v227.py).
+"""Host checks for FoxClover 2.2.6 (kept passing on 2.2.8; new checks in test_v227.py / test_v228.py).
 
 Covers the 2.2.6 scope (3 focused bundles):
   1. splash_policy.h: Clover-Fox animated splash on genuine normal boot
@@ -195,10 +195,22 @@ static void test_math(void)
     float ro, ao, ri, ai;
     fx_arc_params(FX_T_ARC0, &ro, &ao, &ri, &ai);
     CK(ao == 0.0f && ai == 0.0f);
+    /* 2.2.8: BOTH arcs fade completely out by FX_T_ARC1 (nothing lingers) */
     fx_arc_params(FX_T_ARC1, &ro, &ao, &ri, &ai);
-    CK(ao > 0.8f && ao <= 1.0f);
+    CK(ao == 0.0f && ai == 0.0f);
     CK(fabsf(ri - (ro - 5.5f)) < 1e-5f);
-    CK(ai < 0.05f);
+    /* outer arc is well visible (ao > 0.5) through its 0.95..1.10 s peak */
+    {
+        float peak = 0.0f;
+        for (int t = 950; t <= 1100; t += 10) {
+            fx_arc_params(t, &ro, &ao, &ri, &ai);
+            CK(ao > 0.5f);
+            if (ao > peak) peak = ao;
+        }
+        CK(peak > 0.99f);
+        fx_arc_params(FX_T_TOTAL, &ro, &ao, &ri, &ai);
+        CK(ao == 0.0f && ai == 0.0f);
+    }
     {
         float prev;
         fx_arc_params(0, &prev, &ao, &ri, &ai);
@@ -342,9 +354,16 @@ static void test_palette_and_frame(void)
     CK(count_color(frame, FX_W, FX_H, 138, 112, 250, 146, 30, 100, 170, 225, 90, 150) > 120);
     /* muted build number at y=152..162 */
     CK(count_color(frame, FX_W, FX_H, 100, 150, 220, 165, 80, 160, 110, 175, 90, 155) > 30);
-    /* arcs: final outer green arc on left/right */
+    /* 2.2.8: BOTH arcs have faded to 0 by the final frame -> the resting
+       picture is the clean emblem + wordmark + build number, zero lingering
+       arc pixels on either side */
+    CK(count_color(frame, FX_W, FX_H, 68, 20, 100, 118, 110, 220, 200, 255, 150, 250) == 0);
+    CK(count_color(frame, FX_W, FX_H, 220, 20, 252, 118, 110, 220, 200, 255, 150, 250) == 0);
+    /* ... while the arcs are clearly on screen at their 0.95..1.10 s peak */
+    fx_render_frame(frame, FX_W, FX_H, bg, 1000, "");
     CK(count_color(frame, FX_W, FX_H, 68, 20, 100, 118, 110, 220, 200, 255, 150, 250) > 20);
     CK(count_color(frame, FX_W, FX_H, 220, 20, 252, 118, 110, 220, 200, 255, 150, 250) > 20);
+    fx_render_frame(frame, FX_W, FX_H, bg, FX_T_TOTAL, "261231104214");
     /* wordmark starts below the arcs: no bright lavender text ink above y=112 */
     CK(count_color(frame, FX_W, FX_H, 70, 95, 250, 112, 150, 225, 120, 190, 210, 255) == 0);
     /* "clean channels": no magenta / pure-red garbage anywhere */
@@ -508,23 +527,26 @@ def test_splash_wiring():
     check("cfox_play();" in show and "splash_draw(0);" in show,
           "splash_show plays cfox or falls back to the wordmark splash")
     play = fn_body(sc, "static void cfox_play(void)")
-    check("heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)" in play,
-          "two temporary 320x170 RGB565 buffers allocated in PSRAM")
-    check(play.count("heap_caps_free(fb)") >= 2 and play.count("heap_caps_free(bg)") >= 2,
-          "both PSRAM buffers freed on the error path and before returning")
-    check("fx_render_bg(bg, FX_W, FX_H)" in play, "background rendered once in PSRAM")
-    check("fx_render_frame(fb, FX_W, FX_H, bg, t_ms, build)" in fn_body(sc, "static void cfox_render_and_push"),
-          "each frame rendered from the pure 320x170 formula")
-    check("display_sprite_words()" in fn_body(sc, "static void cfox_copy_to_sprite") and
-          "__builtin_bswap16(fb[i])" in sc,
-          "logical frame copied to the existing PSRAM sprite as swap565")
-    check("display_invalidate_all();" in fn_body(sc, "static void cfox_render_and_push") and
-          "display_flush();" in fn_body(sc, "static void cfox_render_and_push"),
-          "full-sprite flush per frame (no tearing partial push)")
-    check("esp_timer_get_time()" in play and "elapsed / 33" in play,
-          "30 fps timing paced by esp_timer_get_time(), late frames skipped")
-    check("elapsed >= FX_T_TOTAL" in play and "cfox_render_and_push(fb, bg, FX_T_TOTAL, build);" in play,
-          "final settled frame pushed at FX_T_TOTAL (~1.62 s)")
+    check("heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)" in play and
+          "heap_caps_free(bg)" in play,
+          "one temporary 320x170 swap565 background buffer allocated in PSRAM and freed")
+    check("display_sprite_words()" in play and
+          "__builtin_bswap16" in read(os.path.join(MAIN, "splash_fox.h")),
+          "frames render straight into the existing swap565 PSRAM display sprite")
+    check("fx_scene_init(&scene, bg, leaf_patch, FX_W, FX_H)" in play,
+          "background + static-layer scene initialised once in PSRAM")
+    check("fx_scene_draw(&scene, sprite, elapsed, &word, &bld," in play,
+          "each frame is one fx_scene_draw() call into the sprite")
+    check("display_mark_dirty((int16_t)r.x, (int16_t)r.y," in play and
+          "display_flush();" in play,
+          "only the dirty rect of the live layers is pushed per frame")
+    check("CFOX_FPS 60" in sc and "CFOX_FPS" in play,
+          "60 fps timing paced by esp_timer_get_time(), late slots skipped")
+    check("elapsed >= FX_T_TOTAL" in play and
+          "fx_scene_draw(&scene, sprite, FX_T_TOTAL, &word, &bld, 1);" in play,
+          "final settled frame rendered full-screen at FX_T_TOTAL (~1.62 s)")
+    check("display_invalidate_all();" in play,
+          "final resting frame is flushed full-screen")
     check("splash_btn_down()" in play and "splash_recovery_menu();" in play,
           "encoder press during the animation opens RECOVERY")
     check("splash_wait_btn_release();" in play, "waits for button release before the menu")
@@ -603,16 +625,16 @@ def test_web_login_hint():
 def test_build_and_hygiene():
     print("[5] version, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.7")' in cm and "project(foxclover VERSION 2.2.7)" in cm,
-          "CMakeLists version 2.2.7")
+    check('set(PROJECT_VER "2.2.8")' in cm and "project(foxclover VERSION 2.2.8)" in cm,
+          "CMakeLists version 2.2.8")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('#define WEB_UI_VERSION "2.2.7"' in wc, "web.c WEB_UI_VERSION 2.2.7")
+    check('#define WEB_UI_VERSION "2.2.8"' in wc, "web.c WEB_UI_VERSION 2.2.8")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.7</span>" in wu and "<span class='v'>2.2.7</span>" in wu,
-          "web_ui.h shows 2.2.7")
+    check("<span class='fver'>2.2.8</span>" in wu and "<span class='v'>2.2.8</span>" in wu,
+          "web_ui.h shows 2.2.8")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.7" in uw, "ui_web.c shows 2.2.7")
-    check("FoxClover 2.2.7 &middot; UI layouts" in wc, "web.c notice banner 2.2.7")
+    check("UI Editor &middot; 2.2.8" in uw, "ui_web.c shows 2.2.8")
+    check("FoxClover 2.2.8 &middot; UI layouts" in wc, "web.c notice banner 2.2.8")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -655,8 +677,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.7" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.7 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.8" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.8 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
@@ -667,15 +689,15 @@ def test_build_and_hygiene():
     check(len(appb) > 2000000 and len(appb) < 0x380000,
           "foxclover.bin size %d B fits app0 (free %d B)" % (len(appb), 0x380000 - len(appb)))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.7 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.8 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.7, build number and both hashes")
+          "prebuilt/README.md records 2.2.8, build number and both hashes")
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.7" in txt, "%s version badge 2.2.7" % label)
+        check("Version-2.2.8" in txt, "%s version badge 2.2.8" % label)
         check("Build-" + bno in txt, "%s build badge %s" % (label, bno))
-        check("2.2.7" in txt, "%s what's-new section for 2.2.7" % label)
+        check("2.2.8" in txt, "%s what's-new section for 2.2.8" % label)
     check("foxclover-splash" not in rd and "0.88" not in rd,
           "README has no preview asset references")
     # docs stay at their 2.2.5 edition (lua-api/guides unchanged this release)
@@ -683,7 +705,7 @@ def test_build_and_hygiene():
           "lua-api.md unchanged (2.2.5 edition)")
     idx = os.path.join(EX, "index.json")
     idx_rd = read(idx)
-    check("2.2.7" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
+    check("2.2.8" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
           "example-addons/index.json untouched shape")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
@@ -737,7 +759,7 @@ def test_build_and_hygiene():
 
 
 def main():
-    print("FoxClover 2.2.6 host checks (2.2.7 baseline)\n")
+    print("FoxClover 2.2.6 host checks (2.2.8 baseline)\n")
     test_pure_harness()
     test_splash_wiring()
     test_weather_wiring()

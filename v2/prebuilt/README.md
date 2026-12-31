@@ -1,4 +1,4 @@
-# FoxClover 2.2.7 — prebuilt images
+# FoxClover 2.2.8 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,22 +6,60 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,535,728 | `3f1c714cafcfec0eb8ab0c5fe98c1397c9b54767d30dbc54528881c31735af10` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,470,192 | `f4708a5aafa5c73c6559a69a050655f81899f2471c6dfdc2a9765baf804b278b` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,542,992 | `45b7378a6c385c7d5d0fee706b848130d6066a595a6c3458c2a7c660bfcc25f2` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,477,456 | `7a792a1255e9887ae62a62535b1a0e690afc5fc6cf9840cc6c447bd73716ce8d` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.7` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.7"`). Build number embedded in
-this image: `261231105957` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,199,824 B
-(`0x124ED0`)** — 48 B less than 2.2.6. `sdkconfig` unchanged
+App version: `2.2.8` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.8"`). Build number embedded in
+this image: `261231112936` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,192,560 B
+(`0x123270`)** — 7,264 B less than 2.2.7. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
 (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.7](https://github.com/GNBD/FoxClover/releases/tag/v2.2.7)
+**GitHub Release:** [FoxClover v2.2.8](https://github.com/GNBD/FoxClover/releases/tag/v2.2.8)
+
+## FoxClover 2.2.8 changes
+
+* **Clover-Fox splash at 60 fps + both radio arcs fade completely out**:
+  the 1.62 s animation is now paced in 60 fps slots (`CFOX_FPS 60` on
+  `esp_timer_get_time()`, late slots skipped, encoder polled every frame) and
+  rendered straight into the existing PSRAM display sprite (`swap565`) —
+  the per-frame full-frame `bg -> fb` copy and 54,400 px byte-swap copy are
+  gone. `fx_draw_arcs()` no longer calls `atan2f`/`cosf`/`sinf`/`sqrtf` per
+  pixel: each band is rasterised row by row over its radial shell with a
+  `tan(FX_ARC_HALF_ANGLE)` wedge test (same scan window as before). The
+  triangle SDF edge terms are hoisted (`fx_tri_t`, tight rotated ear bbox),
+  the stem keeps the minimum squared distance (one `sqrtf` per pixel),
+  per-pixel divisions became one precomputed reciprocal per shape, hot
+  helpers use `__attribute__((always_inline))` (Xtensa `-Os` does not inline
+  `static inline`), and the wordmark / build number are sparse glyph-pixel
+  caches (`fx_text_cache_t`) rasterised once from the same AA font tables.
+  Static layers are baked into the background buffer once they settle:
+  45x45 leaf layer `(colour, alpha)` patch at 505 ms (`FX_T_BAKE_LEAF`), stem
+  into `bg` at 560 ms, build number at 760 ms, whole emblem (ears + leaves +
+  core, z-order exact) at 1220 ms, wordmark at 1300 ms; only the dirty rect
+  of the layers alive at time t is copied and pushed
+  (`display_mark_dirty()` + `display_flush()`, 32 % of the screen on average
+  vs 100 %). **Visual fix**: the outer arc now also fades to `0.0`
+  (`1 - smoothstep(0.42, 0.98, u)`), so both `a_in` and `a_out` are `0.0` at
+  `FX_T_TOTAL` and the resting frame is the clean Clover-Fox emblem +
+  wordmark + build number with no lingering arcs. Host parity against the
+  2.2.7 formulas: 0 differing pixels over all 98 slots (5.33 M px), 0 writes
+  outside the dirty rect; the reference `fx_render_frame()` is kept for
+  tests. Serial log shows the real frame rate:
+  `splash: cfox splash: <frames> frames in <ms> ms (<fps> fps)`.
+  All 2.2.7 rules kept (DBFM `ESP_RST_SW` + one-shot `RTC_NOINIT` skip
+  token, recovery menu, everything else unchanged).
+* **Build stats**: build `261231112936`; `foxclover.bin` 2,477,456 B (+7,264 B vs 2.2.7),
+  merged 2,542,992 B; `.dram0.bss` 118,008 B (±0 B), `.dram0.data`
+  24,184 B (±0 B), `.rtc_noinit` 4 B (±0 B); app0 free
+  1,192,560 B (`0x123270`). Host suites: 14 files, new `test_v228.py`
+  (`test_v226.py` updated for the 2.2.8 arc fade and scene pipeline).
 
 ## FoxClover 2.2.7 changes
 

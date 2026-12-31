@@ -290,12 +290,12 @@ def test_brand_kept():
 
 # ------------------------------------------------------------ 6. version
 def test_version():
-    print("[6] version 2.2.7")
+    print("[6] version 2.2.8")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.7")' in cm, 'PROJECT_VER is "2.2.7"')
-    check("project(foxclover VERSION 2.2.7)" in cm,
-          "project is foxclover, version 2.2.7")
-    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.7\)\s*$", cm, re.M)
+    check('set(PROJECT_VER "2.2.8")' in cm, 'PROJECT_VER is "2.2.8"')
+    check("project(foxclover VERSION 2.2.8)" in cm,
+          "project is foxclover, version 2.2.8")
+    check(re.search(r"^\s*project\(foxclover\s+VERSION\s+2\.2\.8\)\s*$", cm, re.M)
           is not None, "PROJECT_NAME is foxclover")
 
 

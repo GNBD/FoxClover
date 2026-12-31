@@ -1,4 +1,4 @@
-# FoxClover 2.2.6 — prebuilt images
+# FoxClover 2.2.7 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,24 +6,53 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,535,680 | `8fd50f61dacdd8a509f6e3745d7d8f82566e7be191f66e4a86e322fc77ea80d3` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,470,144 | `7514bd11f26b1d04aa0ddc719229a3e58ec8ac045ef84b2be5a23dd312761c18` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,535,728 | `3f1c714cafcfec0eb8ab0c5fe98c1397c9b54767d30dbc54528881c31735af10` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,470,192 | `f4708a5aafa5c73c6559a69a050655f81899f2471c6dfdc2a9765baf804b278b` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.6` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.6"`). Build number embedded in
-this image: `261231104214` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,199,872 B
-(`0x124F00`)** — 6,864 B less than 2.2.5. `sdkconfig` unchanged
+App version: `2.2.7` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.7"`). Build number embedded in
+this image: `261231105957` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,199,824 B
+(`0x124ED0`)** — 48 B less than 2.2.6. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
 (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.6](https://github.com/GNBD/FoxClover/releases/tag/v2.2.6)
+**GitHub Release:** [FoxClover v2.2.7](https://github.com/GNBD/FoxClover/releases/tag/v2.2.7)
 
-## FoxClover 2.2.6 changes
+## FoxClover 2.2.7 changes
+
+* **DBFM chain-boot splash hotfix**: DBFM (`ats-mini-dualboot`) chain-boots
+  FoxClover via `esp_restart()`, so every normal DBFM boot arrives with
+  `esp_reset_reason() == ESP_RST_SW (3)`; 2.2.6 rejected `SW` and never showed
+  the Clover-Fox splash. `splash_policy.h` now allows `ESP_RST_SW` together
+  with `POWERON` / `EXT` / `DEEPSLEEP` and takes a third argument
+  `skip_next_boot`. Intentional in-firmware restarts set a one-shot
+  `RTC_NOINIT` token (`SPLASH_SKIP_MAGIC 0x4658534B`,
+  `s_splash_skip_magic`, 4 B in RTC slow memory, 0 B DRAM `.bss`, survives
+  `esp_restart()`, garbage/cleared on power-off) through
+  `splash_mark_skip_next_boot()`, called right before the single `esp_restart()`
+  call site in `v2/main/` (factory reset / recovery reboot, `splash.c`
+  `splash_reset_progress()`). The first `splash_show()` reads and immediately
+  clears the token, so it is strictly one-shot. Result: on a normal DBFM boot
+  the Clover-Fox animation plays every time, while factory reset / setup
+  finish (2nd `splash_show()`) / recovery reboot / crash dump
+  (`esp_core_dump_image_get()`) keep the classic wordmark wipe splash. All
+  error reasons (`PANIC`, `INT_WDT`, `TASK_WDT`, `WDT`, `BROWNOUT`, `SDIO`,
+  `USB`, `JTAG`, `EFUSE`, `PWR_GLITCH`, `CPU_LOCKUP`, `UNKNOWN`) still get
+  the wordmark splash. `display_init()` sprite creation re-checked (PSRAM
+  sprite `s_use_sprite` is set before `splash_show()`); `splash_fox.h` and
+  `cfox_play()` untouched (no pre-clear flicker on the normal frame-0 path).
+* **Build stats**: build `261231105957`; `foxclover.bin` 2,470,192 B (+48 B vs 2.2.6),
+  merged 2,535,728 B; `.dram0.bss` 118,008 B (±0 B), `.dram0.data`
+  24,184 B (±0 B), `.rtc_noinit` +4 B (RTC slow memory); app0 free
+  1,199,824 B (`0x124ED0`). Host suites: 13 files, new `test_v227.py`
+  (`test_v226.py` updated for the 3-argument policy).
+
+## FoxClover 2.2.6 changes (previous)
 
 * **Clover-Fox animated boot splash** (normal cold boot only): a ~1.6 s
   320x170 splash rendered from pure anti-aliased SDF math — four-leaf clover

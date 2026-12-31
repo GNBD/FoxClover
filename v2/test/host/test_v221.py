@@ -275,7 +275,7 @@ def test_web_ui_spa():
     print("[6] all-in-one Web UI SPA (/, /app, /radio; 5 tabs; real APIs)")
     ui = read(os.path.join(MAIN, "web_ui.h"))
     wc = read(os.path.join(MAIN, "web.c"))
-    check("WEB_UI_VERSION \"2.2.6\"" in wc, "WEB_UI_VERSION is 2.2.6")
+    check("WEB_UI_VERSION \"2.2.7\"" in wc, "WEB_UI_VERSION is 2.2.7")
     check("static esp_err_t serve_web_ui(httpd_req_t *req)" in wc,
           "serve_web_ui() helper exists")
     check(wc.count("return serve_web_ui(req);") >= 3,
@@ -307,8 +307,8 @@ def test_web_ui_spa():
     check("id='tab-radio'" in ui and "id='tab-presets'" in ui and
           "id='tab-addons'" in ui and "id='tab-files'" in ui and
           "id='tab-system'" in ui, "SPA has the 5 tab sections")
-    check("Fox" in ui and "Clover" in ui and "2.2.6" in ui,
-          "FoxClover two-tone brand + 2.2.6 chip")
+    check("Fox" in ui and "Clover" in ui and "2.2.7" in ui,
+          "FoxClover two-tone brand + 2.2.7 chip")
     for col in ("#0B121C", "#142030", "#243347", "#BAACF0", "#66C973"):
         check(col in ui, "palette colour %s kept" % col)
     check("viewBox='0 0 24 24'" in ui and "M5 11L8 4L12 8L16 4L19 11" in ui,
@@ -364,9 +364,9 @@ def test_web_ui_spa():
 def test_safety_and_version():
     print("[build] version, sdkconfig, eFuse, prebuilt")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.6")' in cm and
-          "project(foxclover VERSION 2.2.6)" in cm,
-          "CMakeLists version 2.2.6 / project foxclover")
+    check('set(PROJECT_VER "2.2.7")' in cm and
+          "project(foxclover VERSION 2.2.7)" in cm,
+          "CMakeLists version 2.2.7 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -382,8 +382,8 @@ def test_safety_and_version():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.6" and proj == "foxclover",
-              "prebuilt foxclover.bin descriptor: 2.2.6 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.7" and proj == "foxclover",
+              "prebuilt foxclover.bin descriptor: 2.2.7 / foxclover")
     # forbidden strings in changed sources
     bad = ["Cl" + "aude", "Chat" + "G" + "PT", "Gem" + "ini", "Open" + "A" + "I",
            "Anth" + "ropic", "i" + "OS", "One" + " UI", "And" + "roid",

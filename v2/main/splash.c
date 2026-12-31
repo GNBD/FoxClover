@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "esp_attr.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -75,7 +76,14 @@ static void splash_draw(int reveal)
 /* FoxClover 2.2.6: Clover-Fox animated splash (genuine normal boot only,
    see splash_policy.h). The final frame stays on screen while the rest of
    the boot initializes, until ui_boot_reveal() fades to the radio page.
-   Every other restart keeps the existing wordmark wipe splash. */
+   Every other restart keeps the existing wordmark wipe splash.
+   FoxClover 2.2.7: DBFM chain-boots via esp_restart() -> ESP_RST_SW is a
+   normal boot. Intentional in-firmware restarts set this one-shot token
+   (RTC_NOINIT: lives in RTC slow memory, 0 B of DRAM .bss, keeps its value
+   across esp_restart() and is garbage/cleared on power-off). */
+#define SPLASH_SKIP_MAGIC 0x4658534Bu
+RTC_NOINIT_ATTR static uint32_t s_splash_skip_magic;
+
 static bool s_cfox_active;
 static int  s_cfox_used_ms;
 static bool s_splash_called_once;
@@ -157,11 +165,19 @@ static void cfox_play(void)
 }
 
 
+void splash_mark_skip_next_boot(void)
+{
+    s_splash_skip_magic = SPLASH_SKIP_MAGIC;
+}
+
 void splash_show(void)
 {
     bool post = s_splash_called_once;
     s_splash_called_once = true;
-    bool use_fox = splash_use_clover_fox((int)esp_reset_reason(), post);
+    /* one-shot: read and clear immediately so it never leaks to a later boot */
+    bool skip_next = (s_splash_skip_magic == SPLASH_SKIP_MAGIC);
+    s_splash_skip_magic = 0;
+    bool use_fox = splash_use_clover_fox((int)esp_reset_reason(), post, skip_next);
     if (use_fox) {
         /* a crash dump present means the last run ended abnormally */
         size_t ca = 0, cs = 0;
@@ -315,6 +331,7 @@ static void splash_reset_progress(void)
     }
     display_flush();
     vTaskDelay(pdMS_TO_TICKS(150));
+    splash_mark_skip_next_boot();
     esp_restart();
 }
 

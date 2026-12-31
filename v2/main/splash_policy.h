@@ -3,11 +3,15 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * FoxClover 2.2.6: boot splash selection policy (pure, host-testable).
+ * FoxClover 2.2.7: boot splash selection policy (pure, host-testable).
  *
- * Rule: the animated Clover-Fox splash is shown ONLY on a genuine normal
- * cold boot. Every software / error / recovery / factory-reset / setup-finish
- * restart keeps the existing minimal wordmark wipe splash.
+ * Rule: the animated Clover-Fox splash is shown on a genuine normal boot.
+ * A software reset (ESP_RST_SW) is a normal boot too: the DBFM dual-boot
+ * chain-boots FoxClover via esp_restart(). Intentional in-firmware restarts
+ * (factory reset, recovery) set the one-shot skip token so they still get
+ * the minimal wordmark wipe splash. Every error / watchdog / brownout /
+ * recovery reset, a post-setup second splash and a crash dump keep the
+ * wordmark splash as well.
  */
 #pragma once
 
@@ -40,16 +44,24 @@
  *               calls esp_deep_sleep_start() with all wake sources disabled,
  *               so the radio is switched back on by power and the chip reports
  *               DEEPSLEEP. This is a normal user boot, not an error.
- * Everything else (SW, PANIC, INT_WDT, TASK_WDT, WDT, BROWNOUT, SDIO, USB,
- * JTAG, EFUSE, PWR_GLITCH, CPU_LOCKUP, UNKNOWN) is a restart / recovery /
- * error and gets the wordmark splash. post_setup_or_reset forces the
- * wordmark splash (returning from setup, factory reset, crash dump present). */
-static inline bool splash_use_clover_fox(int reset_reason, bool post_setup_or_reset)
+ *   SW        - software reset via esp_restart(). DBFM (ats-mini-dualboot)
+ *               chain-boots FoxClover with esp_restart(), so EVERY normal
+ *               DBFM boot arrives as SW. 2.2.7 allows it and relies on the
+ *               one-shot skip token (skip_next_boot) for intentional
+ *               in-firmware restarts instead of rejecting SW blindly.
+ * Everything else (PANIC, INT_WDT, TASK_WDT, WDT, BROWNOUT, SDIO, USB,
+ * JTAG, EFUSE, PWR_GLITCH, CPU_LOCKUP, UNKNOWN) is an error / recovery and
+ * gets the wordmark splash. post_setup_or_reset forces the wordmark splash
+ * (returning from setup, crash dump present); skip_next_boot forces it for
+ * an intentional software restart (one-shot RTC_NOINIT token). */
+static inline bool splash_use_clover_fox(int reset_reason, bool post_setup_or_reset,
+                                         bool skip_next_boot)
 {
-    if (post_setup_or_reset) {
+    if (post_setup_or_reset || skip_next_boot) {
         return false;
     }
     return reset_reason == SPLASH_RST_POWERON ||
            reset_reason == SPLASH_RST_EXT ||
-           reset_reason == SPLASH_RST_DEEPSLEEP;
+           reset_reason == SPLASH_RST_DEEPSLEEP ||
+           reset_reason == SPLASH_RST_SW;
 }

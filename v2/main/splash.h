@@ -14,6 +14,11 @@ extern "C" {
 /** @brief 디스플레이 초기화 직후 호출. 스플래시를 그린다. */
 void splash_show(void);
 
+/** @brief 이번 소프트 리셋(esp_restart) 부팅만 Clover-Fox 스플래시를 건너뛰게
+ *  표시한다 (RTC_NOINIT 원샷 토큰). 다음 splash_show()가 즉시 소비·해제한다.
+ *  공장초기화·복구 재부팅 등 펌웨어 내부의 의도적 재시작 직전에 호출. */
+void splash_mark_skip_next_boot(void);
+
 /** @brief 스플래시 중 인코더 클릭을 감지해 복구 메뉴를 띄운다.
  *  계속/공장초기화(NVS 삭제 후 재부팅) 선택 가능. */
 void splash_service_input(void);

@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.6-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.6"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.7-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.7"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231104214-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231104214">
+  <img src="https://img.shields.io/badge/Build-261231105957-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231105957">
 </p>
 
 <p align="center">
@@ -29,9 +29,14 @@ Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoder
 
 And why the name **FoxClover**? Simply because we love foxes and four-leaf clovers.
 
+## What's new in 2.2.7
+
+- **DBFM chain-boot splash fix (hotfix)** — DBFM (`ats-mini-dualboot`) chain-boots FoxClover with `esp_restart()`, so every normal DBFM boot arrived as `ESP_RST_SW` (3) and 2.2.6 rejected it, hiding the Clover-Fox splash. 2.2.7 allows `ESP_RST_SW` and replaces the blind `SW` rejection with an explicit **one-shot `RTC_NOINIT` skip token** (`SPLASH_SKIP_MAGIC 0x4658534B`, 4 B in RTC slow memory, 0 B DRAM `.bss`): `splash_mark_skip_next_boot()` is called right before the single `esp_restart()` call site in `v2/main/` (factory reset / recovery reboot), and the first `splash_show()` reads and clears the token immediately. So on a normal DBFM boot the Clover-Fox animation plays every time, while factory reset / setup finish / recovery reboot / crash dump still show the classic wordmark splash. All error reset reasons (`PANIC`, `INT_WDT`, `TASK_WDT`, `WDT`, `BROWNOUT`, `SDIO`, `USB`, `JTAG`, `EFUSE`, `PWR_GLITCH`, `CPU_LOCKUP`, `UNKNOWN`) still get the wordmark splash. `display_init()` sprite sanity re-checked (PSRAM sprite is created before `splash_show()`); `splash_fox.h` untouched.
+- **Build stats** — build `261231105957`; `foxclover.bin` 2,470,192 B (+48 B vs 2.2.6), app0 free 1,199,824 B (`0x124ED0`); `.dram0.bss` 118,008 B (±0 B), `.dram0.data` 24,184 B (±0 B), `.rtc_noinit` +4 B; `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off; `LUA_32BITS=1`; new host suite `test_v227.py`.
+
 ## What's new in 2.2.6
 
-- **Clover-Fox animated boot splash (normal cold boot only)** — a ~1.6 s 320×170 animation rendered from pure anti-aliased SDF math: the four-leaf clover blooms with a staggered pop (`ease_out_back`) and a `#9CF5C2` inner highlight, compact wide lavender fox ears rise from behind the top leaves and give a small decaying wiggle, dual symmetric radio-wave arcs (inner `#EEE4FF`, outer `#9CF5C2`) expand, and the two-tone **`Fox`** (`#B698F8`) + **`Clover`** (`#37C978`) wordmark fades in with a subtle upward glide (`DISPLAY_FONT_LARGE` glyphs), with the muted build number at `y=152`. Frames are paced at 30 fps by `esp_timer_get_time()` (late frames are skipped, never stretched) and pushed through the existing PSRAM display sprite; the two temporary PSRAM buffers are freed before the splash ends. `splash_policy.h` keeps it strictly to genuine normal boots (`POWERON`, `EXT`, sleep-timer `DEEPSLEEP`) — every software / panic / watchdog / brownout / SDIO / USB / recovery / factory-reset / setup-finish / crash-dump restart keeps the existing wordmark wipe splash. Pressing the encoder during the animation still opens `RECOVERY`.
+- **Clover-Fox animated boot splash (normal cold boot only)** — a ~1.6 s 320×170 animation rendered from pure anti-aliased SDF math: the four-leaf clover blooms with a staggered pop (`ease_out_back`) and a `#9CF5C2` inner highlight, compact wide lavender fox ears rise from behind the top leaves and give a small decaying wiggle, dual symmetric radio-wave arcs (inner `#EEE4FF`, outer `#9CF5C2`) expand, and the two-tone **`Fox`** (`#B698F8`) + **`Clover`** (`#37C978`) wordmark fades in with a subtle upward glide (`DISPLAY_FONT_LARGE` glyphs), with the muted build number at `y=152`. Frames are paced at 30 fps by `esp_timer_get_time()` (late frames are skipped, never stretched) and pushed through the existing PSRAM display sprite; the two temporary PSRAM buffers are freed before the splash ends. `splash_policy.h` keeps it strictly to genuine normal boots (`POWERON`, `EXT`, sleep-timer `DEEPSLEEP`; 2.2.7 also allows DBFM's `SW` chain-boot with a one-shot skip token for intentional restarts) — every panic / watchdog / brownout / SDIO / USB / recovery / factory-reset / setup-finish / crash-dump restart keeps the existing wordmark wipe splash. Pressing the encoder during the animation still opens `RECOVERY`.
 - **Weather `LOCATIONS` page escape fix** — the 4th page no longer traps the encoder in a wrap-around loop. Turning past the last row moves to `NOW`; turning back past the top row returns to `SPACE / DX` (and re-kicks the solar refresh). Entering `LOCATIONS` from `SPACE / DX` starts at row 0, entering from `NOW` starts at the last row scrolled into view — with 0, 1 or 10 saved cities (`weather_nav.h`).
 - **Web Login default hint** — the System tab now shows a small muted `Default: admin / 12345678` hint right under the **Require login** switch (static text, 0 B RAM, wraps on narrow mobile widths).
 - **Build stats** — build `261231104214`; `foxclover.bin` 2,470,144 B (+6,864 B vs 2.2.5), app0 free 1,199,872 B (`0x124F00`); `.dram0.bss` 118,008 B (+16 B), `.dram0.data` 24,184 B (±0 B); `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off; `LUA_32BITS=1`; new host suite `test_v226.py`.
@@ -287,13 +292,14 @@ python3 v2/test/host/test_v201_fixes.py
 python3 v2/test/host/test_v210_bands.py
 python3 v2/test/host/test_v225.py
 python3 v2/test/host/test_v226.py
+python3 v2/test/host/test_v227.py
 ```
 
 ## Repository Layout
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.6 |
+| `main` | FoxClover 2.2.7 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

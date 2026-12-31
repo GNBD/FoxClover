@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.6 (no hardware needed).
+"""Host checks for FoxClover 2.2.6 (kept passing on 2.2.7; new checks in test_v227.py).
 
 Covers the 2.2.6 scope (3 focused bundles):
-  1. splash_policy.h: Clover-Fox animated splash ONLY on genuine normal boot
-     (POWERON / EXT / DEEPSLEEP, no post-setup/reset flag); every software /
-     error / WDT / brownout / SDIO / USB / JTAG / efuse / glitch / lockup
-     reset and post-setup / factory-reset / crash-dump restart keeps the
-     existing wordmark wipe splash.
+  1. splash_policy.h: Clover-Fox animated splash on genuine normal boot
+     (POWERON / EXT / DEEPSLEEP / SW with no post/skip flag, updated in 2.2.7);
+     every error / WDT / brownout / SDIO / USB / JTAG / efuse / glitch /
+     lockup reset and post-setup / skip-token restart keeps the wordmark wipe
+     splash.
   2. splash_fox.h + splash_fox_text.h: timeline / easing / palette / SDF
      rendering sanity on a guarded 320x170 RGB565 buffer (zero out-of-bounds
      writes, clean channels, visible ears / clover / arcs / wordmark / build
@@ -115,22 +115,24 @@ static int count_color(const uint16_t *fb, int w, int h, int x0, int y0, int x1,
 
 static void test_policy(void)
 {
-    /* genuine normal boots */
-    CK(splash_use_clover_fox(SPLASH_RST_POWERON, false));
-    CK(splash_use_clover_fox(SPLASH_RST_EXT, false));
-    CK(splash_use_clover_fox(SPLASH_RST_DEEPSLEEP, false));
-    /* every other reset reason -> wordmark splash */
-    int bad[] = { SPLASH_RST_UNKNOWN, SPLASH_RST_SW, SPLASH_RST_PANIC,
+    /* genuine normal boots (2.2.7: SW allowed for DBFM chain-boot) */
+    CK(splash_use_clover_fox(SPLASH_RST_POWERON, false, false));
+    CK(splash_use_clover_fox(SPLASH_RST_EXT, false, false));
+    CK(splash_use_clover_fox(SPLASH_RST_DEEPSLEEP, false, false));
+    CK(splash_use_clover_fox(SPLASH_RST_SW, false, false));
+    /* error / abnormal reset reasons -> wordmark splash */
+    int bad[] = { SPLASH_RST_UNKNOWN, SPLASH_RST_PANIC,
                   SPLASH_RST_INT_WDT, SPLASH_RST_TASK_WDT, SPLASH_RST_WDT,
                   SPLASH_RST_BROWNOUT, SPLASH_RST_SDIO, SPLASH_RST_USB,
                   SPLASH_RST_JTAG, SPLASH_RST_EFUSE, SPLASH_RST_PWR_GLITCH,
                   SPLASH_RST_CPU_LOCKUP, 16, 99, -1 };
     for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
-        CK(!splash_use_clover_fox(bad[i], false));
+        CK(!splash_use_clover_fox(bad[i], false, false));
     }
-    /* post-setup / factory reset / crash-dump restart -> always wordmark */
+    /* post-setup / crash-dump / skip token -> always wordmark */
     for (int r = 0; r <= 15; ++r) {
-        CK(!splash_use_clover_fox(r, true));
+        CK(!splash_use_clover_fox(r, true, false));
+        CK(!splash_use_clover_fox(r, false, true));
     }
 }
 
@@ -497,8 +499,8 @@ def test_splash_wiring():
     check('#include "splash_fox.h"' in sc and '#include "splash_fox_text.h"' in sc,
           "splash.c includes splash_fox.h + splash_fox_text.h")
     show = fn_body(sc, "void splash_show(void)")
-    check("splash_use_clover_fox((int)esp_reset_reason(), post)" in show,
-          "splash_show gates via splash_use_clover_fox(reset_reason, post)")
+    check("splash_use_clover_fox((int)esp_reset_reason(), post, skip_next)" in show,
+          "splash_show gates via splash_use_clover_fox(reset_reason, post, skip_next)")
     check("s_splash_called_once" in show,
           "second splash_show() call (setup/factory reset return) -> wordmark")
     check("esp_core_dump_image_get" in show,
@@ -601,16 +603,16 @@ def test_web_login_hint():
 def test_build_and_hygiene():
     print("[5] version, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.6")' in cm and "project(foxclover VERSION 2.2.6)" in cm,
-          "CMakeLists version 2.2.6")
+    check('set(PROJECT_VER "2.2.7")' in cm and "project(foxclover VERSION 2.2.7)" in cm,
+          "CMakeLists version 2.2.7")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('#define WEB_UI_VERSION "2.2.6"' in wc, "web.c WEB_UI_VERSION 2.2.6")
+    check('#define WEB_UI_VERSION "2.2.7"' in wc, "web.c WEB_UI_VERSION 2.2.7")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.6</span>" in wu and "<span class='v'>2.2.6</span>" in wu,
-          "web_ui.h shows 2.2.6")
+    check("<span class='fver'>2.2.7</span>" in wu and "<span class='v'>2.2.7</span>" in wu,
+          "web_ui.h shows 2.2.7")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.6" in uw, "ui_web.c shows 2.2.6")
-    check("FoxClover 2.2.6 &middot; UI layouts" in wc, "web.c notice banner 2.2.6")
+    check("UI Editor &middot; 2.2.7" in uw, "ui_web.c shows 2.2.7")
+    check("FoxClover 2.2.7 &middot; UI layouts" in wc, "web.c notice banner 2.2.7")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -653,27 +655,27 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.6" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.6 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.7" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.7 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
     bno = "%02d%02d%02d%s" % (int(m.group(3)) % 100, mon, int(m.group(2)),
                               tstr.replace(":", "")) if m else ""
-    check(len(bno) == 12 and bno.isdigit() and bno > "261231095656",
-          "build number %s (KST) strictly newer than 261231095656 (2.2.5)" % bno)
+    check(len(bno) == 12 and bno.isdigit() and bno > "261231104214",
+          "build number %s (KST) strictly newer than 261231104214 (2.2.5)" % bno)
     check(len(appb) > 2000000 and len(appb) < 0x380000,
           "foxclover.bin size %d B fits app0 (free %d B)" % (len(appb), 0x380000 - len(appb)))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.6 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.7 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.6, build number and both hashes")
+          "prebuilt/README.md records 2.2.7, build number and both hashes")
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.6" in txt, "%s version badge 2.2.6" % label)
+        check("Version-2.2.7" in txt, "%s version badge 2.2.7" % label)
         check("Build-" + bno in txt, "%s build badge %s" % (label, bno))
-        check("2.2.6" in txt, "%s what's-new section for 2.2.6" % label)
+        check("2.2.7" in txt, "%s what's-new section for 2.2.7" % label)
     check("foxclover-splash" not in rd and "0.88" not in rd,
           "README has no preview asset references")
     # docs stay at their 2.2.5 edition (lua-api/guides unchanged this release)
@@ -681,7 +683,7 @@ def test_build_and_hygiene():
           "lua-api.md unchanged (2.2.5 edition)")
     idx = os.path.join(EX, "index.json")
     idx_rd = read(idx)
-    check("2.2.6" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
+    check("2.2.7" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
           "example-addons/index.json untouched shape")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
@@ -735,7 +737,7 @@ def test_build_and_hygiene():
 
 
 def main():
-    print("FoxClover 2.2.6 host checks\n")
+    print("FoxClover 2.2.6 host checks (2.2.7 baseline)\n")
     test_pure_harness()
     test_splash_wiring()
     test_weather_wiring()

@@ -1,0 +1,6 @@
+016a79590859e5622ced76cf2b0fb699ece0c7ac7d71efb6a547ec0ed5ddce29  foxclover.bin
+7c38cecb36546554921864520a044c6ce2b24a38daa6e428814e6889ab48fcd0  foxclover-merged.bin
+7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f  ota_data_initial.bin
+3db3ea06624394aa13a9aa319b56e740e62cc607b357883568b459e01f5a0d2b  bm/ats-mini-bootloader-v4.bin
+b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c  bm/ats-mini-partitions-v4.bin
+027e60987cee7482ccf75ec02ec5f1b03bf4eeed1eebfb9cb094708815932578  bm/ats-mini-recovery-4.3.8.bin

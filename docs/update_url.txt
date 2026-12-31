@@ -1,9 +1,10 @@
+https://github.com/esp32-si4732/ats-mini/releases/download/v2.48/ats-mini-v2.48-ospi-ota.bin
+https://github.com/khanfar/diamond-radio-ats-mini/releases/latest/download/diamond-mini-16mb.bin
+https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin
+https://github.com/GNBD/ats-mini-dualboot/releases/download/v4.3.8-dualboot/DBFMupdater.bin
+https://github.com/GNBD/ats-mini-dualboot/releases/download/v1.0.0-mfl/MFLupdater.bin
+https://github.com/esp32-si4732/ats-mini/releases/download/v2.47/ats-mini-v2.47-ospi-ota.bin
+https://github.com/esp32-si4732/ats-mini/releases/download/v2.46/ats-mini-v2.46-ospi-ota.bin
 https://github.com/esp32-si4732/ats-mini/releases/download/v2.45/ats-mini-v2.45-ospi-ota.bin
-https://gnbdatsmini.netlify.app/download/GNBD_miniradio_1.2.33_ota.bin
-https://github.com/GNBD/ats-mini-dualboot/releases/download/v4.3.5-dualboot/DBFMupdater.bin
 https://github.com/esp32-si4732/ats-mini/releases/download/v2.44/ats-mini-v2.44-ospi-ota.bin
 https://github.com/esp32-si4732/ats-mini/releases/download/v2.43/ats-mini-v2.43-ospi-ota.bin
-https://github.com/esp32-si4732/ats-mini/releases/download/v2.42/ats-mini-v2.42-ospi-ota.bin
-https://github.com/esp32-si4732/ats-mini/releases/download/v2.41/ats-mini-v2.41-ospi-ota.bin
-https://github.com/esp32-si4732/ats-mini/releases/download/v2.40/ats-mini-v2.40-ospi-ota.bin
-https://github.com/esp32-si4732/ats-mini/releases/download/v2.39/ats-mini-v2.39-ospi-ota.bin

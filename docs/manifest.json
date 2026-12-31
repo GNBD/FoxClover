@@ -1,6 +1,6 @@
 {
-  "name": "GNBD miniradio",
-  "version": "1.2.33",
+  "name": "FoxClover",
+  "version": "2.2.9",
   "new_install_prompt_erase": true,
   "builds": [
     {
@@ -15,15 +15,15 @@
           "offset": 32768
         },
         {
-          "path": "download/ota_data_initial.bin",
+          "path": "https://gnbdatsmini.netlify.app/download/ota_data_initial.bin",
           "offset": 57344
         },
         {
-          "path": "download/GNBD_miniradio_1.2.33_app.bin",
+          "path": "https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin",
           "offset": 65536
         },
         {
-          "path": "download/bm/ats-mini-recovery-4.3.5.bin",
+          "path": "https://gnbdatsmini.netlify.app/download/bm/ats-mini-recovery-4.3.8.bin",
           "offset": 8781824
         }
       ]

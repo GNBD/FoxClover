@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title>FoxClover Add-on Studio (BETA) — FoxClover</title>
-<meta name="description" content="FoxClover Add-on Studio (BETA · WIP) — drag Blockly blocks for display, radio, net and storage APIs and export a ready-to-run .lua add-on for FoxClover v2.2.11+.">
+<meta name="description" content="FoxClover Add-on Studio (BETA · WIP) — drag Blockly blocks for display, radio, net, web, audio and storage APIs and export a ready-to-run .lua add-on for FoxClover v2.2.11+ / v2.2.12+ (with -- @hold and .lua round-trip import).">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="studio.css">
 <script src="i18n.js"></script>
@@ -27,8 +27,17 @@
       <option value="counter">Knob Counter</option>
     </select>
   </label>
+  <label class="holdtoggle" id="holdWrap" title="-- @hold">
+    <input id="holdToggle" type="checkbox">
+    <span class="holdbox" aria-hidden="true"></span>
+    <span data-i18n="hold">-- @hold</span>
+  </label>
+  <span id="holdWarn" class="holdwarn" role="status" hidden></span>
   <button id="runBtn" class="btn primary" type="button">▶ <span data-i18n="run">미리보기 실행</span></button>
+  <button id="importBtn" class="btn" type="button" title="Import .lua">📥 <span data-i18n="import">.lua 불러오기</span></button>
+  <input id="importFile" type="file" accept=".lua,text/x-lua" hidden>
   <button id="downloadBtn" class="btn lav" type="button">⬇ <span data-i18n="download">.lua 다운로드</span></button>
+  <span id="ioMsg" class="iomsg" role="status" aria-live="polite"></span>
   <div class="langtoggle" role="group" aria-label="Language">
     <button id="langKo" type="button" data-lang="ko">KO</button>
     <button id="langEn" type="button" data-lang="en">EN</button>
@@ -51,11 +60,12 @@
         <span class="sim-tag" data-i18n="simTag">시뮬레이션 미리보기</span>
         <span class="dims">320×170</span>
       </div>
-      <div class="screen-wrap"><canvas id="screen" width="640" height="340" aria-label="320×170 simulated screen"></canvas></div>
+      <div class="screen-wrap"><canvas id="screen" width="640" height="340" aria-label="320×170 simulated screen"></canvas><div class="sim-toast" id="simToast" hidden role="status" aria-live="polite"></div></div>
       <div class="controls">
         <button id="turnL" class="btn small" type="button">◀ <span data-i18n="turnL">Turn -1</span></button>
         <button id="turnR" class="btn small" type="button"><span data-i18n="turnR">Turn +1</span> ▶</button>
         <button id="clickBtn" class="btn small" type="button" data-i18n="click">클릭</button>
+        <button id="longBtn" class="btn small" type="button" data-i18n="long">길게</button>
         <span class="runstate" id="runState">—</span>
       </div>
       <div class="readout">
@@ -70,7 +80,7 @@
     <section class="card code-card">
       <div class="card-head">
         <h2 data-i18n="codeTitle">생성된 Lua</h2>
-        <span class="lua-tag">FoxClover v2.2.11+</span>
+        <span class="lua-tag" id="luaTag">FoxClover v2.2.11+</span>
         <button id="copyBtn" class="btn tiny" type="button" data-i18n="copy">복사</button>
       </div>
       <pre class="codebox"><code id="codeOut"></code></pre>

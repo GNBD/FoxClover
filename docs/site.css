@@ -577,3 +577,75 @@
     .lang-switch{padding:2px}
     .lang-switch button{font-size:10.5px;padding:4px 7px}
   }
+
+  /* ---------- docs hub: official add-ons directory table ---------- */
+  .addon-table-wrap{
+    border:1px solid var(--line);border-radius:18px;overflow-x:auto;
+    background:linear-gradient(155deg,rgba(21,33,48,.86),rgba(14,23,36,.95));
+  }
+  .addon-table{width:100%;min-width:900px;border-collapse:collapse;font-size:13px;line-height:1.6}
+  .addon-table thead th{
+    font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+    text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+    background:rgba(12,20,31,.55);
+  }
+  .addon-table tbody td{padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top;color:var(--muted)}
+  .addon-table tbody tr:last-child td{border-bottom:0}
+  .addon-table tbody tr:hover{background:rgba(186,172,240,.04)}
+  .ao-name{width:17%}
+  .ao-title{display:inline-block;color:var(--fg);font-weight:700;font-size:13.5px;line-height:1.45}
+  .ao-newtag{
+    display:inline-flex;margin-top:5px;font:700 10px var(--mono);letter-spacing:.04em;
+    color:var(--amber);border:1px solid rgba(232,176,76,.45);background:rgba(232,176,76,.1);
+    padding:2px 7px;border-radius:999px;white-space:nowrap;
+  }
+  .ao-file{width:18%;white-space:nowrap}
+  .ao-file code{display:block;font:600 11.5px var(--mono);color:var(--lavender);white-space:nowrap}
+  .ao-cat{
+    display:inline-flex;margin-top:6px;font:600 10.5px var(--mono);color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:2px 8px;background:rgba(255,255,255,.02);white-space:nowrap;
+  }
+  .ao-desc{width:36%;font-size:12.6px;line-height:1.65}
+  .ao-req{width:16%}
+  .req{
+    display:inline-flex;align-items:center;margin:0 4px 4px 0;font:600 10.5px var(--mono);
+    padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--muted);
+    background:rgba(255,255,255,.02);white-space:nowrap;
+  }
+  .req.wifi{border-color:rgba(102,201,115,.38);color:var(--green);background:rgba(102,201,115,.07)}
+  .req.hold{border-color:rgba(232,176,76,.45);color:var(--amber);background:rgba(232,176,76,.09)}
+  .req.fw{border-color:rgba(186,172,240,.4);color:var(--lavender);background:rgba(186,172,240,.08)}
+  .ao-dl{white-space:nowrap}
+  .addon-dl{
+    display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 10px;
+    border:1px solid rgba(186,172,240,.45);border-radius:8px;color:var(--lavender);
+    font:700 11.5px var(--mono);white-space:nowrap;background:rgba(186,172,240,.08);
+    transition:background .16s ease,color .16s ease,border-color .16s ease;
+  }
+  .addon-dl:hover{background:rgba(186,172,240,.2);color:var(--fg);border-color:var(--lavender)}
+  .addon-note{margin:14px 0 0;font-size:12.3px;color:var(--dim);line-height:1.7}
+  .addon-note code{font-family:var(--mono);color:var(--muted);font-size:11.5px}
+  .addon-table tbody tr.ao-new{background:linear-gradient(90deg,rgba(232,176,76,.07),rgba(232,176,76,0) 55%)}
+  @media(max-width:860px){
+    .addon-table-wrap{overflow:visible;border:0;background:transparent;border-radius:0}
+    .addon-table{display:block;min-width:0}
+    .addon-table thead{display:none}
+    .addon-table tbody{display:grid;gap:12px}
+    .addon-table tbody tr{
+      display:block;border:1px solid var(--line);border-radius:16px;padding:14px 16px;
+      background:linear-gradient(155deg,rgba(21,33,48,.86),rgba(14,23,36,.95));
+    }
+    .addon-table tbody tr:hover{background:linear-gradient(155deg,rgba(21,33,48,.86),rgba(14,23,36,.95))}
+    .addon-table tbody tr.ao-new{border-color:rgba(232,176,76,.4);background:linear-gradient(155deg,rgba(30,32,36,.9),rgba(14,23,36,.95))}
+    .addon-table tbody td{display:block;width:auto;padding:5px 0;border-bottom:0;white-space:normal}
+    .addon-table tbody td[data-label]::before{
+      content:attr(data-label);display:block;margin-bottom:3px;
+      font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+    }
+    .ao-name{padding-top:0!important;margin-bottom:4px}
+    .ao-file{white-space:normal}
+    .ao-file code{display:inline;margin-right:6px;white-space:normal;word-break:break-all}
+    .ao-cat{margin-top:0}
+    .addon-table .ao-new .ao-newtag{margin-left:6px}
+    .addon-table .ao-dl .addon-dl{width:auto;height:32px;padding:0 12px}
+  }

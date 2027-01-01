@@ -234,7 +234,7 @@ def test_catalog_harness(tmp):
         "addons": [
             {"file": "../evil.lua", "bytes": 10, "sha256": "a" * 64, "title": "bad"},
             {"file": "fox_abs.lua", "bytes": 10, "sha256": "A" * 64, "title": "bad hex"},
-            {"file": "fox_big.lua", "bytes": 200000, "sha256": "b" * 64, "title": "too big"},
+            {"file": "fox_big.lua", "bytes": 600000, "sha256": "b" * 64, "title": "too big"},
             {"file": "fox_noext", "bytes": 10, "sha256": "c" * 64, "title": "no ext"},
             {"file": "fox_q.lua?x=1", "bytes": 10, "sha256": "d" * 64, "title": "query"},
             {"file": "fox_ok.lua", "bytes": 1234, "sha256": "e" * 64,
@@ -498,8 +498,8 @@ def test_get_addons_wiring():
           "catalog URL is base + index.json only")
     check('#define ADDON_CATALOG_MAX (32u * 1024u)' in cat,
           "catalog size cap 32 KiB")
-    check('#define ADDON_SCRIPT_BYTES_MAX (128u * 1024u)' in cat,
-          "script size cap 128 KiB")
+    check('#define ADDON_SCRIPT_BYTES_MAX (512u * 1024u)' in cat,
+          "script size cap 512 KiB (2.2.10)")
     for tok in ("ac_filename_ok", "ac_url_allowed", "ac_redirect_allowed",
                 "ac_hex_lower64", "ac_sha256_hex_eq", "ac_parse_catalog"):
         check(tok in cat, "addon_catalog.h defines %s" % tok)
@@ -644,12 +644,12 @@ def test_lang():
 
 # ------------------------------------------------------------------ 7
 def test_version_and_prebuilt():
-    print("[7] version 2.2.9, sdkconfig unchanged, prebuilt SHA256SUMS")
+    print("[7] version 2.2.10, sdkconfig unchanged, prebuilt SHA256SUMS")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "CMake version 2.2.9")
-    check('#define WEB_UI_VERSION "2.2.9"' in read(os.path.join(MAIN, "web.c")),
-          "WEB_UI_VERSION 2.2.9")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "CMake version 2.2.10")
+    check('#define WEB_UI_VERSION "2.2.10"' in read(os.path.join(MAIN, "web.c")),
+          "WEB_UI_VERSION 2.2.10")
     cfg_path = os.path.join(V2, "sdkconfig")
     h = hashlib.sha256(open(cfg_path, "rb").read()).hexdigest()
     check(h.startswith("bdfe37a0b83d32ce"), "sdkconfig hash unchanged (bdfe37a0b83d32ce…)")
@@ -675,8 +675,8 @@ def test_version_and_prebuilt():
     d = open(os.path.join(pb, "foxclover.bin"), "rb").read(144)
     ver = d[48:80].split(b"\0")[0].decode()
     proj = d[80:112].split(b"\0")[0].decode()
-    check(ver == "2.2.9" and proj == "foxclover",
-          "prebuilt foxclover.bin app descriptor: 2.2.9 / foxclover")
+    check(ver == "2.2.10" and proj == "foxclover",
+          "prebuilt foxclover.bin app descriptor: 2.2.10 / foxclover")
     merged = open(os.path.join(pb, "foxclover-merged.bin"), "rb").read()
     app = open(os.path.join(pb, "foxclover.bin"), "rb").read()
     check(len(merged) == 0x10000 + len(app) and merged[0x10000:] == app,

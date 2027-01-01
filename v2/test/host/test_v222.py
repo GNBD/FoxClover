@@ -350,7 +350,7 @@ int main(void) {
 def test_addons():
     print("[5] addons.c LOW MEM reclaim wait + error screen button wait")
     ah = read(os.path.join(MAIN, "addons.h"))
-    check("#define ADDON_SCRIPT_MAX (128 * 1024)" in ah, "ADDON_SCRIPT_MAX is 128 KiB")
+    check("#define ADDON_SCRIPT_MAX (512 * 1024)" in ah, "ADDON_SCRIPT_MAX is 512 KiB (2.2.10)")
     ac = read(os.path.join(MAIN, "addons.c"))
     check("#define ADDON_RECLAIM_WAIT_MS 400u" in ac,
           "ADDON_RECLAIM_WAIT_MS 400")
@@ -376,7 +376,7 @@ def test_addons():
     ue = read(os.path.join(MAIN, "ui", "ui_error.c"))
     check("void ui_error_show(const char *source, const char *msg)" in ue and
           "s_hmi = HMI_ERROR;" in ue, "ui_error.c exposes ui_error_show -> HMI_ERROR")
-    check('tr("Press button to close")' in ue, "error screen hint tells user to press")
+    check('tr("Press button to return to radio")' in ue, "error screen hint tells user to press (2.2.10)")
     check("1800u" not in ue and "150000u" not in ue and "vTaskDelay" not in ue and
           "toast(" not in ue,
           "error screen has no auto-dismiss / timeout (button press only)")
@@ -431,7 +431,7 @@ def test_flags():
 
 # ------------------------------------------------------------------ 8
 def test_about_and_version():
-    print("[8] About page 2/4 credit line + copyright + version 2.2.9")
+    print("[8] About page 2/4 credit line + copyright + version 2.2.10")
     misc = read(os.path.join(MAIN, "ui", "ui_misc.c"))
     p1 = misc[misc.find("} else if (page == 1) {"):misc.find("} else if (page == 3) {")]
     check(CREDIT_LINE in p1, "About page 2/4 (page==1) has the approved credit line")
@@ -458,12 +458,12 @@ def test_about_and_version():
         check("miniradio Contributors &amp; FoxClover" in src,
               "%s user-facing copyright is miniradio Contributors & FoxClover" % label)
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "CMake version 2.2.9")
-    check('#define WEB_UI_VERSION "2.2.9"' in webc, "WEB_UI_VERSION 2.2.9")
-    check("<span class='fver'>2.2.9</span>" in webui and
-          "<span class='v'>2.2.9</span>" in webui, "web_ui.h shows 2.2.9")
-    check("UI Editor &middot; 2.2.9" in webu, "ui_web.c notice shows 2.2.9")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "CMake version 2.2.10")
+    check('#define WEB_UI_VERSION "2.2.10"' in webc, "WEB_UI_VERSION 2.2.10")
+    check("<span class='fver'>2.2.10</span>" in webui and
+          "<span class='v'>2.2.10</span>" in webui, "web_ui.h shows 2.2.10")
+    check("UI Editor &middot; 2.2.10" in webu, "ui_web.c notice shows 2.2.10")
     # single exception audit in firmware/docs/examples
     hits = []
     for base in (MAIN, os.path.join(V2, "docs"), ROOT, os.path.join(ROOT, "example-addons"),
@@ -513,7 +513,7 @@ def test_about_and_version():
 def test_lua_apis():
     print("[9] Lua limits + new mr.* APIs + adc_sample theory harness")
     lua = read(os.path.join(MAIN, "lua_mr.c"))
-    check("#define LUA_MEM_LIMIT (1024u * 1024u)" in lua, "LUA_MEM_LIMIT 1 MiB")
+    check("#define LUA_MEM_LIMIT (2048u * 1024u)" in lua, "LUA_MEM_LIMIT 2 MiB (2.2.10)")
     check("if (cap > 65536) { cap = 65536; }" in lua, "mr.http_get max 65536")
     check(".timeout_ms = 10000," in lua, "mr.http_get timeout 10000 ms")
     hg = fn_body(lua, "static int l_http_get(lua_State *L)")
@@ -600,7 +600,7 @@ int main(void) {
 def test_docs():
     print("[10] docs/lua-api.md + example-lang-packs + example-addons guides")
     doc = read(os.path.join(V2, "docs", "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.5"), "lua-api.md title is FoxClover v2.2.5")
+    check(doc.startswith("# FoxClover v2.2.10"), "lua-api.md title is FoxClover v2.2.10")
     for token in ("128 KiB", "1 MiB", "65536", "10초", "512개 / 8,192자",
                   "16 KiB, 실패 시 12 KiB → 10 KiB", "example-lang-packs/GUIDE.ko.md"):
         check(token in doc, "lua-api.md mentions %r" % token)

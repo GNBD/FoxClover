@@ -96,7 +96,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.9"
+#define WEB_UI_VERSION "2.2.10"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -292,6 +292,43 @@ static esp_err_t serve_flash_file(httpd_req_t *req, const char *rel,
     return ESP_OK;
 }
 
+/* FoxClover 2.2.10: System -> Settings weather location card, injected into
+   the SPA from web.c (web_ui.h untouched). Inline HTML/CSS/JS only. */
+static const char WXLOC_HTML[] =
+"<style>.wxr-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line,#243347)}.wxr-row:last-child{border-bottom:0}.wxr-n{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wxr-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.wxr-btns .btn{flex:1 1 84px}</style>\n"
+"<div class='card' id='sec-wxloc'><div class='sec'>WEATHER LOCATION</div>\n"
+"<div class='setrow'><span class='k'>Auto location (IP)</span><label class='switch'><input type='checkbox' id='wxlAuto' onchange='wxlAuto(this.checked)'><span class='slider0'></span></label></div>\n"
+"<div class='hint'>Current: <b id='wxlCur'>--</b> &middot; AUTO uses this network's IP (neutral Seoul fallback).</div>\n"
+"<div class='fieldrow' style='margin-top:8px'><input type='text' id='wxlCity' maxlength='40' placeholder='City or lat,lon (e.g. Busan or 36.07,129.33)'></div>\n"
+"<div class='wxr-btns'><button class='btn pri' onclick='wxlSet()'>Set location</button><button class='btn soft' onclick='wxlAdd()'>+ Add to list</button></div>\n"
+"<div class='sec' style='margin-top:14px'>SAVED CITIES &middot; MAX 10</div>\n"
+"<div id='wxlList'><div class='hint'>Loading...</div></div>\n"
+"<div class='hint'>Same list as the radio's Weather &rarr; LOCATIONS page.</div></div>\n"
+"<script>\n"
+"(function(){\n"
+"const g=id=>document.getElementById(id);\n"
+"async function wxlLoad(){try{const r=await fetch('/api/wxloc',{cache:'no-store'});const d=await r.json();if(!d.ok)return;\n"
+"var a=g('wxlAuto');if(a&&document.activeElement!==a)a.checked=!!d.auto;\n"
+"var c=g('wxlCur');if(c)c.textContent=d.loc||'AUTO';\n"
+"var el=g('wxlList');if(!el)return;el.innerHTML='';\n"
+"(d.list||[]).forEach(function(x,i){var row=document.createElement('div');row.className='wxr-row';\n"
+"var nm=document.createElement('span');nm.className='wxr-n';nm.textContent=x.name||x.loc;row.appendChild(nm);\n"
+"var b1=document.createElement('button');b1.className='btn soft sm';b1.textContent='Use';b1.onclick=function(){wxlPost('do=set&loc='+encodeURIComponent(x.loc)).then(wxlLoad);};row.appendChild(b1);\n"
+"var b2=document.createElement('button');b2.className='btn dgr sm';b2.textContent='Delete';b2.onclick=function(){if(confirm('Delete '+x.name+'?'))wxlPost('do=del&i='+i).then(wxlLoad);};row.appendChild(b2);\n"
+"el.appendChild(row);});\n"
+"if(!(d.list||[]).length)el.innerHTML='<div class=\"hint\">No saved cities yet.</div>';\n"
+"}catch(e){}}\n"
+"async function wxlPost(q){try{await fetch('/api/wxloc?'+q,{method:'POST'});}catch(e){}return new Promise(function(r){setTimeout(r,350);});}\n"
+"window.wxlLoad=wxlLoad;window.wxlPost=wxlPost;\n"
+"window.wxlAuto=function(v){wxlPost('do=auto').then(wxlLoad);if(!v)wxlLoad();};\n"
+"window.wxlSet=function(){var inp=g('wxlCity');var v=(inp&&inp.value||'').trim();wxlPost('do=set&loc='+encodeURIComponent(v)).then(function(){if(inp)inp.value='';wxlLoad();});};\n"
+"window.wxlAdd=function(){var inp=g('wxlCity');var v=(inp&&inp.value||'').trim();if(!v)return;wxlPost('do=add&loc='+encodeURIComponent(v)+'&name='+encodeURIComponent(v)).then(function(){if(inp)inp.value='';wxlLoad();});};\n"
+"document.querySelectorAll('nav button').forEach(function(b){if(b.dataset&&b.dataset.t==='system')b.addEventListener('click',function(){setTimeout(wxlLoad,60);});});\n"
+"wxlLoad();setInterval(function(){if(document.getElementById('tab-system')&&document.getElementById('tab-system').classList.contains('on'))wxlLoad();},4000);\n"
+"})();\n"
+"</script>\n"
+;
+
 /* FoxClover 2.2.1: 하나의 통합 SPA (Radio / Presets / Add-ons / Files / System).
    /, /app, /radio 모두 같은 페이지를 내려준다. */
 static esp_err_t serve_web_ui(httpd_req_t *req)
@@ -313,6 +350,19 @@ static esp_err_t serve_web_ui(httpd_req_t *req)
     }
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    {
+        /* 2.2.10: inject the weather-location card before the INFO card
+           (inside System -> Settings) without touching web_ui.h. */
+        const char *mark = "<div class='card' id='sec-info'>";
+        const char *at = strstr(WEB_UI_HTML, mark);
+        if (at) {
+            httpd_resp_send_chunk(req, WEB_UI_HTML, at - WEB_UI_HTML);
+            httpd_resp_send_chunk(req, WXLOC_HTML, sizeof(WXLOC_HTML) - 1);
+            httpd_resp_send_chunk(req, at, strlen(at));
+            httpd_resp_send_chunk(req, NULL, 0);
+            return ESP_OK;
+        }
+    }
     return httpd_resp_send(req, WEB_UI_HTML, sizeof(WEB_UI_HTML) - 1);
 }
 
@@ -399,7 +449,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.9 &middot; UI layouts</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.10 &middot; UI layouts</b>"
         "<span>320x170 .layout guide &middot; editor at gnbdatsmini.netlify.app</span></div></section>"
 
         "<section class='card'>"
@@ -1514,6 +1564,12 @@ esp_err_t http_cmd_handler(httpd_req_t *req)
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad volume");
             return ESP_FAIL;
         }
+    } else if (httpd_query_key_value(q, "brightness", val, sizeof(val)) == ESP_OK) {
+        c.type = WEB_CMD_BRIGHTNESS;
+        if (!parse_int(val, &c.a)) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad brightness");
+            return ESP_FAIL;
+        }
     } else if (httpd_query_key_value(q, "band", val, sizeof(val)) == ESP_OK) {
         c.type = WEB_CMD_BAND;
         if (!parse_int(val, &c.a)) {
@@ -1691,6 +1747,124 @@ esp_err_t http_cmd_handler(httpd_req_t *req)
         err = httpd_resp_sendstr(req, "{\"ok\":true}");
     }
     return err;
+}
+
+/* ---------------------------------------------- 2.2.10 weather location API */
+static void wxloc_json_esc(char *dst, size_t n, const char *src)
+{
+    size_t o = 0;
+    if (!dst || n == 0) {
+        return;
+    }
+    for (const unsigned char *p = (const unsigned char *)(src ? src : "");
+         *p && o + 2 < n; ++p) {
+        if (*p == '"' || *p == '\\') {
+            dst[o++] = ' ';
+        } else if (*p < 0x20) {
+            dst[o++] = ' ';
+        } else {
+            dst[o++] = (char)*p;
+        }
+    }
+    dst[o] = '\0';
+}
+
+static esp_err_t http_wxloc_get(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    char *out = (char *)malloc(1536);
+    if (!out) {
+        return ESP_FAIL;
+    }
+    char loc[64];
+    wxloc_json_esc(loc, sizeof(loc), s_weather_location);
+    int p = snprintf(out, 1536,
+                     "{\"ok\":true,\"auto\":%s,\"loc\":\"%s\",\"max\":10,"
+                     "\"list\":[",
+                     weather_is_auto() ? "true" : "false", loc);
+    int n = weather_loc_count();
+    if (n > 10) {
+        n = 10;
+    }
+    for (int i = 0; i < n && p < 1400; ++i) {
+        const wx_loc_t *it = weather_loc_at(i);
+        if (!it) {
+            break;
+        }
+        char nm[64], lc[64];
+        wxloc_json_esc(nm, sizeof(nm), it->name);
+        wxloc_json_esc(lc, sizeof(lc), it->loc);
+        p += snprintf(out + p, 1536 - (size_t)p,
+                      "%s{\"name\":\"%s\",\"loc\":\"%s\"}",
+                      i ? "," : "", nm, lc);
+    }
+    snprintf(out + p, 1536 - (size_t)p, "]}");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t e = httpd_resp_sendstr(req, out);
+    free(out);
+    return e;
+}
+
+static esp_err_t http_wxloc_post(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    if (!request_is_same_origin(req)) {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "forbidden");
+        return ESP_FAIL;
+    }
+    char q[384];
+    char val[128];
+    web_cmd_t c;
+    memset(&c, 0, sizeof(c));
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK ||
+        httpd_query_key_value(q, "do", val, sizeof(val)) != ESP_OK) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad query");
+        return ESP_FAIL;
+    }
+    if (strcmp(val, "auto") == 0) {
+        c.type = WEB_CMD_WX_AUTO;
+    } else if (strcmp(val, "set") == 0) {
+        char loc[128] = "";
+        if (httpd_query_key_value(q, "loc", loc, sizeof(loc)) == ESP_OK) {
+            url_decode(loc);
+        }
+        snprintf(c.s1, sizeof(c.s1), "%.*s", (int)sizeof(c.s1) - 1, loc);
+        c.type = WEB_CMD_WX_SET;
+    } else if (strcmp(val, "add") == 0) {
+        char loc[128] = "", nm[80] = "";
+        if (httpd_query_key_value(q, "loc", loc, sizeof(loc)) == ESP_OK) {
+            url_decode(loc);
+        }
+        if (httpd_query_key_value(q, "name", nm, sizeof(nm)) == ESP_OK) {
+            url_decode(nm);
+        }
+        snprintf(c.s1, sizeof(c.s1), "%.*s", (int)sizeof(c.s1) - 1, loc);
+        snprintf(c.s2, sizeof(c.s2), "%.*s", (int)sizeof(c.s2) - 1, nm);
+        c.type = WEB_CMD_WX_ADD;
+    } else if (strcmp(val, "del") == 0) {
+        char iv[16] = "";
+        if (httpd_query_key_value(q, "i", iv, sizeof(iv)) != ESP_OK ||
+            !parse_int(iv, &c.a) || c.a < 0 || c.a > 10) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad index");
+            return ESP_FAIL;
+        }
+        c.type = WEB_CMD_WX_DEL;
+    } else {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad do");
+        return ESP_FAIL;
+    }
+    if (!web_cmd_push(&c)) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "busy");
+        return ESP_FAIL;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
 /* ------------------------------------------------------------ /flash 파일 */
@@ -2617,8 +2791,22 @@ void http_start(void)
     httpd_register_uri_handler(s_http, &fs_mkdir);
     httpd_register_uri_handler(s_http, &docs);
     httpd_register_uri_handler(s_http, &radio);
+    httpd_uri_t wxloc_get = {
+        .uri = "/api/wxloc",
+        .method = HTTP_GET,
+        .handler = http_wxloc_get,
+        .user_ctx = NULL,
+    };
+    httpd_uri_t wxloc_post = {
+        .uri = "/api/wxloc",
+        .method = HTTP_POST,
+        .handler = http_wxloc_post,
+        .user_ctx = NULL,
+    };
     httpd_register_uri_handler(s_http, &status);
     httpd_register_uri_handler(s_http, &cmd);
+    httpd_register_uri_handler(s_http, &wxloc_get);
+    httpd_register_uri_handler(s_http, &wxloc_post);
     httpd_register_uri_handler(s_http, &wifi_api);
     httpd_register_uri_handler(s_http, &adc_api);
     httpd_register_uri_handler(s_http, &pcm_api);

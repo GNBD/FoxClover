@@ -123,7 +123,9 @@ typedef enum {
     /* FoxClover 2.2.3: Add-ons > Get Add-ons (catalog downloader screen) */
     HMI_ADDON_GET,
     /* FoxClover 2.2.5: non-fatal fullscreen error (add-on errors; radio keeps playing) */
-    HMI_ERROR
+    HMI_ERROR,
+    /* FoxClover 2.2.10: Hidden Menu easter egg (About screen x 7 clicks) */
+    HMI_HIDDEN
 } hmi_t;
 
 /* 퀵 메뉴 동작 */
@@ -141,6 +143,7 @@ typedef enum {
     WEB_CMD_TUNE_STEP,
     WEB_CMD_TUNE_FREQ,
     WEB_CMD_VOLUME,
+    WEB_CMD_BRIGHTNESS,
     WEB_CMD_BAND,
     WEB_CMD_MODE,
     WEB_CMD_PRESET_TUNE,
@@ -161,13 +164,18 @@ typedef enum {
     WEB_CMD_SETUP_FINISH,
     WEB_CMD_UI_EVENT,
     WEB_CMD_UI_RELOAD,
+    /* FoxClover 2.2.10: web System -> Settings weather location */
+    WEB_CMD_WX_AUTO,
+    WEB_CMD_WX_SET,
+    WEB_CMD_WX_ADD,
+    WEB_CMD_WX_DEL,
 } web_cmd_type_t;
 
 typedef struct {
     uint8_t type;
     int32_t a;
     int32_t b;
-    char    s1[33];
+    char    s1[49];
     char    s2[65];
 } web_cmd_t;
 
@@ -340,6 +348,8 @@ extern int32_t  s_pending_steps;
 extern uint32_t s_last_tune_ms;
 extern bool     s_freq_dirty;
 extern volatile bool s_main_redraw;   /* 원격 제어 후 메인 화면 전체 갱신 */
+extern bool s_fps_overlay;            /* 2.2.10: hidden menu FPS corner readout */
+extern char s_reset_reason[16];
 
 extern ats_state_t s_ats;
 extern uint32_t    s_ats_ms;
@@ -458,6 +468,7 @@ void open_splash_app(void);
 void open_splash_keypad(int welcome);
 void open_about(void);
 void about_page_move(int dir);
+bool about_press(void);       /* 2.2.10: short press counter -> hidden menu at 7 */
 void about_tick(uint32_t now);
 int  theme_count(void);
 const char *theme_name(int idx);

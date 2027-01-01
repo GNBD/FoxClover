@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.9-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.9"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.10-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.10"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-261231114415-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 261231114415">
+  <img src="https://img.shields.io/badge/Build-270101113317-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101113317">
 </p>
 
 <p align="center">
@@ -29,53 +29,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 이름이 왜 **FoxClover**냐고요? 그냥 여우랑 네잎클로버를 좋아해서예요.
 
-## 2.2.9 새 소식
-
-- **내부 UI 움직임을 더 매끄럽게 (최소 수술 변경, Animations 토글 존중)** — 메뉴 전환 슬라이드(`ANIM_TO_RADIO`, `ANIM_FORWARD`, `ANIM_BACK`)를 시간 기반으로 바꿨습니다. `anim_tick()`이 `esp_timer_get_time()`을 읽어 절대 경과 시간으로 위치를 계산하고(새 순수 헤더 `ui/ui_motion.h`의 `anim_time_t()` / `anim_ease()`), 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 씁니다. 프레임을 건너뛰거나 늦어도 애니메이션이 늘어지지 않고 마지막 프레임은 항상 정확히 `p = 1000`입니다. 프레임마다 실제로 바뀐 행만 표시하고(`ANIM_TO_RADIO`·`ANIM_FORWARD`는 `display_clear_dirty()` + `display_mark_dirty()` 스트립, 모든 행이 움직이는 `ANIM_BACK`은 전체 무효화), `anim_cancel()`은 슬라이드 오프셋·스트립 커서·표시 클립을 모두 되돌립니다. `main.c`는 `anim_busy()`인 동안에만 루프 지연을 1 ms로 줄입니다(유휴 주기·전력 동작은 그대로). Animations를 끄면 모든 전환이 즉시 전환입니다. 라디오 화면의 RSSI/SNR 막대에는 아주 작은 Q8 고정소수점 저역 통과(`int16_t` 2개, 4 B)를 둬 RSQ 샘플 사이에도 부드럽게 미끄러지고, 첫 샘플·밴드/주파수/모드 변경·RSQ 없음·Animations 꺼짐에서는 즉시 목표값으로 스냅해 동조가 굼뜨지 않습니다. 가벼운 `ui_dx_meter_tick()`이 표시 값이 바뀔 때만 미터 두 줄(y 120..139)만 다시 그립니다. 선택 커서·슬라이더 노브 미끄러짐과 카테고리 행 포커스 애니메이션은 의도적으로 넣지 않았습니다(그 화면들은 한 번 돌릴 때마다 행/페이지 전체를 다시 그려서 부분 미끄러짐은 깜빡임·잔상 위험이 있습니다).
-- **빌드 통계** — 빌드 `261231114415`; `foxclover.bin` 2,478,336 B(2.2.8 대비 +880 B), app0 여유 1,191,680 B(`0x122F00`); `.dram0.bss` 118,048 B(+40 B), `.dram0.data` 24,184 B(±0 B), `.rtc_noinit` 4 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v229.py`.
-
-## 2.2.8 새 소식
-
-- **클로버-여우 부팅 스플래시 60 fps 최적화 + 전파 아크 완전 페이드아웃** — 같은 1.62초 애니메이션을 이제 60 fps 슬롯(`CFOX_FPS 60`, `esp_timer_get_time()` 기준, 늦은 슬롯은 건너뜀, 버튼은 매 프레임 확인)으로 돌리고 기존 PSRAM 디스플레이 스프라이트(swap565)에 바로 그립니다. 매 프레임 54,400픽셀 전체를 `bg → fb` 복사 + 바이트 스왑 복사하던 경로가 사라졌습니다. 정지한 레이어는 배경 버퍼에 한 번만 굽습니다 — 45×45 잎 레이어는 505 ms부터 `(색, 알파)` 패치로, 줄기는 560 ms, 빌드 번호는 760 ms, 엠블럼(귀+잎+코어) 전체는 1220 ms, 워드마크는 1300 ms — 그리고 시간 t에 살아 있는 레이어의 dirty 사각형만 복사·드로잉·전송합니다(`display_mark_dirty()` + `display_flush()`, 화면의 평균 32 %만 전송). `fx_draw_arcs()`는 이제 픽셀마다 `atan2f`·`cosf`·`sinf`·`sqrtf`를 부르지 않고(행별 원호 셸 + `tan(반각)` 쐐기 판정, 스캔 창은 기존과 동일), 삼각형 SDF 가장자리 상수는 밖으로 빼고, 줄기는 픽셀당 `sqrtf` 한 번(제곱거리 최솟값), 픽셀별 나눗셈은 도형당 한 번의 역수 곱으로 바꿨고, 뜨거운 헬퍼는 강제 인라인했으며, 워드마크·빌드 번호는 같은 AA 폰트에서 한 번만 뽑아 둔 희소 글리프 캐시로 그립니다. **안쪽·바깥쪽 전파 아크 둘 다 `FX_T_ARC1`까지 완전히 0.0으로 사라집니다**(바깥쪽 `smoothstep(0,0.14,u) * (1 - smoothstep(0.42,0.98,u))`), 그래서 마지막 정지 화면은 남는 아크 없이 깔끔한 클로버-여우 엠블럼 + `FoxClover` 워드마크 + 빌드 번호입니다. 2.2.7 수식과의 픽셀 일치 검증: 98개 슬롯(533만 픽셀) 전부 차이 0, dirty 사각형 밖 쓰기 0. 실기 FPS는 시리얼 로그 `splash: cfox splash: <frames> frames in <ms> ms (<fps> fps)`로 바로 읽을 수 있습니다. 2.2.7 규칙(DBFM `ESP_RST_SW` + 원샷 스킵 토큰, 복구 메뉴, 그 밖의 동작)은 그대로입니다.
-- **빌드 통계** — 빌드 `261231112936`; `foxclover.bin` 2,477,456 B(2.2.7 대비 +7,264 B), app0 여유 1,192,560 B(`0x123270`); `.dram0.bss` 118,008 B(±0 B), `.dram0.data` 24,184 B(±0 B), `.rtc_noinit` 4 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v228.py`.
-
-## 2.2.7 새 소식
-
-- **DBFM 체인 부팅 스플래시 핫픽스** — DBFM(`ats-mini-dualboot`)은 `esp_restart()`로 FoxClover를 체인 부팅하기 때문에 정상 DBFM 부팅이 항상 `ESP_RST_SW`(3)로 들어오는데, 2.2.6이 이를 거부해 클로버-여우 스플래시가 안 떴습니다. 2.2.7은 `ESP_RST_SW`를 허용하고, 무조건 `SW` 거부 대신 **원샷 `RTC_NOINIT` 스킵 토큰**(`SPLASH_SKIP_MAGIC 0x4658534B`, RTC 슬로우 메모리 4 B, DRAM `.bss` 0 B)을 씁니다. `v2/main/`의 유일한 `esp_restart()` 호출 지점(공장초기화·복구 재부팅) 바로 앞에서 `splash_mark_skip_next_boot()`를 부르고, 첫 `splash_show()`가 토큰을 읽자마자 지웁니다. 그래서 정상 DBFM 부팅에서는 매번 클로버-여우 애니메이션이 나오고, 공장초기화 / 셋업 종료 / 복구 재부팅 / 크래시 덤프는 기존 워드마크 스플래시를 유지합니다. 오류 리셋 사유(`PANIC`, `INT_WDT`, `TASK_WDT`, `WDT`, `BROWNOUT`, `SDIO`, `USB`, `JTAG`, `EFUSE`, `PWR_GLITCH`, `CPU_LOCKUP`, `UNKNOWN`)는 모두 워드마크 스플래시입니다. `display_init()`의 PSRAM 스프라이트 생성도 다시 확인했고(스플래시 전에 생성 완료), `splash_fox.h`는 손대지 않았습니다.
-- **빌드 통계** — 빌드 `261231105957`; `foxclover.bin` 2,470,192 B(2.2.6 대비 +48 B), app0 여유 1,199,824 B(`0x124ED0`); `.dram0.bss` 118,008 B(±0 B), `.dram0.data` 24,184 B(±0 B), `.rtc_noinit` +4 B; `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v227.py`.
-
-## 2.2.6 새 소식
-
-- **클로버-여우 애니메이션 부팅 스플래시 (정상 콜드 부팅 전용)** — 약 1.6초짜리 320×170 애니메이션을 순수 안티에일리어싱 SDF 수식으로 그립니다. 네잎클로버가 시차를 두고 톡 터지듯 피어나고(`ease_out_back`, `#9CF5C2` 안쪽 하이라이트), 위쪽 잎 뒤에서 납작하고 넓은 라벤더 여우 귀가 솟아올라 작게 흔들리며, 좌우 대칭 전파 아크(안쪽 `#EEE4FF`, 바깥쪽 `#9CF5C2`)가 퍼지고, **`Fox`**(`#B698F8`) + **`Clover`**(`#37C978`) 두 색 워드마크가 살짝 올라오며 페이드 인(`DISPLAY_FONT_LARGE` 글리프), 맨 아래엔 차분한 빌드 번호(`y=152`). `esp_timer_get_time()` 기준 30 fps로 박자를 맞추고(늦은 프레임은 건너뛰어 부팅 시간을 늘이지 않음) 기존 PSRAM 디스플레이 스프라이트로 내보내며, 임시 PSRAM 버퍼 두 개는 스플래시가 끝나기 전에 해제합니다. `splash_policy.h`로 정상 부팅(`POWERON`, `EXT`, 슬립 타이머 `DEEPSLEEP`; 2.2.7은 DBFM의 `SW` 체인 부팅도 원샷 스킵 토큰과 함께 허용)에만 띄우고, 패닉/워치독/브라운아웃/SDIO/USB/복구/공장초기화/셋업 종료/크래시 덤프 재시작은 모두 기존 워드마크 와이프 스플래시를 씁니다. 애니메이션 중 엔코더를 눌러도 `RECOVERY` 메뉴가 그대로 열립니다.
-- **Weather `LOCATIONS` 페이지 이탈 수정** — 4번째 페이지에서 엔코더가 목록 안만 맴돌던 문제를 고쳤습니다. 마지막 행에서 더 돌리면 `NOW`로, 첫 행에서 뒤로 돌리면 `SPACE / DX`로 나가며(우주날씨 갱신도 다시 요청), `SPACE / DX`에서 진입하면 0번 행부터, `NOW`에서 진입하면 저장 도시의 마지막 행이 보이도록 스크롤된 상태로 시작합니다. 저장 도시 0·1·10개 모두 동일(`weather_nav.h`).
-- **Web Login 기본 계정 안내** — System 탭의 **Require login** 스위치 바로 아래에 작은 회색 글씨로 `Default: admin / 12345678` 안내를 추가했습니다(정적 텍스트, RAM 0 B, 좁은 모바일 폭에서도 줄바꿈).
-- **빌드 통계** — 빌드 `261231104214`; `foxclover.bin` 2,470,144 B(2.2.5 대비 +6,864 B), app0 여유 1,199,872 B(`0x124F00`); `.dram0.bss` 118,008 B(+16 B), `.dram0.data` 24,184 B(±0 B); `sdkconfig` 변경 없음; Secure Boot / Flash Encryption / eFuse 꺼짐; `LUA_32BITS=1`; 새 호스트 테스트 `test_v226.py`.
-
-## 2.2.5 새 소식
-
-- **웹 UI (펌웨어 내장)** — Radio 탭에 밴드 칩 버튼 14개(`/api/cmd?band=0..13`, `/api/status` 의 `bands` 로 그리고 현재 밴드 강조)를 추가했고, System 탭의 **Require login** 스위치는 페이지를 새로 고쳐도 저장된 상태(`/api/status` 의 `web_auth`)를 그대로 보여 줍니다.
-- **비치명 전체 화면 오류(`HMI_ERROR`)** — 오류로 끝난 애드온이 39자에서 잘리는 0.6초 토스트로 사라지지 않습니다. 라디오 소리는 그대로 나오고, 검은 배경·빨간 머리글의 전체 화면 오류가 메시지 전체(최대 160 B, 6줄 줄바꿈)를 보여 주며 새 버튼 입력으로만 닫힙니다. 부팅 크래시 보고 화면은 그대로입니다.
-- **애드온별 격리 저장소 (`mr.store_get` / `mr.store_set`)** — Root 없이 문자열·숫자·불리언(값 `nil` 은 삭제)을 `/flash/addons/.data/<파일명>.kv` 에 보관합니다. 애드온당 4096 B, 키 32 B, 값 256 B. 실행 중에는 PSRAM 에만 두고, 바뀐 게 있을 때만 종료 시 한 번 플래시에 씁니다.
-- **화면 명령 큐·동기 flush** — 큐를 512 → 2048 명령, 8,192 → 16,384 글자(둘 다 PSRAM)로 키웠고, `mr.disp_dropped()` 와 `mr.flush(true)`(패널 전송 완료까지 최대 150 ms 대기)를 추가했습니다.
-- **오디오 스트림 안전성** — `audio_stream.c` 가 8 KiB 스택 위에 9,216 B `int32 tmp[]` 를 잡던 문제와 스테레오에서 샘플이 깨지던 문제를 고쳐 `pcm[]` 안에서 제자리로 볼륨을 곱합니다. `mr.i2s_setup` 은 Root 전용이 됐습니다.
-- **Weather 4페이지** — `NOW`(아이콘·현재 기온·`FEELS`/`HUM`/`WND`/`hPa` 카드·`PM2.5 est`/`PM10 est`), `7-DAY`(강수확률 %), `SPACE / DX`(캐시된 SFI·Kp·R·S·G), `LOCATIONS`(위치 설정이 비어 있거나 `AUTO` 면 배경에서 키 없는 IP 자동 위치 감지, 새 NVS 키 `wxlist` 에 최대 10곳 저장, 오프라인 시 서울 기본값; 저장해 둔 `weather_location` 은 덮어쓰지 않음). `mr.get_location()` 과 `Where?` 는 해석된 지명(`Korea, Busan` 형식)을 보여 줍니다.
-- **`Where?` 개편** — 전폭 308×104 지도와 2줄 정보 바: 방송국 이름 + km/BRG, `RX Country, City > TX Country, Place`(RODATA ITU→국가 표), 자리가 되면 SFI/Kp.
-- **Quick 메뉴 `Seek`** — 12번째 항목(비트 11). 기존 11개 전부 켬(`0x07FF`)은 `0x0FFF` 로 자동 이전되고 일부만 켠 마스크는 그대로입니다.
-- **문서** — `v2/docs/lua-api.md` 와 애드온 가이드에 새 API, Lua 5.4.7 `LUA_32BITS=1` 수학 함수 주의(`math.atan2` 대신 `math.atan(y, x)`, `pow`/`cosh`/`sinh`/`tanh` 없음), `mr.millis()` 로 만드는 350 ms 더블 클릭 예제(네이티브 `double` 없음, 클릭 즉시 반응 유지)를 추가했습니다.
-
-## 2.2.4 새 소식
-
-- **Wi-Fi 연결 대기 수정 (치명)** — Get Add-ons, `-- @wifi` 애드온, `mr.wifi_on()` 이 연결 직후 ~20 ms 만에 지워지는 일회성 got-ip 토스트 플래그를 보지 않고 실제 STA 연결 상태(`s_sta_connected`)를 기다립니다. 연결 직후 바로 타임아웃되던 다운로드·애드온 네트워크 호출이 정상 동작합니다.
-- **Get Add-ons 안정화** — 저장 목록이 비어 있어도 단독 설정 SSID 를 버리지 않습니다. Get Add-ons 화면에서 올린 Wi-Fi STA 는 목록 탐색과 여러 항목 설치 동안 유지되고 화면을 나갈 때만 꺼지며, 같은 오류 문구가 두 번 속겨 찍히지 않습니다.
-- **신뢰 목록 보강** — 사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않고(내장 원본과 바이트 단위로 같은 파일만 등록), `.trust` 처리 함수는 PSRAM 버퍼·명시적 NUL 종결·범위 검사를 씁니다.
-- **새 기능 없음**: 2.2.3 애드온 점검에서 나온 버그 5건만 수술적으로 수정했습니다. `.bss` 내부 RAM 증가 0 B, `sdkconfig` 변경 없음.
-
-## 2.2.3 새 소식
-
-- **내장 Fox 애드온 6종** — 예전 시작용 스크립트 3개를 `fox_morse.lua`, `fox_clover_catch.lua`, `fox_breaker.lua`, `fox_snake.lua`, `fox_weather_dx.lua`(`mr.get_location()` 사용, 미설정 시 중립 서울 기본값), `fox_spectrum.lua`(아날로그 바늘 `METER` 페이지 포함)로 교체했습니다. 플래시에 상수로 들어 있어 내부 RAM 추가 0 B이고, 첫 부팅 때 `/flash/addons/` 에 설치되어 `.trust` 에 CRC 가 등록됩니다. 기존 사용자 `.lua` 파일은 그대로 둡니다.
-- **Get Add-ons (Settings ▸ Add-ons ▸ Get Add-ons)** — 공식 애드온 카탈로그(`example-addons/index.json`)를 목록으로 보여 주고, 항목을 누르면 설치합니다. 다운로드는 네이티브 C 만 수행하고(Lua 는 `/flash` 읽기 전용 유지), 허용 주소는 `raw.githubusercontent.com/GNBD/FoxClover/...` 한 곳뿐입니다. ESP-IDF 인증서 번들 TLS, 카탈로그 32 KiB / 스크립트 128 KiB 상한, 파일 크기·SHA-256 검증, 임시 파일 + rename 원자적 설치, `.trust` CRC 등록을 거치며 **받은 스크립트를 자동 실행하지 않습니다**. `Installed` 상태 표시, Wi-Fi 가 꺼져 있으면 저장된 AP 로 잠시 연결했다가 끝나면 되돌립니다.
-- **애드온 안정성 점검** — 애드온 엔진·Lua `mr` API·새 다운로더의 모든 PSRAM 버퍼를 성공·HTTP 오류·크기/SHA 불일치·메모리 부족·취소 경로에서 해제합니다. 최상위 `mr.exit()` 가 뒤이어 `main()` 을 부르던 문제를 고쳤고, 오류 화면은 버튼을 눌러야 닫힙니다. 새 화면 문구는 KO / RU / DE / PT 로 번역했습니다.
-- **문서·테스트** — `v2/docs/lua-api.md` 에 내장 6종·Get Add-ons 를 반영하고, 새 호스트 테스트 `test_v223.py`(주소·파일명 허용 목록, SHA-256 일치 및 1비트 변조 거부, 실제 `index.json` 10개 항목 해시 대조, 내장 애드온 동일성·Lua 문법·모의 QoS, 언어 표 위생)를 추가했습니다.
+> **버전 기록:** 모든 릴리스의 전체 노트는 [`CHANGELOG.md`](CHANGELOG.md), 다운로드는 [GitHub Releases](https://github.com/GNBD/FoxClover/releases)에 있습니다.
 
 ## 화면 갤러리
 
@@ -305,13 +259,14 @@ python3 v2/test/host/test_v226.py
 python3 v2/test/host/test_v227.py
 python3 v2/test/host/test_v228.py
 python3 v2/test/host/test_v229.py
+python3 v2/test/host/test_v2210.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.9 |
+| `main` | FoxClover 2.2.10 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |
@@ -325,4 +280,4 @@ FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GN
 
 **MIT License · Copyright (c) miniradio Contributors & FoxClover**
 
-감사합니다: `miniradio` 기여자들, **EiBi**(단파 방송 시간표), **NOAA SWPC**(우주 날씨), **Open-Meteo**(날씨 · 대기질), **LovyanGFX**, **Lua**.
+감사합니다: `miniradio` 기여자들, **EiBi**(단파 방송 시간표), **NOAA SWPC**(우주 날씨), **Open-Meteo**(날씨 · 대기질), **LovyanGFX**, **Lua**, **Galmuri**(Lee Minseo, SIL OFL 1.1), **Noto Sans CJK**(SIL OFL 1.1) 폰트.

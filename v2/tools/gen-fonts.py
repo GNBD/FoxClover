@@ -19,11 +19,16 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 # name, pixel size, line_h, ascent, cap_h(source 'H'), codepoint ranges
+# FoxClover 2.2.10: added the six Turkish letters ğ/Ğ (U+011E/011F),
+# İ/ı (U+0130/0131) and ş/Ş (U+015E/015F) to every size (ranges ascending
+# so the binary search in aa_lookup() stays valid).
+RANGES = [(0x20, 0x7E), (0xA0, 0xFF),
+          (0x011E, 0x011F), (0x0130, 0x0131), (0x015E, 0x015F)]
 FONTS = [
-    ("tiny",  10, 10, 8,  7, [(0x20, 0x7E), (0xA0, 0xFF)]),
-    ("small", 16, 16, 12, 12, [(0x20, 0x7E), (0xA0, 0xFF)]),
-    ("large", 34, 32, 24, 23, [(0x20, 0x7E), (0xA0, 0xFF)]),
-    ("hero",  68, 56, 49, 47, [(0x20, 0x7E), (0xA0, 0xFF)]),
+    ("tiny",  10, 10, 8,  7, RANGES),
+    ("small", 16, 16, 12, 12, RANGES),
+    ("large", 34, 32, 24, 23, RANGES),
+    ("hero",  68, 56, 49, 47, RANGES),
 ]
 
 

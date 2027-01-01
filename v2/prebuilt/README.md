@@ -1,4 +1,4 @@
-# FoxClover 2.2.9 — prebuilt images
+# FoxClover 2.2.10 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,22 +6,74 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,543,872 | `7c38cecb36546554921864520a044c6ce2b24a38daa6e428814e6889ab48fcd0` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,478,336 | `016a79590859e5622ced76cf2b0fb699ece0c7ac7d71efb6a547ec0ed5ddce29` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,793,040 | `8a6ec4cfad3b41c7456b3b56a896fe01508aeb4ee35e47986b0bd9e5beeb3acd` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,727,504 | `bde30475085facb71e8288ed70c082365a2290f536fdebbf08e0f8b80b8d438f` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.9` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.9"`). Build number embedded in
-this image: `261231114415` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 1,191,680 B
-(`0x122F00`)** — 880 B less than 2.2.8. `sdkconfig` unchanged
+App version: `2.2.10` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.10"`). Build number embedded in
+this image: `270101113317` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 942,512 B
+(`0xE61B0`)** — 249,168 B more than 2.2.9. `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
-from `bootloader.bin`, `partition-table.bin` and `foxclover.bin` at `0x10000`
-(gaps filled with `0xFF`).
+from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
+and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.9](https://github.com/GNBD/FoxClover/releases/tag/v2.2.9)
+**GitHub Release:** [FoxClover v2.2.10](https://github.com/GNBD/FoxClover/releases/tag/v2.2.10)
+
+## FoxClover 2.2.10 changes
+
+* **Weather 6 pages, theme-linked** — `NOW` (animated sky strip y=18..80 at
+  60 fps with dirty-rect redraw + PSRAM gradient cache: 15 stars, crescent
+  moon, ~10 s shooting star, sun, drifting clouds, rain + lightning, snow,
+  fog; city, hero temp, H/L, feels; `HOURLY` 8 slots; `FINE DUST` / `WIND` /
+  `HUMIDITY` tiles), `7-DAY` (blue -> orange temperature-range gradient bars
+  + rain %), `DETAILS` (2x3 cards: feels, fine dust PM2.5/PM10/US AQI,
+  wind/gust, humidity/dew, visibility/cloud, pressure trend/UV/rain),
+  `SUN & SPACE` (sunrise -> sunset arc with current dot, Kp, F10.7, NOAA
+  R/S/G, solar wind speed Bt/Bz), `HF BANDS NOW` (MUF/LUF + 160m..10m 5-bar
+  signal strip + one-line verdict), `LOCATIONS` (rows start at y=35, h=17
+  stride 19 — no title/divider overlap). Open-Meteo query extended (hourly,
+  sunrise/sunset, wind direction/gusts, visibility, cloud, dew point,
+  precipitation, UV, is_day); `WX_BUF` 24 KiB PSRAM. US AQI parsed from the
+  existing air-quality request; neutral Seoul fallback kept.
+* **Web UI `System -> Settings` weather location** — inline card injected from
+  `web.c` (`web_ui.h` untouched): AUTO (IP) toggle, city / `lat,lon` input,
+  saved list (`wxlist`, max 10) Use / Delete via `GET/POST /api/wxloc`.
+* **Tiny Korean + multilingual fonts** — `Galmuri9` 10x10 1bpp table for the
+  2,350 common KS X 1001 syllables (`kr10.bin`; rare Hangul falls back to
+  contrast-boosted `kr16.bin`); Turkish `g/G/s/S/i/I` with accents added to
+  all AA sizes; Japanese kana + 2,136 joyo kanji + 3,500 Simplified common
+  hanzi deduplicated into one 16x16 table (`cjk16.bin`, 4,565 glyphs).
+  OFL license files included (`OFL-Galmuri.txt`, `OFL-NotoCJK.txt`).
+* **New Lua APIs** — `mr.get_palette()`, `mr.json_decode(str)` (16 KiB /
+  depth 16, pcall-safe), `mr.http_post(url, body[, content_type])` (8 KiB
+  body cap, 10 s timeout, 3 redirects, abort on exit),
+  `mr.bitmap(x,y,w,h,data[,fg[,bg]])` (1-bit sprite in one display command).
+  `mr.http_get()` also ends cleanly with `E_EXIT` when the user leaves.
+* **Add-on limits & pacing** — script cap 128 KiB -> 512 KiB (allocated at the
+  real file size from PSRAM, clean `E_NOMEM` when short), Lua heap 1 -> 2 MiB,
+  add-on input loop paced to a stable 30 fps cap.
+* **Themed non-fatal error screen (`HMI_ERROR`)** — 4-theme palette, circular
+  `!` icon, polite two-line message, Lua error split into Where (file + line)
+  / Code / Message, 10 px footer hint.
+* **Hidden About menu** — 7 short presses on About opens 5 safe tools: live
+  diagnostics (PSRAM/DRAM, uptime, reset reason, dropped display cmds, chip
+  temp), replay the 60 fps splash, preview the themed error screen, FPS
+  overlay toggle, fire one weather shooting star.
+* **Web/app -> radio sync & pill overlay** — web `/api/cmd?volume=`, `band=`
+  and new `brightness=` update the radio screen immediately; volume and
+  brightness show the top-pill overlay (slider knob removed) and restore the
+  screen beneath afterwards.
+* **Cleanup** — dead `.exlu` legacy removed; release notes split out of the
+  README into the root `CHANGELOG.md`.
+* **Build stats** — build `270101113317`; `foxclover.bin` 2,727,504 B
+  (+249,168 B vs 2.2.9), app0 free 942,512 B (`0xE61B0`); `.dram0.bss`
+  119,120 B (+1,072 B), `.dram0.data` 24,216 B (+32 B), `.rtc_noinit` 4 B
+  (±0 B); `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off;
+  `LUA_32BITS=1`; new host suite `test_v2210.py`.
 
 ## FoxClover 2.2.9 changes
 

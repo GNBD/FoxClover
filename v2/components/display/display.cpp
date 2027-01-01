@@ -253,6 +253,8 @@ static int16_t   s_w, s_h;
 /* clip rectangle for direct sprite writes (mirrors canvas()->setClipRect) */
 static int16_t   s_clip_l = 0, s_clip_t = 0, s_clip_r = 0, s_clip_b = 0;
 static uint16_t *s_pixbuf = nullptr;   /* sprite pixel buffer fast path */
+/* 2.2.10: alpha-only text mode (display_draw_text_alpha) */
+static bool      s_text_alpha_only = false;
 
 /* --------------------------------------------------------------------------
  * 소유 태스크 + 지연 그리기 큐
@@ -282,6 +284,7 @@ typedef enum {
     DOP_SET_CLIP,
     DOP_CLEAR_CLIP,
     DOP_SCROLL_RECT,
+    DOP_BITMAP,
 } display_op_t;
 
 typedef struct {
@@ -304,6 +307,8 @@ typedef struct {
 /* FoxClover 2.2.5: 512 -> 2048 cmds, 8192 -> 16384 chars (both PSRAM only). */
 #define DISPLAY_CMD_MAX   2048
 #define DISPLAY_TEXT_MAX  16384
+/* 2.2.10: 1-bit bitmap bytes queued for mr.bitmap() (PSRAM only). */
+#define DISPLAY_BMP_MAX   16384
 
 static TaskHandle_t       s_owner;
 static SemaphoreHandle_t  s_cmd_mtx;
@@ -315,6 +320,8 @@ static display_cmd_t     *s_cmd;
 static int                s_cmd_head, s_cmd_tail;
 static char              *s_text;
 static uint16_t           s_text_len;
+static uint8_t           *s_bmp;
+static uint16_t           s_bmp_len;
 static bool               s_in_drain;
 static uint32_t           s_cmd_dropped;
 /* 2.2.5: sync flush sequence (DOP_FLUSH with seq > 0). The owner task stores
@@ -411,6 +418,7 @@ int display_drain_deferred(void)
         if (s_cmd_tail >= s_cmd_head) {
             /* 큐가 비면 문자열 버퍼도 되감는다 */
             s_text_len = 0;
+            s_bmp_len = 0;
             s_cmd_tail = 0;
             s_cmd_head = 0;
             xSemaphoreGive(s_cmd_mtx);
@@ -465,6 +473,12 @@ int display_drain_deferred(void)
         case DOP_SCROLL_RECT:
             display_scroll_rect(c.x, c.y, c.w, c.h, (int16_t)c.c2,
                                 (int16_t)c.aux, c.c1);
+            break;
+        case DOP_BITMAP:
+            if (s_bmp && (size_t)c.toff + (size_t)c.tlen <= DISPLAY_BMP_MAX) {
+                display_draw_bitmap_1bpp(c.x, c.y, c.w, c.h,
+                                         &s_bmp[c.toff], c.c1, c.c2);
+            }
             break;
         case DOP_FLUSH:
             display_flush();
@@ -721,6 +735,14 @@ esp_err_t display_init(const display_config_t *cfg)
         if (!s_text) {
             ESP_LOGW(TAG, "text buffer PSRAM alloc failed, internal fallback");
             s_text = (char *)malloc(DISPLAY_TEXT_MAX);
+        }
+    }
+    if (!s_bmp) {
+        s_bmp = (uint8_t *)heap_caps_malloc(DISPLAY_BMP_MAX,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_bmp) {
+            ESP_LOGW(TAG, "bmp buffer PSRAM alloc failed, internal fallback");
+            s_bmp = (uint8_t *)malloc(DISPLAY_BMP_MAX);
         }
     }
     ESP_LOGI(TAG, "deferred queue %d cmds / %d chars (%s)", DISPLAY_CMD_MAX,
@@ -1202,6 +1224,71 @@ static inline void aa_putpixel(int x, int y, uint16_t color)
     }
 }
 
+esp_err_t display_draw_bitmap_1bpp(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                                   const uint8_t *data, uint16_t fg, uint16_t bg)
+{
+    ESP_RETURN_ON_FALSE(s_inited, ESP_ERR_INVALID_STATE, TAG, "not init");
+    ESP_RETURN_ON_FALSE(data && w && h, ESP_ERR_INVALID_ARG, TAG, "bad bitmap");
+    const size_t rb = ((size_t)w + 7u) / 8u;
+    size_t need = rb * (size_t)h;
+    if (!display_owner_is_current()) {
+        if (!s_cmd_mtx || !s_cmd || !s_bmp) {
+            return ESP_ERR_INVALID_STATE;
+        }
+        xSemaphoreTake(s_cmd_mtx, portMAX_DELAY);
+        if (s_cmd_head - s_cmd_tail >= DISPLAY_CMD_MAX ||
+            (size_t)s_bmp_len + need > DISPLAY_BMP_MAX) {
+            ++s_cmd_dropped;
+            xSemaphoreGive(s_cmd_mtx);
+            return ESP_ERR_NO_MEM;
+        }
+        memcpy(&s_bmp[s_bmp_len], data, need);
+        display_cmd_t *d = &s_cmd[s_cmd_head % DISPLAY_CMD_MAX];
+        memset(d, 0, sizeof(*d));
+        d->op = DOP_BITMAP;
+        d->x = x;
+        d->y = y;
+        d->w = w;
+        d->h = h;
+        d->c1 = fg;
+        d->c2 = bg;
+        d->toff = s_bmp_len;
+        d->tlen = (uint16_t)need;
+        s_bmp_len = (uint16_t)(s_bmp_len + need);
+        ++s_cmd_head;
+        xSemaphoreGive(s_cmd_mtx);
+        return ESP_OK;
+    }
+    for (uint16_t gy = 0; gy < h; ++gy) {
+        const uint8_t *row = data + (size_t)gy * rb;
+        for (uint16_t gx = 0; gx < w; ++gx) {
+            bool on = ((row[gx >> 3] >> (7 - (gx & 7))) & 1u) != 0;
+            aa_putpixel((int)x + (int)gx, (int)y + (int)gy, on ? fg : bg);
+        }
+    }
+    display_mark_dirty(x, y, w, h);
+    return ESP_OK;
+}
+
+/* Alpha-only pixel: skip a==0, blend onto the existing sprite pixel. */
+static inline void aa_putpixel_blend(int x, int y, uint16_t fg, unsigned a)
+{
+    if (a == 0 || x < s_clip_l || x >= s_clip_r || y < s_clip_t ||
+        y >= s_clip_b) {
+        return;
+    }
+    if (a >= 15) {
+        aa_putpixel(x, y, fg);
+        return;
+    }
+    if (s_pixbuf) {
+        uint16_t cur = __builtin_bswap16(s_pixbuf[y * s_w + x]);
+        s_pixbuf[y * s_w + x] = sprite_raw(blend565(cur, fg, a));
+    } else {
+        canvas()->drawPixel(x, y, fg);
+    }
+}
+
 static uint16_t aa_glyph_adv(const aafont_t *f, uint32_t cp)
 {
     const aaglyph_t *g = aa_lookup(f, cp);
@@ -1224,14 +1311,49 @@ static uint16_t aa_text_width(const aafont_t *f, const char *text)
     return w;
 }
 
-/* 16x16 1bpp wide cell resampled (bilinear) to cell x cell, alpha blended */
+/* Crisp 1bpp cell: each source pixel becomes exactly one fg/bg pixel. */
+static void aa_draw_1bpp(int x, int y, int w, int h, const uint8_t *g,
+                         uint16_t fg, uint16_t bg)
+{
+    for (int dy = 0; dy < h; ++dy) {
+        uint16_t row = (uint16_t)((g[dy * 2] << 8) | g[dy * 2 + 1]);
+        for (int dx = 0; dx < w; ++dx) {
+            bool on = ((row >> (15 - dx)) & 1u) != 0;
+            if (!on && s_text_alpha_only) {
+                continue;
+            }
+            aa_putpixel(x + dx, y + dy, on ? fg : bg);
+        }
+    }
+}
+
+/* 16x16 1bpp wide cell resampled (bilinear) to cell x cell, alpha blended.
+   FoxClover 2.2.10: TINY (10 px) Hangul comes from the native 10x10 Galmuri9
+   table (kr10) instead of shrinking kr16; rare syllables still fall back to
+   kr16 with contrast enhancement. Kana / joyo kanji / Simplified Chinese come
+   from the deduplicated cjk16 table (exact 1:1 at 16 px, resampled larger). */
 static void aa_draw_cell(int x, int y, int cell, uint32_t cp,
                          uint16_t fg, uint16_t bg)
 {
     if (cell <= 0) {
         return;
     }
-    const uint8_t *g = krfont16_glyph(cp);
+    bool tiny_kr = false;
+    const uint8_t *g = NULL;
+    if (cell == KRFONT10_W) {
+        g = kr10_glyph(cp);
+        if (g) {
+            aa_draw_1bpp(x, y, KRFONT10_W, KRFONT10_H, g, fg, bg);
+            return;
+        }
+    }
+    g = krfont16_glyph(cp);
+    if (g) {
+        tiny_kr = (cell <= 10);
+    }
+    if (!g) {
+        g = cjk16_glyph(cp);
+    }
     if (!g) {
         g = cyrfont16_glyph(cp);
     }
@@ -1246,6 +1368,12 @@ static void aa_draw_cell(int x, int y, int cell, uint32_t cp,
         }
         return;
     }
+    if (cell == 16) {
+        /* 1:1 crisp cell (kr16 / cjk16 share the 16x16, 32-byte layout) */
+        aa_draw_1bpp(x, y, 16, 16, g, fg, bg);
+        return;
+    }
+    /* resample 16x16 -> cell x cell (bilinear, contrast-boosted for tiny) */
     for (int dy = 0; dy < cell; ++dy) {
         int fy = ((dy * 2 + 1) * 16 * 256) / (cell * 2) - 128;
         int y0 = fy >> 8;
@@ -1274,18 +1402,27 @@ static void aa_draw_cell(int x, int y, int cell, uint32_t cp,
                       b01 * (256 - wx) * wy +
                       b11 * wx * wy;              /* 0..65536 */
             unsigned a = (unsigned)((acc * 15 + 32768) >> 16);
+            if (tiny_kr) {
+                a = (a * 3u) / 2u;      /* 2.2.10: contrast boost for rare Hangul */
+            }
             if (a > 15) {
                 a = 15;
             }
-            uint16_t col;
-            if (a == 0) {
-                col = bg;
-            } else if (a == 15) {
-                col = fg;
+            if (s_text_alpha_only) {
+                if (a > 0) {
+                    aa_putpixel_blend(x + dx, y + dy, fg, a);
+                }
             } else {
-                col = blend565(bg, fg, a);
+                uint16_t col;
+                if (a == 0) {
+                    col = bg;
+                } else if (a == 15) {
+                    col = fg;
+                } else {
+                    col = blend565(bg, fg, a);
+                }
+                aa_putpixel(x + dx, y + dy, col);
             }
-            aa_putpixel(x + dx, y + dy, col);
         }
     }
 }
@@ -1311,7 +1448,15 @@ static void aa_draw_glyph(const aafont_t *f, int pen, int ty, int baseline,
             uint8_t byte = row[gx >> 1];
             unsigned a = (gx & 1) ? (byte & 0x0F) : (byte >> 4);
             int px = left + gx * scale;
-            if (scale == 1) {
+            if (s_text_alpha_only) {
+                if (a > 0) {
+                    for (int sy = 0; sy < scale; ++sy) {
+                        for (int sx = 0; sx < scale; ++sx) {
+                            aa_putpixel_blend(px + sx, py + sy, fg, a);
+                        }
+                    }
+                }
+            } else if (scale == 1) {
                 bool in_box = (px >= pen && px < adv_end &&
                                py >= ty && py < line_bot);
                 if (a == 0) {
@@ -1418,6 +1563,26 @@ uint16_t display_draw_text(int16_t x, int16_t y, const char *text,
     int tx = 0, ty = 0;
     aa_datum_box(x, y, w, f->line_h, datum, &tx, &ty);
     aa_draw_run(tx, ty, text, f, fg, bg, 1);
+    display_mark_dirty((int16_t)tx, (int16_t)(ty - 2),
+                       (uint16_t)((w > 0) ? w : 1),
+                       (uint16_t)(f->line_h + 4));
+    return w;
+}
+
+uint16_t display_draw_text_alpha(int16_t x, int16_t y, const char *text,
+                                 display_font_t font, uint16_t fg,
+                                 display_datum_t datum)
+{
+    if (!text || !*text || !s_inited || !display_owner_is_current()) {
+        return 0;
+    }
+    const aafont_t *f = aa_font_of(font);
+    uint16_t w = aa_text_width(f, text);
+    int tx = 0, ty = 0;
+    aa_datum_box(x, y, w, f->line_h, datum, &tx, &ty);
+    s_text_alpha_only = true;
+    aa_draw_run(tx, ty, text, f, fg, 0, 1);
+    s_text_alpha_only = false;
     display_mark_dirty((int16_t)tx, (int16_t)(ty - 2),
                        (uint16_t)((w > 0) ? w : 1),
                        (uint16_t)(f->line_h + 4));

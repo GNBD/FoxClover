@@ -49,6 +49,13 @@
 
 bool s_anim_on = true;
 
+/* 2.2.10: top pill overlay state (see pill_overlay_show) */
+static uint16_t *s_pill_snap;
+static bool      s_pill_on;
+static uint32_t  s_pill_ms;
+static int       s_pill_hmi = -1;
+
+
 enum {
     SH_OPT = 0,   /* 옵션 목록 열기 (page, arg) */
     SH_VOL,       /* 볼륨 슬라이더 */
@@ -1001,6 +1008,7 @@ static void shell_draw_body(bool clear_bg, int dx)
 void shell_redraw(void)
 {
     anim_cancel();
+    s_pill_on = false;
     shell_draw_body(true, 0);
 }
 
@@ -1351,11 +1359,7 @@ static void top_pill_slider(int icon, const char *label, const char *value,
                                 (uint16_t)fw, (uint16_t)(th - 4), 1,
                                 UI_ACC);
     }
-    int kx = tx + 2 + fw - 7;
-    if (kx < tx - 4) { kx = tx - 4; }
-    if (kx > tx + tw - 10) { kx = tx + tw - 10; }
-    display_fill_round_rect((int16_t)kx, (int16_t)(y + 6), 16, 16, 8,
-                            UI_FG);
+    /* 2.2.10: the round 16x16 knob was removed — clean bar + number only. */
 
     display_draw_text((int16_t)(x + w - 14), (int16_t)(y + 5), value,
                       DISPLAY_FONT_SMALL, dim ? UI_MUTED : UI_FG, fill,
@@ -1389,6 +1393,109 @@ void slider_bright_draw(void)
         snprintf(buf, sizeof(buf), "%d%%", lv);
         top_pill_slider(3, "BRT", buf, lv, 100, false);
     }
+}
+
+/* ------------------------------------------------- 2.2.10 상단 바 오버레이
+ * Web/app/BLE volume or brightness changes show the same top pill on top of
+ * whatever screen is currently up (except boot splash, fatal error, Lua
+ * add-on or the dedicated slider screens). Before drawing, the 25-row strip
+ * (y 17..41) is snapshotted from the PSRAM sprite; when the 1.8 s timer runs
+ * out the strip is put back byte-for-byte. Only stored when needed. */
+#define PILL_SNAP_Y 17
+#define PILL_SNAP_H (CHIP_H + 2)
+#define PILL_SHOW_MS 1800u
+
+
+bool ui_pill_active(void)
+{
+    return s_pill_on;
+}
+
+static void pill_overlay_show(int icon, const char *label, const char *value,
+                              int level, int max_level, bool dim)
+{
+    if (s_boot_splash || s_hmi == HMI_ERROR || s_hmi == HMI_LUA ||
+        s_hmi == HMI_VOL || s_hmi == HMI_BRT) {
+        return;
+    }
+    uint16_t *sb = display_sprite_words();
+    if (!sb) {
+        return;
+    }
+    if (!s_pill_snap) {
+        s_pill_snap = (uint16_t *)heap_caps_malloc(
+            (size_t)UI_W * PILL_SNAP_H * 2u, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_pill_snap) {
+            return;
+        }
+    }
+    if (!s_pill_on) {
+        for (int i = 0; i < PILL_SNAP_H; ++i) {
+            memcpy(s_pill_snap + (size_t)i * UI_W,
+                   sb + (size_t)(PILL_SNAP_Y + i) * UI_W,
+                   (size_t)UI_W * 2u);
+        }
+        s_pill_on = true;
+    }
+    s_pill_hmi = (int)s_hmi;
+    top_pill_slider(icon, label, value, level, max_level, dim);
+    display_flush();
+    s_pill_ms = now_ms();
+}
+
+void ui_pill_show_volume(int level)
+{
+    int v = level;
+    if (v < 0) { v = 0; }
+    if (v > 63) { v = 63; }
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%d", v);
+    pill_overlay_show(2, "VOL", buf, v, 63, false);
+}
+
+void ui_pill_show_bright(int level, bool auto_mode)
+{
+    int lv = level;
+    if (lv < 1) { lv = 1; }
+    if (lv > 100) { lv = 100; }
+    char buf[8];
+    if (auto_mode) {
+        snprintf(buf, sizeof(buf), "AUTO");
+        pill_overlay_show(3, "BRT", buf, lv, 100, true);
+    } else {
+        snprintf(buf, sizeof(buf), "%d%%", lv);
+        pill_overlay_show(3, "BRT", buf, lv, 100, false);
+    }
+}
+
+void ui_pill_tick(uint32_t now)
+{
+    if (!s_pill_on) {
+        return;
+    }
+    if ((uint32_t)(now - s_pill_ms) < PILL_SHOW_MS) {
+        return;
+    }
+    s_pill_on = false;
+    if ((int)s_hmi != s_pill_hmi) {
+        return;                 /* screen changed under the pill: leave it */
+    }
+    uint16_t *sb = display_sprite_words();
+    if (sb && s_pill_snap) {
+        for (int i = 0; i < PILL_SNAP_H; ++i) {
+            memcpy(sb + (size_t)(PILL_SNAP_Y + i) * UI_W,
+                   s_pill_snap + (size_t)i * UI_W,
+                   (size_t)UI_W * 2u);
+        }
+        display_mark_dirty(0, PILL_SNAP_Y, UI_W, PILL_SNAP_H);
+    }
+    /* Refresh live values that changed while the pill covered the row. */
+    if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+        ui_draw_status(&s_ui);
+    } else if (s_hmi == HMI_MENU && !anim_busy()) {
+        shell_redraw();
+    }
+    display_flush();
 }
 
 /* 하위 화면에서 한 단계 돌아오기 (LONG) */

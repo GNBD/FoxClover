@@ -26,6 +26,18 @@ const uint8_t *krfont16_glyph(uint32_t cp);
 /* Cyrillic cell (U+0401, U+0410..U+044F, U+0451), or NULL. */
 const uint8_t *cyrfont16_glyph(uint32_t cp);
 
+/* FoxClover 2.2.10: 10x10 1bpp tiny Hangul cell for the 2,350 common KS X 1001
+   syllables (Galmuri9, SIL OFL 1.1), 20 bytes (10 rows x 2 bytes, MSB first),
+   or NULL when the syllable is outside the common set. */
+#define KRFONT10_W 10
+#define KRFONT10_H 10
+#define KRFONT10_BYTES 20
+const uint8_t *kr10_glyph(uint32_t cp);
+
+/* FoxClover 2.2.10: 16x16 1bpp kana / joyo kanji / Simplified Chinese common
+   hanzi cell (Noto Sans CJK KR, SIL OFL 1.1), 32 bytes like kr16, or NULL. */
+const uint8_t *cjk16_glyph(uint32_t cp);
+
 /* Decodes one UTF-8 sequence. Returns the code point and stores how many bytes
    it used (1 on a malformed lead byte). */
 uint32_t krfont_utf8_next(const char *s, int *len);

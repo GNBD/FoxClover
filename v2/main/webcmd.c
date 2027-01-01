@@ -53,6 +53,7 @@
 #include "ui_runtime.h"
 #include "weather.h"
 #include "hmi.h"
+#include "ui_shell.h"
 
 /* ------------------------------------------------------------- 웹 명령 */
 
@@ -100,17 +101,47 @@ void web_cmd_execute(const web_cmd_t *c)
         audio_set_volume((uint8_t)v);
         s_ui.volume = audio_get_volume();
         mark_change();
-        if (s_hmi == HMI_TUNE || s_hmi == HMI_VOL) {
-            open_volume(false);
+        if (s_hmi == HMI_VOL) {
+            s_vol_ms = now_ms();
+            slider_volume_draw(&s_ui);
         } else {
-            ui_draw_status(&s_ui);
+            /* 2.2.10: radio screen value updates at once and the same top
+               pill overlay appears on top of any normal screen. */
+            if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+                ui_draw_status(&s_ui);
+            }
+            ui_pill_show_volume(s_ui.volume);
+        }
+        break;
+    }
+
+    case WEB_CMD_BRIGHTNESS: {
+        int lv = c->a;
+        if (lv < 1) lv = 1;
+        if (lv > 100) lv = 100;
+        s_auto_bright = false;
+        s_brightness = (uint8_t)lv;
+        brightness_apply();
+        mark_change();
+        if (s_hmi == HMI_BRT) {
+            s_vol_ms = now_ms();
+            slider_bright_draw();
+        } else {
+            ui_pill_show_bright(s_brightness, false);
         }
         break;
     }
 
     case WEB_CMD_BAND:
         set_band(c->a);
+        s_freq_dirty = true;
         s_main_redraw = true;
+        /* 2.2.10: reflect the new band on the radio screen immediately */
+        if ((s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) && !anim_busy()) {
+            s_main_redraw = false;
+            ui_draw_all(&s_ui);
+            display_flush();
+        }
         break;
 
     case WEB_CMD_MODE: {
@@ -331,6 +362,73 @@ void web_cmd_execute(const web_cmd_t *c)
             if (!mod_runtime_settings_event(eid)) toast("NO MOD");
         }
     } break;
+
+    case WEB_CMD_WX_AUTO:
+        snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
+        storage_save_weather_location(s_weather_location);
+        s_weather_mode = 0;
+        weather_set_mode(0);
+        weather_location_changed();
+        weather_geo_redetect();
+        mark_change();
+        if (s_hmi == HMI_WEATHER) {
+            weather_redraw();
+        }
+        break;
+
+    case WEB_CMD_WX_SET: {
+        char loc[48];
+        snprintf(loc, sizeof(loc), "%s", c->s1);
+        char *p = loc;
+        while (*p == ' ') ++p;
+        char *e = p + strlen(p);
+        while (e > p && e[-1] == ' ') *--e = '\0';
+        if (!p[0]) {
+            /* empty input = AUTO (same as the radio-side keypad) */
+            snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
+            storage_save_weather_location(s_weather_location);
+            s_weather_mode = 0;
+            weather_set_mode(0);
+            weather_location_changed();
+            weather_geo_redetect();
+        } else {
+            snprintf(s_weather_location, sizeof(s_weather_location), "%s", p);
+            storage_save_weather_location(s_weather_location);
+            weather_list_add(p, p);
+            s_weather_mode = 1;
+            weather_set_mode(1);
+            weather_location_changed();
+        }
+        mark_change();
+        if (s_hmi == HMI_WEATHER) {
+            weather_redraw();
+        }
+        break;
+    }
+
+    case WEB_CMD_WX_ADD: {
+        char loc[48];
+        snprintf(loc, sizeof(loc), "%s", c->s1);
+        char *p = loc;
+        while (*p == ' ') ++p;
+        if (p[0]) {
+            weather_list_add(p, c->s2[0] ? c->s2 : p);
+            mark_change();
+            if (s_hmi == HMI_WEATHER) {
+                weather_redraw();
+            }
+        }
+        break;
+    }
+
+    case WEB_CMD_WX_DEL:
+        if (weather_list_delete(c->a)) {
+            mark_change();
+            if (s_hmi == HMI_WEATHER) {
+                weather_redraw();
+            }
+        }
+        break;
 
     case WEB_CMD_UI_RELOAD:
         if (s_theme == UI_THEME_CUSTOM) {

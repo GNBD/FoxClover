@@ -98,8 +98,10 @@ def main():
     # every direct write to s_pixbuf in the file must go through sprite_raw()
     direct = [ln.strip() for ln in src.splitlines()
               if re.search(r"(?<![=!<>])s_pixbuf\s*\[[^\]]*\]\s*=", ln)]
-    check(len(direct) == 1 and "sprite_raw(" in direct[0],
-          "only one raw s_pixbuf store in display.cpp and it uses sprite_raw() -> %r" % direct)
+    # 2.2.10: aa_putpixel_blend() adds a second raw store; every one of them
+    # must still go through sprite_raw() (one swap, logical RGB565 in).
+    check(len(direct) == 2 and all("sprite_raw(" in d for d in direct),
+          "raw s_pixbuf stores in display.cpp all use sprite_raw() -> %r" % direct)
 
     print("[2] swap565(raw) == bswap16(rgb565) for all tokens and edge values")
     hdr = open(COLORTYPE_HPP).read()

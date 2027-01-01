@@ -768,8 +768,9 @@ def test_parser():
           "solar.c parses scales through the pure bands_model.h parser")
     check("solar_get(URL_SCALES, buf, SOLAR_BUF) > 0 && parse_scales(buf)" in sol_c,
           "scales fetch runs in the background solar_task beside SFI/Kp/AQ (never blocks UI)")
-    check("solar_cache_save" in sol_c and '"r=%d\\ns=%d\\ng=%d\\n"' in sol_c,
-          "R/S/G cached in /flash/prop.txt next to SFI/Kp")
+    check("solar_cache_save" in sol_c and '"r=%d\\ns=%d\\ng=%d\\n' in sol_c
+          and 'aqi=%.0f' in sol_c and 'wind=%.0f' in sol_c,
+          "R/S/G (+ 2.2.10 AQI / solar wind) cached in /flash/prop.txt next to SFI/Kp")
     check("sscanf(line, \"r=%d\"" in sol_c and "sscanf(line, \"g=%d\"" in sol_c,
           "cache loader reads r= / s= / g=")
     for fn in ("solar_have_r", "solar_r", "solar_have_s", "solar_s", "solar_have_g", "solar_g"):
@@ -977,8 +978,8 @@ def test_wiring():
         check(len(label) <= 4, "badge label %r fits the 46 px badge" % label)
 
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "PROJECT_VER is 2.2.9 (project foxclover)")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "PROJECT_VER is 2.2.10 (project foxclover)")
 
     # no forbidden names in new/changed sources
     forbidden = ["Pick" + "le", "Cl" + "aude", "Gem" + "ini", "Chat" + "G" + "PT",

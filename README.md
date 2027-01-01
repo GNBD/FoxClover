@@ -349,6 +349,9 @@ python3 v2/test/host/test_v2212.py
 
 FoxClover is released under the **MIT License** — see [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE). Full third-party notices, license texts and data attributions are in [`licenses/THIRD_PARTY_NOTICES.md`](https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md).
 
+##--
+FoxClover is an independent, non-commercial open-source radio firmware project and is not affiliated with any unrelated artists, shops, or websites using a similar name.
+
 **MIT License · Copyright (c) miniradio Contributors & FoxClover**
 
 Thanks to: the `miniradio` contributors, **Galmuri** (Lee Minseo, SIL OFL 1.1), **Noto Sans CJK** (SIL OFL 1.1), **Liberation Sans** (SIL OFL 1.1), **NanumGothic** (SIL OFL 1.1), **Open-Meteo** (weather and air quality, CC BY 4.0), **NOAA SWPC** (space weather, public domain), **EiBi** (shortwave schedule), **ESP Web Tools** (Apache-2.0), **LovyanGFX** and **Lua**.

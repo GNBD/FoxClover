@@ -40,6 +40,10 @@
 static const char *WX_TAG = "weather";
 
 #define WX_STALE_MS  (10u * 60u * 1000u)
+/* 2.2.11: a cache written by an older firmware (v2.2.9 JSON has no hourly /
+   sunrise fields) is shown but refreshed again after this short delay
+   instead of waiting the full 10 minutes. */
+#define WX_OLD_CACHE_TTL_MS 20000u
 #define WX_BUF      24576
 #define WX_PAGES    6
 #define WX_LOC_MAX  STORAGE_WX_LOC_MAX
@@ -53,6 +57,7 @@ static volatile bool s_wx_pending;   /* restart fetch when the old one ends */
 static uint32_t      s_wx_ms;
 static uint32_t      s_wx_gen;
 static bool          s_wx_cached;
+static volatile bool s_wx_cached_old; /* cached JSON predates the 6-page fields */
 
 /* 마지막 요청이 왜 실패했는지 (화면 표시용 짧은 사유). */
 static char          s_wx_why[24];
@@ -171,6 +176,13 @@ static void view_build(void)
 const wx_view_t *weather_view(void)
 {
     return &s_view;
+}
+
+/* true when the parsed forecast lacks the v2.2.10 fields (hourly slots and
+ * sunrise/sunset) — i.e. it came from a v2.2.9 weather.json cache. */
+static bool wx_view_is_legacy(void)
+{
+    return s_view.nh == 0 || !s_view.has_sun;
 }
 
 /* "Country, City" line for Weather header / Where? / Lua */
@@ -335,6 +347,12 @@ static int json_str_array(const char *p, const char *key, char out[][20],
     ++c;
     int n = 0;
     while (n < max) {
+        while (*c == ' ' || *c == ',') {
+            ++c;
+        }
+        if (*c == ']' || *c == '\0') {
+            break;                     /* end of THIS array, never past it */
+        }
         const char *q = strchr(c, '"');
         if (!q) {
             break;
@@ -815,6 +833,7 @@ static void weather_task(void *arg)
         buf = (char *)malloc(WX_BUF);
     }
     bool ok = false;
+    bool from_cache = false;
     if (buf) {
         int got = wx_get(url, buf, WX_BUF);
         if (got > 0) {
@@ -849,7 +868,7 @@ static void weather_task(void *arg)
                 parse_forecast(cache);
                 if (s_temp[0]) {
                     ok = true;
-                    s_wx_cached = true;
+                    from_cache = true;
                 }
             }
             heap_caps_free(cache);
@@ -860,8 +879,14 @@ static void weather_task(void *arg)
         if (ok) {
             s_wx_state = 1;
             s_wx_ms = now_ms();
+            s_wx_cached = from_cache;
+            s_wx_cached_old = from_cache && wx_view_is_legacy();
+            if (s_wx_cached_old) {
+                ESP_LOGI(WX_TAG, "legacy cache (no hourly) — quick refresh queued");
+            }
         } else {
             s_wx_state = 2;
+            s_wx_cached_old = false;
         }
         s_wx_dirty = true;
     }
@@ -874,19 +899,27 @@ static void weather_start(bool force)
     if (s_wx_running) {
         return;
     }
-    if (!force && s_wx_state == 1 && (now_ms() - s_wx_ms) < WX_STALE_MS) {
+    uint32_t ttl = s_wx_cached_old ? WX_OLD_CACHE_TTL_MS : WX_STALE_MS;
+    if (!force && s_wx_state == 1 && (uint32_t)(now_ms() - s_wx_ms) < ttl) {
         return;
     }
-    s_wx_state = 0;
-    s_wx_cached = false;
-    s_wx_why[0] = '\0';
+    /* 2.2.11: refreshing a legacy cache is silent — the cached screen stays
+       up until the new response arrives (no LOADING flash every 20 s). */
+    bool keep = (!force && s_wx_state == 1 && s_wx_cached_old);
+    if (!keep) {
+        s_wx_state = 0;
+        s_wx_cached = false;
+        s_wx_why[0] = '\0';
+    }
     s_wx_running = true;
     ++s_wx_gen;
     uint32_t gen = s_wx_gen;
     if (xTaskCreate(weather_task, "weather", 7168,
                     (void *)(uintptr_t)gen, 4, NULL) != pdPASS) {
         s_wx_running = false;
-        s_wx_state = 2;
+        if (!keep) {
+            s_wx_state = 2;
+        }
         snprintf(s_wx_why, sizeof(s_wx_why), "no memory");
     }
 }
@@ -1347,6 +1380,7 @@ void weather_location_changed(void)
 {
     s_wx_state = 0;
     s_wx_ms = 0;
+    s_wx_cached_old = false;
     ++s_wx_gen;
     s_wx_dirty = true;
 }
@@ -1395,9 +1429,13 @@ void weather_poll(void)
         s_wx_pending = false;
         weather_start(true);
     }
-    if (s_hmi == HMI_WEATHER && !s_wx_running && s_wx_state == 0) {
+    if (s_hmi == HMI_WEATHER && !s_wx_running) {
         /* 위치 변경 등으로 이전 요청이 버려졌으면 새 gen 으로 다시 요청 */
-        weather_start(false);
+        if (s_wx_state == 0) {
+            weather_start(false);
+        } else if (s_wx_state == 1 && s_wx_cached_old) {
+            weather_start(false);    /* 20 s retry of a legacy cache */
+        }
     }
     if (s_hmi == HMI_WEATHER) {
         uint32_t nm = now_ms();

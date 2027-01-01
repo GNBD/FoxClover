@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.10-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.10"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.11-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.11"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101113317-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101113317">
+  <img src="https://img.shields.io/badge/Build-270101122036-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101122036">
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다. 지금은 라디오를 들 때 실제로 중요한 것에 집중합니다 — **순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.**
 
-아무것도 버리지 않았습니다. 예전 `miniradio` 라인(v1.2.33, 디코더 포함)은 [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다. FoxClover는 `main`의 [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2)에 있습니다.
+아무것도 버리지 않았습니다. 예전 `miniradio` 라인(v1.2.33)은 [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다. FoxClover는 `main`의 [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2)에 있습니다.
 
 > **아직 초반이에요:** FoxClover는 아직 초기 단계라 방향이 완전히 잡히지 않았어요. 포켓 라디오에 진짜 필요한 기능들을 하나씩 모색하면서 꾸준히 추가해 나가려 합니다. 아이디어나 피드백은 언제든 Issues로 편하게 남겨 주세요.
 
@@ -149,7 +149,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 - **안전한 Jump** — 밴드 행을 눌러도 바로 튜닝하지 않습니다. 확인 시트(`Jump to 31m?` / `9580 kHz  AM`)를 열고 기본 선택은 **NO**이며, YES를 눌러야만 주파수를 맞춥니다.
 - **EiBi v3** — ITU 국가 코드와 송신소 코드를 저장하는 단파 방송 시간표. 같은 채널의 다른 방송을 5초마다 `1/N`으로 회전 표시하고, 구버전 DB는 `OLD DB - DOWNLOAD AGAIN`으로 안내하며, 다운로드 실패는 `NO NET`, `LOW MEM`, `HTTP xxx`, `TIMEOUT`, `PARSE 0` 등 사유 코드로 알려 줍니다.
 - **Where?** — 오프라인 세계 지도 윤곽, 주야 회색선, 맞춰진 EiBi 송신소까지의 대권 호 · 거리 · 방위, NOAA SFI / Kp 줄.
-- **날씨 · 대기질** — Open-Meteo 현재 · 시간별 · 3일 예보와 `PM10` / `PM2.5`, 마지막 응답 캐시.
+- **날씨 · 대기질 (6페이지)** — Open-Meteo 기반 `NOW`(움직이는 하늘 띠, 시간별 8칸, 미세먼지 / US AQI, 바람, 습도), `7-DAY`, `DETAILS`, `SUN & SPACE`, `HF BANDS NOW`, `LOCATIONS`(IP 자동 + 저장 위치 최대 10곳). 마지막 응답은 캐시합니다.
 
 ### 차분한 UI와 테마
 
@@ -163,14 +163,14 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 ### 확장성과 언어
 
 - **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 1 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 내장 Fox 애드온 6종이 들어 있고(첫 부팅 때 `/flash/addons/` 에 복원), **Settings ▸ Add-ons ▸ Get Add-ons** 로 검증된 카탈로그에서 더 받을 수 있습니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
-- **`.layout` 런타임 레이아웃**과 `/flash` 파일 관리자.
+- **내장 레이아웃 에디터(`/ui`)** — 라디오가 띄우는 웹 페이지에서 320×170 화면을 직접 디자인합니다: 실시간 캔버스, 끌어서 이동 / 크기 조절, 레이어, 쉬운 속성 패널, 템플릿 3종, 팔레트 프리셋 4종 + 색 선택기, 원클릭 저장 / 적용 / 초기화, JSON `/api/ui/*` API까지. 저장한 `.layout` 파일은 `/flash` 파일 관리자와 Theme ▸ Custom Layout에서도 쓸 수 있습니다.
 - **다국어 지원** — **English / 한국어 / Русский / Deutsch / Português** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드(5×2 국기 선택, PT/BR 국기, Latin-1·키릴·한글 글리프)와 빠진 키의 English 폴백. 언어팩 가이드: [`example-lang-packs/GUIDE.ko.md`](example-lang-packs/GUIDE.ko.md).
 
 ### 군더더기 없는 성능
 
 - 디지털 텍스트 디코더와 내장 OTA가 없어 빌드가 작고 조용합니다.
 - 바뀐 영역만 다시 그리며, 대기 화면은 아무것도 다시 그리지 않습니다.
-- 라디오·프리셋·애드온·파일·시스템을 하나로 묶은 내장 Web UI(SPA).
+- 라디오·프리셋·애드온·파일·시스템을 하나로 묶은 내장 Web UI(SPA)와 `/ui` 내장 레이아웃 에디터.
 
 ## 조작
 
@@ -183,7 +183,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 | **퀵 항목** | 행 이동 | 켬 / 끔 | 뒤로 |
 | **Extras › Bands** | `BC \| HAM` 토글 ↔ 밴드 행 | 토글 전환 · Jump 확인 열기 (기본 **NO**) | Extras로 복귀 |
 | **Where?** | 방송국 | 새로고침 | 뒤로 |
-| **날씨** | 현재 / 3일 | 위치 | 뒤로 |
+| **날씨** | 6페이지: Now / 7-Day / Details / Sun & Space / HF Bands / Locations | 위치 (Sun & Space는 새로고침) | 뒤로 |
 
 ## 테마
 
@@ -204,8 +204,8 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 | 파일 | 플래시 주소 | 크기 | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,626,192 B | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,560,656 B | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,836,912 B | `b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,771,376 B | `d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36` |
 
 > **`0x0`에 쓰기 전에는 16 MB 전체 플래시를 꼭 백업하세요.**
 
@@ -260,13 +260,14 @@ python3 v2/test/host/test_v227.py
 python3 v2/test/host/test_v228.py
 python3 v2/test/host/test_v229.py
 python3 v2/test/host/test_v2210.py
+python3 v2/test/host/test_v2211.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.10 |
+| `main` | FoxClover 2.2.11 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |

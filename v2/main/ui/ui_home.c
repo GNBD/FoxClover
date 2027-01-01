@@ -148,6 +148,17 @@ static uint16_t wx_rgb(int r, int g, int b)
     return (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3));
 }
 
+/* display_draw_rgb565() is a raw blit into the PSRAM display sprite (same
+ * format display_read_rect() returns): LovyanGFX stores 16-bit sprite pixels
+ * as swap565_t, i.e. the byte-swapped (big-endian) form of a logical RGB565
+ * colour.  A host-order RGB565 cache pushed without this swap reaches the
+ * panel byte-swapped (blue sky turns into pink / green stripes), so every colour
+ * written into the sky gradient cache goes through wx_swap565(). */
+static uint16_t wx_swap565(uint16_t rgb565)
+{
+    return (uint16_t)(((rgb565 & 0x00FFu) << 8) | ((rgb565 & 0xFF00u) >> 8));
+}
+
 /* local time from the top-bar clock ("HH:MM") in minutes, else noon */
 static int wx_now_minutes(void)
 {
@@ -173,8 +184,11 @@ static void wx_hint(const char *s)
 #define SKY_W 312
 #define SKY_H 63
 
-static uint16_t *s_sky_cache;      /* PSRAM: SKY_W x SKY_H RGB565 gradient */
+static uint16_t *s_sky_cache;      /* PSRAM: SKY_W x SKY_H swap565 gradient words */
 static int       s_sky_key = -1;
+/* centre of the open gap between the hero temperature (left) and the
+   condition / H-L / feels block (right), inside the sky strip y 18..80 */
+#define WX_ICON_X 150
 
 static bool wx_is_night(const wx_view_t *v)
 {
@@ -244,9 +258,9 @@ static bool wx_sky_build_cache(const wx_view_t *v)
     for (int y = 0; y < SKY_H; ++y) {
         int band = y / 8;
         if (band > 7) band = 7;
-        uint16_t c = wx_rgb(rt + (rb - rt) * band / 7,
-                            gt + (gb - gt) * band / 7,
-                            bt + (bb2 - bt) * band / 7);
+        uint16_t c = wx_swap565(wx_rgb(rt + (rb - rt) * band / 7,
+                                      gt + (gb - gt) * band / 7,
+                                      bt + (bb2 - bt) * band / 7));
         uint16_t *row = s_sky_cache + (size_t)y * SKY_W;
         for (int x = 0; x < SKY_W; ++x) {
             row[x] = c;
@@ -307,17 +321,20 @@ static void wx_sky_anim(const wx_view_t *v, int frame)
             int y = 22 + (int)((h >> 8) % 50u);
             display_fill_rect((int16_t)x, (int16_t)y, 1, 1, 0xFFFF);
         }
-        display_fill_circle(292, 36, 11, wx_rgb(242, 240, 218));
-        display_fill_circle(299, 32, 9, wx_sky_color_at(v, 32));
+        /* moon sits in the open centre gap, clear of the left temperature
+           and the right-aligned condition / H-L / feels block */
+        display_fill_circle(WX_ICON_X, 46, 11, wx_rgb(242, 240, 218));
+        display_fill_circle(WX_ICON_X + 7, 42, 9, wx_sky_color_at(v, 42));
         /* one shooting star every ~10 s, 14 frames long */
         int cyc = frame % 600;
         if (cyc < 14) {
             wx_sky_meteor(cyc, frame / 600);
         }
     } else if (!night && kind == WX_SUN) {
-        display_fill_circle(292, 40, 17, wx_rgb(255, 224, 140));
-        display_fill_circle(292, 40, 12, wx_rgb(255, 214, 120));
-        display_fill_circle(292, 40, 8, wx_rgb(255, 240, 190));
+        /* sun in the open centre gap (never behind the white H/L text) */
+        display_fill_circle(WX_ICON_X, 49, 15, wx_rgb(255, 224, 140));
+        display_fill_circle(WX_ICON_X, 49, 11, wx_rgb(255, 214, 120));
+        display_fill_circle(WX_ICON_X, 49, 7, wx_rgb(255, 240, 190));
     }
     if (v && v->shoot_valid && frame >= v->shoot_frame &&
         frame < v->shoot_frame + 14) {
@@ -457,6 +474,31 @@ static const char *wx_dust_grade(float pm25, uint16_t *col)
     return tr("VERY BAD");
 }
 
+/* 2.2.11: the FINE DUST card shows the US AQI number, so its grade must use
+ * the US AQI bands (0-50 GOOD, 51-100 FAIR, 101-150 BAD, 151+ VERY BAD).
+ * PM2.5 bands stay as the fallback when no AQI value is available. */
+static const char *wx_dust_grade_auto(uint16_t *col)
+{
+    if (solar_have_aqi()) {
+        float a = solar_us_aqi();
+        if (a <= 50.0f) {
+            *col = UI_ACC_HI;
+            return tr("GOOD");
+        }
+        if (a <= 100.0f) {
+            *col = UI_GOLD;
+            return tr("FAIR");
+        }
+        if (a <= 150.0f) {
+            *col = UI_RED;
+            return tr("BAD");
+        }
+        *col = UI_RED;
+        return tr("VERY BAD");
+    }
+    return wx_dust_grade(solar_pm25(), col);
+}
+
 static const char *wx_cond_short(int code)
 {
     switch (wx_kind_of(code)) {
@@ -505,7 +547,7 @@ static void wx_now_body(const wx_view_t *v)
     uint16_t gc = UI_MUTED;
     bool hpm = solar_have_pm();
     if (hpm) {
-        const char *g = wx_dust_grade(solar_pm25(), &gc);
+        const char *g = wx_dust_grade_auto(&gc);
         if (solar_have_aqi()) {
             snprintf(tl[0].val, sizeof(tl[0].val), "%s  AQI %d", g,
                      (int)lroundf(solar_us_aqi()));
@@ -677,7 +719,7 @@ static void wx_details_page(const wx_view_t *v)
     /* FINE DUST */
     uint16_t gc = UI_MUTED;
     if (solar_have_pm()) {
-        const char *g = wx_dust_grade(solar_pm25(), &gc);
+        const char *g = wx_dust_grade_auto(&gc);
         if (solar_have_aqi()) {
             snprintf(val, sizeof(val), "%s AQI %d", g, (int)lroundf(solar_us_aqi()));
         } else {
@@ -822,7 +864,7 @@ static void wx_space_page(const wx_view_t *v)
         int sx = cx + (int)lroundf(cosf(a) * (float)rx);
         int sy = cy - (int)lroundf(sinf(a) * (float)ry);
         display_fill_circle((int16_t)sx, (int16_t)sy, 6, UI_GOLD);
-        display_fill_circle((int16_t)sx, (int16_t)sy, 3, 0xFFF0BE);
+        display_fill_circle((int16_t)sx, (int16_t)sy, 3, wx_rgb(255, 240, 190));
     }
 
     /* KP INDEX */
@@ -1086,12 +1128,18 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
         /* loading (0) / no data (2) */
         panel(6, 30, 308, 110, 14, UI_PANEL, UI_LINE);
         if (state == 0) {
-            display_fill_circle(60, 80, 16, UI_TRACK);
-            display_fill_circle(100, 80, 16, ((frame / 4) % 3) == 0 ? UI_ACC : UI_TRACK);
-            display_fill_circle(140, 80, 16, ((frame / 4) % 3) == 1 ? UI_ACC : UI_TRACK);
-            display_draw_text(60, 112, tr("LOADING"), DISPLAY_FONT_SMALL,
+            /* 2.2.11: centred loading card — 3 compact dots (r=5) cycling
+               0,1,2 at UI_W/2, LOADING and the source line centred under it. */
+            int cx = UI_W / 2;
+            int phase = (frame / 4) % 3;
+            for (int i = 0; i < 3; ++i) {
+                int dx = (i - 1) * 22;
+                uint16_t c = (i == phase) ? UI_ACC : UI_TRACK;
+                display_fill_circle((int16_t)(cx + dx), 70, 5, c);
+            }
+            display_draw_text((int16_t)cx, 94, tr("LOADING"), DISPLAY_FONT_SMALL,
                               UI_ACC_HI, UI_PANEL, DISPLAY_DATUM_TC);
-            display_draw_text(180, 112, "open-meteo.com", DISPLAY_FONT_TINY,
+            display_draw_text((int16_t)cx, 114, "open-meteo.com", DISPLAY_FONT_TINY,
                               UI_MUTED, UI_PANEL, DISPLAY_DATUM_TC);
         } else {
             char why[40];

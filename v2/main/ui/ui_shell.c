@@ -54,6 +54,14 @@ static uint16_t *s_pill_snap;
 static bool      s_pill_on;
 static uint32_t  s_pill_ms;
 static int       s_pill_hmi = -1;
+/* 2.2.11: last drawn pill parameters so the pill can be re-asserted on top
+   after a partial strip redraw (no tear / flash under the pill). */
+static int       s_pill_icon;
+static char      s_pill_label[8];
+static char      s_pill_value[8];
+static int       s_pill_lvl;
+static int       s_pill_max;
+static bool      s_pill_dim;
 
 
 enum {
@@ -1009,6 +1017,7 @@ void shell_redraw(void)
 {
     anim_cancel();
     s_pill_on = false;
+    s_pill_hmi = -1;
     shell_draw_body(true, 0);
 }
 
@@ -1406,9 +1415,40 @@ void slider_bright_draw(void)
 #define PILL_SHOW_MS 1800u
 
 
+static void pill_paint(void)
+{
+    top_pill_slider(s_pill_icon, s_pill_label, s_pill_value,
+                    s_pill_lvl, s_pill_max, s_pill_dim);
+}
+
 bool ui_pill_active(void)
 {
     return s_pill_on;
+}
+
+/* 2.2.11: a live redraw touched the pill row while the pill is up (e.g. the
+   periodic ui_draw_band_meta of the radio screen, a stereo flip or a clock
+   refresh): paint the pill again on top so the strip never flashes between
+   the status chips and the pill. No snapshot, no flush here. */
+void ui_pill_refresh(void)
+{
+    if (!s_pill_on || (int)s_hmi != s_pill_hmi) {
+        return;
+    }
+    if (s_boot_splash || s_hmi == HMI_ERROR || s_hmi == HMI_LUA ||
+        s_hmi == HMI_VOL || s_hmi == HMI_BRT) {
+        return;
+    }
+    pill_paint();
+}
+
+/* 2.2.11: a full-screen redraw is about to replace everything (page change,
+   ui_draw_all). Drop the pill without restoring the old snapshot — the new
+   frame is already complete. */
+void ui_pill_cancel(void)
+{
+    s_pill_on = false;
+    s_pill_hmi = -1;
 }
 
 static void pill_overlay_show(int icon, const char *label, const char *value,
@@ -1429,6 +1469,9 @@ static void pill_overlay_show(int icon, const char *label, const char *value,
             return;
         }
     }
+    if (s_pill_on && (int)s_hmi != s_pill_hmi) {
+        s_pill_on = false;              /* screen changed: old snapshot invalid */
+    }
     if (!s_pill_on) {
         for (int i = 0; i < PILL_SNAP_H; ++i) {
             memcpy(s_pill_snap + (size_t)i * UI_W,
@@ -1438,7 +1481,13 @@ static void pill_overlay_show(int icon, const char *label, const char *value,
         s_pill_on = true;
     }
     s_pill_hmi = (int)s_hmi;
-    top_pill_slider(icon, label, value, level, max_level, dim);
+    s_pill_icon = icon;
+    snprintf(s_pill_label, sizeof(s_pill_label), "%s", label ? label : "");
+    snprintf(s_pill_value, sizeof(s_pill_value), "%s", value ? value : "");
+    s_pill_lvl = level;
+    s_pill_max = max_level;
+    s_pill_dim = dim;
+    pill_paint();
     display_flush();
     s_pill_ms = now_ms();
 }
@@ -1478,8 +1527,10 @@ void ui_pill_tick(uint32_t now)
     }
     s_pill_on = false;
     if ((int)s_hmi != s_pill_hmi) {
+        s_pill_hmi = -1;
         return;                 /* screen changed under the pill: leave it */
     }
+    s_pill_hmi = -1;
     uint16_t *sb = display_sprite_words();
     if (sb && s_pill_snap) {
         for (int i = 0; i < PILL_SNAP_H; ++i) {
@@ -1489,8 +1540,11 @@ void ui_pill_tick(uint32_t now)
         }
         display_mark_dirty(0, PILL_SNAP_Y, UI_W, PILL_SNAP_H);
     }
-    /* Refresh live values that changed while the pill covered the row. */
+    /* Refresh live values that changed while the pill covered the row.
+       The radio status chips (VOL / STEREO / MODE) are redrawn here: the
+       restored snapshot still carries the values from before the pill. */
     if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+        ui_draw_band_meta(&s_ui);
         ui_draw_status(&s_ui);
     } else if (s_hmi == HMI_MENU && !anim_busy()) {
         shell_redraw();

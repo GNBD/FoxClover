@@ -275,7 +275,7 @@ def test_web_ui_spa():
     print("[6] all-in-one Web UI SPA (/, /app, /radio; 5 tabs; real APIs)")
     ui = read(os.path.join(MAIN, "web_ui.h"))
     wc = read(os.path.join(MAIN, "web.c"))
-    check("WEB_UI_VERSION \"2.2.10\"" in wc, "WEB_UI_VERSION is 2.2.10")
+    check("WEB_UI_VERSION \"2.2.11\"" in wc, "WEB_UI_VERSION is 2.2.11")
     check("static esp_err_t serve_web_ui(httpd_req_t *req)" in wc,
           "serve_web_ui() helper exists")
     check(wc.count("return serve_web_ui(req);") >= 3,
@@ -295,9 +295,11 @@ def test_web_ui_spa():
           "/api/presets returns the JSON preset list")
     check("snprintf(s_pnames.name[idx], STORAGE_NAME_LEN, \"%s\", nm);" in wc,
           "/api/presets POST rename stores the name via storage_save_names")
-    check('"/ui/"' in read(os.path.join(MAIN, "ui", "ui_web.c")) and
-          "https://gnbdatsmini.netlify.app/editor/" in read(os.path.join(MAIN, "ui", "ui_web.c")),
-          "/ui/ guide links the web editor /editor/")
+    uwv = read(os.path.join(MAIN, "ui", "ui_web.c"))
+    uep = read(os.path.join(MAIN, "ui", "ui_editor_page.h"))
+    check('"/ui/"' in uwv and "UI_EDITOR_HTML" in uwv and
+          "FoxClover Layout Editor" in uep and "v2.2.11" in uep,
+          "/ui/ serves the built-in layout editor (ui_editor_page.h)")
     check("/api/ui/" in read(os.path.join(MAIN, "ui", "ui_web.c")), "/api/ui/* endpoints kept")
 
     # SPA content
@@ -307,8 +309,8 @@ def test_web_ui_spa():
     check("id='tab-radio'" in ui and "id='tab-presets'" in ui and
           "id='tab-addons'" in ui and "id='tab-files'" in ui and
           "id='tab-system'" in ui, "SPA has the 5 tab sections")
-    check("Fox" in ui and "Clover" in ui and "2.2.10" in ui,
-          "FoxClover two-tone brand + 2.2.10 chip")
+    check("Fox" in ui and "Clover" in ui and "2.2.11" in ui,
+          "FoxClover two-tone brand + 2.2.11 chip")
     for col in ("#0B121C", "#142030", "#243347", "#BAACF0", "#66C973"):
         check(col in ui, "palette colour %s kept" % col)
     check("viewBox='0 0 24 24'" in ui and "M5 11L8 4L12 8L16 4L19 11" in ui,
@@ -340,7 +342,7 @@ def test_web_ui_spa():
     check("Status" in ui and "Wi-Fi" in ui and "Settings" in ui and "Info" in ui and
           "Docs" in ui and "Setup" in ui and "UI Editor" in ui,
           "System tab has Status / Wi-Fi / Settings / Info / Docs / Setup / UI Editor")
-    check("gnbdatsmini.netlify.app/editor/" in ui, "UI Editor link -> netlify /editor/")
+    check("href='/ui'" in ui, "UI Editor link -> built-in /ui editor")
     # mobile Files 2-line wrap
     check("flex-wrap:wrap" in ui and ".fitem" in ui and
           "@media(max-width:480px)" in ui,
@@ -364,9 +366,9 @@ def test_web_ui_spa():
 def test_safety_and_version():
     print("[build] version, sdkconfig, eFuse, prebuilt")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.10")' in cm and
-          "project(foxclover VERSION 2.2.10)" in cm,
-          "CMakeLists version 2.2.10 / project foxclover")
+    check('set(PROJECT_VER "2.2.11")' in cm and
+          "project(foxclover VERSION 2.2.11)" in cm,
+          "CMakeLists version 2.2.11 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -382,8 +384,8 @@ def test_safety_and_version():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
-              "prebuilt foxclover.bin descriptor: 2.2.10 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
+              "prebuilt foxclover.bin descriptor: 2.2.11 / foxclover")
     # forbidden strings in changed sources
     bad = ["Cl" + "aude", "Chat" + "G" + "PT", "Gem" + "ini", "Open" + "A" + "I",
            "Anth" + "ropic", "i" + "OS", "One" + " UI", "And" + "roid",

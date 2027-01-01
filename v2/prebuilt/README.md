@@ -1,4 +1,4 @@
-# FoxClover 2.2.10 — prebuilt images
+# FoxClover 2.2.11 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,24 +6,58 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,793,040 | `8a6ec4cfad3b41c7456b3b56a896fe01508aeb4ee35e47986b0bd9e5beeb3acd` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,727,504 | `bde30475085facb71e8288ed70c082365a2290f536fdebbf08e0f8b80b8d438f` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,836,912 | `b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,771,376 | `d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.10` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.10"`). Build number embedded in
-this image: `270101113317` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 942,512 B
-(`0xE61B0`)** — 249,168 B more than 2.2.9. `sdkconfig` unchanged
+App version: `2.2.11` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.11"`). Build number embedded in
+this image: `270101122036` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 898,640 B
+(`0xDB650`)** — 43,872 B smaller than 2.2.10 (built-in Layout Editor page +
+`ui_layout_fmt.h`). `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
 and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.10](https://github.com/GNBD/FoxClover/releases/tag/v2.2.10)
+**GitHub Release:** [FoxClover v2.2.11](https://github.com/GNBD/FoxClover/releases/tag/v2.2.11)
 
-## FoxClover 2.2.10 changes
+## FoxClover 2.2.11 changes
+
+* **Weather hotfixes from the v2.2.10 device test** — sky gradient cache is
+  stored as swap565 words (`wx_swap565()`) before the raw
+  `display_draw_rgb565()` push (sky blue stays blue, no pink/green stripes);
+  sun/moon moved to the open centre gap (x=150) clear of `H/L`/`feels`;
+  `0xFFF0BE` 24-bit literal replaced with `wx_rgb(255,240,190)`; centred
+  `LOADING` page (3 dots r=5, proper `%3` cycle 0,1,2, centred text);
+  numeric page indicator (`1/6`) right-aligned in its top-bar slot so the
+  clock has clear air; FINE DUST grade follows US AQI bands (58 -> FAIR,
+  34 -> GOOD, 151+ -> VERY BAD; PM2.5 only as fallback) + `VERY BAD`
+  translations (`lang.c`, `ko.lua`); legacy v2.2.9 `weather.json` cache
+  (no hourly/sunrise) is shown but silently refetched after 20 s; hourly
+  JSON string arrays stop at their own `]`.
+* **Top-pill overlay flicker fix** — status-chip redraws under the active pill
+  re-assert the pill on top (`ui_pill_refresh()`), full-screen redraws cancel
+  it (`ui_pill_cancel()`), expiry restores the strip then redraws fresh chips
+  (VOL/STEREO/MODE) and flushes; web/BLE volume redraw chips before the pill.
+* **Built-in Layout Editor at `/ui` + JSON `/api/ui/*`** — self-contained
+  single-page editor (320×170 live canvas, drag/resize, layers, friendly
+  properties, 3 templates, 4 palette presets + 16 custom colour pickers,
+  Save / Save + apply / Apply / Delete / Reset, offline `.layout` export).
+  New API: `GET /api/ui` (`/api/ui/list` alias), `GET/POST /api/ui/layout`,
+  `POST /api/ui/activate|delete|reset`. Editor JSON is validated and converted
+  by the pure header `ui_layout_fmt.h` to the classic `UIR1`+`PAL` TSV and
+  saved atomically; `activate=1` applies live. Removed the dead raw-TSV
+  `/api/ui/save`, `/api/ui/project` (`.mrpack`) endpoints and
+  `ui_runtime_write`. Boot fallback to the built-in UI on a bad layout kept.
+* **Build stats** — build `270101122036`; `foxclover.bin` 2,771,376 B
+  (+43,872 B vs 2.2.10), app0 free 898,640 B (`0xDB650`); `.dram0.bss`
+  119,200 B (+80 B), `.dram0.data` 24,216 B (±0 B), `.rtc_noinit` 4 B (±0 B);
+  host suite `test_v2211.py` added.
+
+## FoxClover 2.2.10 changes (previous)
 
 * **Weather 6 pages, theme-linked** — `NOW` (animated sky strip y=18..80 at
   60 fps with dirty-rect redraw + PSRAM gradient cache: 15 stars, crescent

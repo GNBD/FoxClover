@@ -19,6 +19,9 @@ extern "C" {
 bool ui_runtime_init(bool want_custom);
 bool ui_runtime_enabled(void);
 void ui_runtime_disable(void);
+/* 2.2.11: leave custom UI completely (drop active.txt + loaded widgets) so
+   the next boot uses the built-in screens again. Used by /api/ui/reset. */
+void ui_runtime_reset(void);
 int  ui_runtime_count(void);
 const uc_widget_t *ui_runtime_widgets(void);
 const char *ui_runtime_active_name(void);
@@ -40,9 +43,8 @@ bool ui_runtime_panel(bool settings, int *x, int *y, int *w, int *h, int *orient
 const uc_widget_t *ui_runtime_find(uint16_t uid);
 void ui_runtime_apply_theme(void);
 
-/* raw file access for the editor (ext = "layout" or "mrpack") */
+/* raw file access for the editor / download (ext = "layout") */
 bool ui_runtime_read(const char *name, const char *ext, char **out, size_t *len);
-bool ui_runtime_write(const char *name, const char *ext, const char *data, size_t len);
 
 #ifdef __cplusplus
 }

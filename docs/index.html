@@ -3,182 +3,424 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a0e14">
-<title>GNBD miniradio</title>
-<meta name="description" content="GNBD miniradio firmware for ESP32-S3 and SI4732. Install from your browser or download the OTA image.">
+<meta name="theme-color" content="#0C141F">
+<title>FoxClover — ESP32-S3 · SI4732 포켓 라디오 펌웨어</title>
+<meta name="description" content="FoxClover 2.2.11 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#080b10;
-    --panel:#0f151d;
-    --line:rgba(148,178,209,.16);
-    --line-strong:rgba(148,178,209,.30);
-    --text:#e8eef7;
-    --muted:#8fa3ba;
-    --dim:#64748b;
-    --accent:#57d6ff;
-    --accent-2:#72f1c8;
-    --gold:#ffd166;
+    --bg:#0C141F;
+    --panel:#152130;
+    --panel-2:#111B28;
+    --panel-3:#0E1724;
+    --line:#2A3E55;
+    --line-soft:rgba(42,62,85,.62);
+    --fg:#E4ECF5;
+    --muted:#93A7BE;
+    --dim:#6C8199;
+    --lavender:#BAACF0;
+    --green:#66C973;
+    --blue:#5FA8E8;
+    --amber:#E8B04C;
+    --red:#E06C75;
     --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
-    --sans:"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    --sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Segoe UI",Roboto,"Liberation Sans",Arial,system-ui,sans-serif;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
-    margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
-    line-height:1.6;word-break:keep-all;-webkit-font-smoothing:antialiased;
+    margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);
+    line-height:1.65;word-break:keep-all;-webkit-font-smoothing:antialiased;
     background-image:
-      radial-gradient(900px 500px at 78% -10%,rgba(87,214,255,.14),transparent 60%),
-      radial-gradient(700px 420px at 8% 18%,rgba(114,241,200,.08),transparent 62%);
+      radial-gradient(960px 540px at 84% -8%,rgba(186,172,240,.14),transparent 62%),
+      radial-gradient(760px 480px at 4% 10%,rgba(102,201,115,.08),transparent 60%);
     background-attachment:fixed;
   }
+  body.lb-open{overflow:hidden}
   a{color:inherit;text-decoration:none}
+  code{font-family:var(--mono);font-size:.92em}
   .wrap{width:min(1120px,calc(100% - 40px));margin:0 auto}
+  ::selection{background:rgba(186,172,240,.35)}
+
+  /* ---------- header ---------- */
   header{
-    position:sticky;top:0;z-index:20;backdrop-filter:blur(18px);
-    background:rgba(8,11,16,.72);border-bottom:1px solid rgba(148,178,209,.10);
+    position:sticky;top:0;z-index:30;backdrop-filter:blur(16px);
+    background:rgba(12,20,31,.78);border-bottom:1px solid var(--line-soft);
   }
-  nav{height:68px;display:flex;align-items:center;justify-content:space-between;gap:24px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+  nav{height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.01em;white-space:nowrap}
   .brand .mark{
-    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
-    background:linear-gradient(145deg,var(--accent),#2ca6c9);color:#041016;
-    font-family:var(--mono);font-size:15px;font-weight:800;
-    box-shadow:0 0 28px rgba(87,214,255,.25);
+    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;
+    background:linear-gradient(145deg,rgba(186,172,240,.20),rgba(102,201,115,.16));
+    border:1px solid var(--line);
   }
-  .brand span{color:var(--muted);font-weight:500}
-  .navlinks{display:flex;align-items:center;gap:22px;font-size:14px;color:var(--muted)}
-  .navlinks a:hover{color:var(--text)}
-  .navlinks .nav-dl{color:var(--accent);font-weight:600}
-  .lang{border:1px solid var(--line-strong);background:rgba(255,255,255,.03);color:var(--muted);font:11px var(--mono);letter-spacing:.08em;border-radius:8px;padding:6px 9px;cursor:pointer}
-  .lang:hover{color:var(--text);background:rgba(255,255,255,.06)}
-  .gh{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);cursor:pointer;text-decoration:none}
-  .gh:hover{color:var(--text);background:rgba(255,255,255,.06)}
-  .gh svg{width:15px;height:15px}
-  .ghdrop{position:relative;display:inline-block}
-  .ghmenu{position:absolute;top:calc(100% + 8px);right:0;min-width:230px;background:#0b1118;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.5);display:none;z-index:60;overflow:hidden}
-  .ghdrop.open .ghmenu{display:block}
-  .ghmenu a{display:flex;flex-direction:column;gap:2px;padding:10px 14px;color:var(--muted);font-size:13px;text-decoration:none;border-bottom:1px solid var(--line)}
-  .ghmenu a:last-child{border-bottom:none}
-  .ghmenu a:hover{background:rgba(255,255,255,.06);color:var(--text)}
-  .ghmenu a b{font-size:13px;color:var(--text);font-weight:600}
-  .ghmenu a span{font:11px var(--mono);color:var(--dim)}
-  .ghdrop.ghleft .ghmenu{right:auto;left:0}
-  .hero{padding:76px 0 54px;display:grid;grid-template-columns:1.08fr .92fr;gap:54px;align-items:center}
+  .brand .mark svg{width:19px;height:19px;display:block}
+  .t-fox{color:var(--lavender)}
+  .t-clover{color:var(--green)}
+  .navlinks{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+  .navlinks a{padding:7px 11px;border-radius:9px;transition:color .16s ease,background .16s ease;white-space:nowrap}
+  .navlinks a:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+  .navlinks a.nav-gh{
+    color:var(--fg);border:1px solid var(--line);background:rgba(255,255,255,.02);
+    display:inline-flex;align-items:center;gap:6px;padding:6px 10px;
+  }
+  .navlinks a.nav-gh svg{width:15px;height:15px}
+  .navlinks a.nav-ed{
+    color:#07130b;background:linear-gradient(135deg,var(--lavender),#9f90e0);
+    font-weight:750;padding:6px 12px;
+  }
+  .navlinks a.nav-ed:hover{color:#120d24;background:linear-gradient(135deg,#c6b9f5,#a99bec)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:64px 0 10px}
   .eyebrow{
     display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
-    font-size:11px;letter-spacing:.15em;color:var(--accent-2);text-transform:uppercase;
-    border:1px solid rgba(114,241,200,.22);background:rgba(114,241,200,.05);
-    padding:7px 11px;border-radius:999px;
+    font-size:11px;letter-spacing:.14em;color:var(--green);text-transform:uppercase;
+    border:1px solid rgba(102,201,115,.26);background:rgba(102,201,115,.06);
+    padding:7px 12px;border-radius:999px;
   }
-  .eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 10px var(--accent-2)}
-  h1{font-size:clamp(42px,6.4vw,74px);line-height:1.08;letter-spacing:-.045em;margin:24px 0 22px;font-weight:800}
-  h1 em{font-style:normal;color:var(--accent);text-shadow:0 0 34px rgba(87,214,255,.25)}
-  .lede{max-width:540px;color:var(--muted);font-size:16px;margin:0 0 30px}
-  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+  .eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+  h1{font-size:clamp(48px,8.4vw,88px);line-height:1.02;letter-spacing:-.05em;margin:22px 0 18px;font-weight:850}
+  .lede{max-width:690px;color:var(--muted);font-size:16.5px;margin:0 0 26px}
+  .lede strong{color:var(--fg);font-weight:650}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:9px;
-    min-height:48px;padding:0 20px;border-radius:13px;font-weight:700;font-size:14px;
-    border:1px solid transparent;transition:.18s ease;cursor:pointer;
+    min-height:46px;padding:0 19px;border-radius:12px;font-weight:700;font-size:14px;
+    border:1px solid transparent;transition:.18s ease;cursor:pointer;font-family:inherit;
   }
-  .btn svg{width:17px;height:17px}
-  .btn.primary{background:linear-gradient(135deg,var(--accent),#39b9dc);color:#031018;box-shadow:0 14px 40px rgba(87,214,255,.16)}
-  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 18px 50px rgba(87,214,255,.24)}
-  .btn.ghost{border-color:var(--line-strong);color:var(--text);background:rgba(255,255,255,.02)}
-  .btn.ghost:hover{background:rgba(255,255,255,.05)}
-  .meta{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{
-    font-family:var(--mono);font-size:11px;color:var(--muted);
-    padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.02);
+  .btn svg{width:17px;height:17px;flex:none}
+  .btn.primary{background:linear-gradient(135deg,var(--green),#4fb861);color:#07130b;box-shadow:0 14px 40px rgba(102,201,115,.18)}
+  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 18px 48px rgba(102,201,115,.26)}
+  .btn.lav{background:linear-gradient(135deg,var(--lavender),#9f90e0);color:#120d24;box-shadow:0 14px 40px rgba(186,172,240,.16)}
+  .btn.lav:hover{transform:translateY(-1px)}
+  .btn.ghost{border-color:var(--line);color:var(--fg);background:rgba(255,255,255,.02)}
+  .btn.ghost:hover{background:rgba(255,255,255,.06)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:34px}
+  .pill{
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.02);
+    display:inline-flex;align-items:center;gap:7px;
   }
-  .screen-card{
-    margin:0;padding:12px;border:1px solid var(--line-strong);border-radius:24px;
-    background:linear-gradient(160deg,rgba(18,27,37,.96),rgba(9,14,20,.98));
-    box-shadow:0 40px 100px rgba(0,0,0,.45);
+  .pill:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--lavender)}
+  .pill.green:before{background:var(--green)}
+  .pill.blue:before{background:var(--blue)}
+  .banner-card{
+    margin:0;padding:10px;border:1px solid var(--line);border-radius:24px;
+    background:linear-gradient(160deg,rgba(21,33,48,.96),rgba(12,20,31,.98));
+    box-shadow:0 40px 100px rgba(0,0,0,.45),0 0 0 1px rgba(186,172,240,.05) inset;
+    overflow:hidden;
   }
-  .screen-card img{display:block;width:100%;height:auto;border-radius:14px;image-rendering:pixelated}
-  .screen-card figcaption{display:flex;justify-content:space-between;gap:12px;padding:12px 6px 2px;font:11px var(--mono);color:var(--dim)}
-  .editor-grid{display:grid;grid-template-columns:.92fr 1.08fr;gap:40px;align-items:center}
-  .editor-grid .screen-card{padding:10px}
-  .section-desc{margin:14px 0 22px;color:var(--muted);font-size:14.5px;line-height:1.75;max-width:470px}
-  @media(max-width:900px){.editor-grid{grid-template-columns:1fr;gap:26px}}
+  .banner-card img{display:block;width:100%;height:auto;border-radius:15px}
+
+  /* ---------- sections ---------- */
   section{padding:58px 0}
+  section[id]{scroll-margin-top:78px}
   .section-head{display:flex;align-items:end;justify-content:space-between;gap:30px;margin-bottom:26px}
-  .kicker{font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent-2)}
-  h2{font-size:clamp(27px,4vw,40px);line-height:1.18;letter-spacing:-.035em;margin:9px 0 0;font-weight:750}
-  .section-head p{max-width:440px;color:var(--muted);font-size:14px;margin:0}
-  .installer-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:16px}
+  .kicker{font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--lavender)}
+  h2{font-size:clamp(27px,4vw,40px);line-height:1.16;letter-spacing:-.035em;margin:9px 0 0;font-weight:800}
+  .section-head p{max-width:460px;color:var(--muted);font-size:14px;margin:0}
+  .section-head p a{color:var(--lavender);text-decoration:underline;text-underline-offset:3px}
+
+  /* ---------- why ---------- */
+  .why-grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:18px;align-items:stretch}
+  .why-main{
+    min-width:0;
+    border:1px solid var(--line);border-radius:22px;padding:28px;
+    background:linear-gradient(155deg,rgba(21,33,48,.92),rgba(14,23,36,.96));
+  }
+  .why-main p{color:var(--muted);font-size:15px;line-height:1.8;margin:0 0 14px}
+  .why-main p:last-child{margin-bottom:0}
+  .why-main p b{color:var(--fg);font-weight:650}
+  .why-main a{color:var(--lavender);text-decoration:underline;text-underline-offset:3px}
+  .why-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .tile{
+    min-width:0;
+    border:1px solid var(--line);border-radius:18px;padding:20px;
+    background:linear-gradient(155deg,rgba(21,33,48,.78),rgba(14,23,36,.9));
+    transition:border-color .18s ease,transform .18s ease;
+  }
+  .tile:hover{border-color:rgba(186,172,240,.45);transform:translateY(-2px)}
+  .tile .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;margin-bottom:12px;border:1px solid var(--line);background:rgba(186,172,240,.08)}
+  .tile .ico svg{width:17px;height:17px}
+  .tile h3{margin:0 0 6px;font-size:15px;letter-spacing:-.01em}
+  .tile p{margin:0;color:var(--muted);font-size:12.8px;line-height:1.65}
+
+  /* ---------- gallery ---------- */
+  .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .shot{
+    appearance:none;display:flex;flex-direction:column;text-align:left;width:100%;
+    padding:0;margin:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(21,33,48,.88),rgba(14,23,36,.96));
+    color:inherit;font:inherit;cursor:zoom-in;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .shot:hover{transform:translateY(-3px);border-color:rgba(186,172,240,.55);box-shadow:0 22px 50px rgba(0,0,0,.42)}
+  .shot:focus-visible,.btn:focus-visible,.copy:focus-visible,.lb-close:focus-visible{outline:2px solid var(--lavender);outline-offset:2px}
+  .shot-img{display:block;width:100%;aspect-ratio:642/342;background:var(--bg);overflow:hidden}
+  .shot-img img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+  .shot:hover .shot-img img{transform:scale(1.02)}
+  .shot-cap{display:flex;flex-direction:column;gap:3px;padding:12px 15px 14px}
+  .shot-cap b{font-size:14px;letter-spacing:-.01em}
+  .shot-cap small{font-size:11.8px;color:var(--dim);line-height:1.5}
+  .gallery-note{
+    margin:18px 0 0;padding:12px 16px;border:1px dashed var(--line);border-radius:12px;
+    font-size:12.5px;color:var(--dim);background:rgba(255,255,255,.015);
+  }
+  /* ---------- more gallery (folded extra 4) ---------- */
+  .more-gallery{margin-top:16px}
+  .more-gallery > summary{
+    list-style:none;display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:13px 18px;border:1px solid var(--line);border-radius:14px;cursor:pointer;
+    background:linear-gradient(160deg,rgba(21,33,48,.78),rgba(14,23,36,.92));
+    color:var(--muted);font-size:13.5px;font-weight:650;line-height:1.4;
+    transition:border-color .18s ease,color .18s ease,background .18s ease;
+  }
+  .more-gallery > summary::-webkit-details-marker{display:none}
+  .more-gallery > summary:hover{border-color:rgba(186,172,240,.5);color:var(--fg)}
+  .more-gallery > summary:focus-visible{outline:2px solid var(--lavender);outline-offset:2px}
+  .more-gallery > summary .cnt{
+    font-family:var(--mono);font-size:11px;color:var(--lavender);letter-spacing:.02em;
+    border:1px solid rgba(186,172,240,.35);border-radius:999px;padding:1px 8px;
+    background:rgba(186,172,240,.08);
+  }
+  .more-gallery > summary .chev{width:16px;height:16px;flex:none;color:var(--lavender);transition:transform .2s ease}
+  .more-gallery[open] > summary{border-color:rgba(186,172,240,.45);color:var(--fg)}
+  .more-gallery[open] > summary .chev{transform:rotate(180deg)}
+  .more-gallery .more-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}
+
+  /* ---------- lightbox ---------- */
+  .lightbox{
+    position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+    padding:26px;background:rgba(5,9,14,.86);backdrop-filter:blur(10px);
+  }
+  .lightbox[hidden]{display:none}
+  .lb-inner{
+    position:relative;max-width:min(1060px,100%);width:100%;
+    border:1px solid var(--line);border-radius:22px;padding:14px;
+    background:linear-gradient(160deg,rgba(21,33,48,.98),rgba(12,20,31,.99));
+    box-shadow:0 50px 120px rgba(0,0,0,.6);
+  }
+  .lb-inner img{display:block;width:100%;height:auto;border-radius:12px}
+  .lb-cap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px;padding:12px 6px 4px}
+  .lb-cap b{font-size:15px}
+  .lb-cap span{font-size:12.5px;color:var(--muted)}
+  .lb-close{
+    position:absolute;top:-14px;right:-14px;width:38px;height:38px;border-radius:50%;
+    border:1px solid var(--line);background:var(--panel);color:var(--fg);
+    font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center;
+  }
+  .lb-close:hover{background:var(--panel-2);border-color:var(--lavender)}
+
+  /* ---------- installer ---------- */
+  .installer-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:16px}
   .installer-card{
-    border:1px solid var(--line-strong);border-radius:28px;padding:26px;
-    background:linear-gradient(150deg,rgba(18,27,37,.92),rgba(10,15,22,.97));
+    min-width:0;
+    border:1px solid var(--line);border-radius:26px;padding:26px;
+    background:linear-gradient(150deg,rgba(21,33,48,.94),rgba(14,23,36,.97));
     position:relative;overflow:hidden;
   }
   .installer-card:after{
-    content:"";position:absolute;right:-60px;bottom:-80px;width:220px;height:220px;
-    background:radial-gradient(circle,rgba(87,214,255,.12),transparent 68%);pointer-events:none;
+    content:"";position:absolute;right:-70px;bottom:-90px;width:240px;height:240px;
+    background:radial-gradient(circle,rgba(102,201,115,.13),transparent 68%);pointer-events:none;
   }
-  .installer-card h3{font-size:24px;letter-spacing:-.025em;margin:7px 0 9px}
-  .installer-card p{font-size:13px;color:var(--muted);margin:0 0 20px;max-width:440px}
-  .installer-card .hint{font-size:11px;color:var(--dim);margin:14px 0 0}
-  .installer-card .btn{width:100%;position:relative;z-index:1}
-  .installer-lines{display:grid;gap:7px;margin:18px 0 20px;font:11px var(--mono);color:var(--muted)}
-  .installer-lines span{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:7px}
-  .installer-lines span:last-child{border-bottom:0}
-  .installer-lines b{font-weight:500;color:var(--dim)}
-  .file{font:12px var(--mono);color:var(--text);word-break:break-all;margin:0 0 4px}
-  .sub{font:11px var(--mono);color:var(--dim);margin-bottom:18px}
+  .installer-card h3{font-size:23px;letter-spacing:-.025em;margin:8px 0 9px}
+  .installer-card > p{font-size:13.5px;color:var(--muted);margin:0 0 18px;max-width:500px}
+  .hint{font-size:11.5px;color:var(--dim);margin:12px 0 0}
+  esp-web-install-button{display:block;margin-top:4px;position:relative;z-index:1}
+  esp-web-install-button .btn{width:100%}
+  .unsupported{display:block;font-size:12.5px;color:var(--amber);margin-top:10px}
+  .part-pills{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;position:relative;z-index:1}
+  .part-pill{
+    font-family:var(--mono);font-size:11px;color:var(--muted);
+    padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(12,20,31,.6);
+  }
+  .part-pill b{font-weight:600;color:var(--fg)}
+  .part-pill.hl{border-color:rgba(186,172,240,.5);color:var(--fg)}
+  .part-pill.hl b{color:var(--lavender)}
+  .part-pill.rec b{color:var(--green)}
+  .warn{
+    display:flex;flex-direction:column;gap:4px;margin:18px 0 0;padding:13px 15px;
+    border:1px solid rgba(232,176,76,.38);border-radius:12px;
+    background:rgba(232,176,76,.07);position:relative;z-index:1;
+  }
+  .warn strong{color:var(--amber);font-size:13px;display:flex;align-items:center;gap:7px}
+  .warn strong svg{width:15px;height:15px}
+  .warn span{font-size:12.3px;color:var(--muted);line-height:1.6}
+  .info-list{display:grid;gap:0;margin-top:4px;position:relative;z-index:1}
+  .info-row{
+    display:grid;grid-template-columns:74px 1fr;gap:12px;padding:12px 0;
+    border-bottom:1px solid var(--line-soft);font-size:12.8px;color:var(--muted);line-height:1.6;
+  }
+  .info-row:last-child{border-bottom:0}
+  .info-row b{font-family:var(--mono);font-weight:600;font-size:11px;color:var(--lavender);letter-spacing:.06em;padding-top:2px}
+  .info-row a{color:var(--lavender);text-decoration:underline;text-underline-offset:3px}
+  .info-row code{color:var(--fg);font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:rgba(12,20,31,.6)}
+
+  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+  .step{
+    min-width:0;
+    border:1px solid var(--line);border-radius:18px;padding:20px 22px;
+    background:linear-gradient(160deg,rgba(21,33,48,.62),rgba(14,23,36,.82));
+  }
+  .step b{font:11px var(--mono);color:var(--green);letter-spacing:.12em}
+  .step h3{font-size:15px;margin:8px 0 6px}
+  .step p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.65}
+
+  /* ---------- downloads ---------- */
+  .dl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .dl-card{
+    min-width:0;
+    border:1px solid var(--line);border-radius:22px;padding:24px;
+    background:linear-gradient(155deg,rgba(21,33,48,.92),rgba(14,23,36,.97));
+    display:flex;flex-direction:column;
+  }
+  .dl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:10px}
+  .dl-card h3{font:700 19px var(--mono);letter-spacing:-.02em;margin:0 0 4px;word-break:break-all}
+  .dl-meta{font:11.5px var(--mono);color:var(--dim)}
+  .tag{
+    flex:none;font:600 10.5px var(--mono);letter-spacing:.05em;padding:5px 9px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);
+  }
+  .tag.green{border-color:rgba(102,201,115,.4);color:var(--green);background:rgba(102,201,115,.07)}
+  .tag.lav{border-color:rgba(186,172,240,.4);color:var(--lavender);background:rgba(186,172,240,.07)}
+  .dl-card > p{font-size:13px;color:var(--muted);margin:0 0 18px;line-height:1.65}
+  .dl-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+  .dl-actions .btn{width:100%}
   .sha{
     display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;
-    padding:9px 10px;background:rgba(255,255,255,.02);position:relative;z-index:1;
+    padding:9px 10px;background:rgba(12,20,31,.65);margin-top:12px;min-width:0;
   }
-  .sha code{font:10px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-  .sha button{border:0;background:transparent;color:var(--accent);font:11px var(--mono);cursor:pointer;padding:2px 4px}
-  esp-web-install-button{display:block;margin-top:4px;position:relative;z-index:1}
-  .unsupported{display:block;font-size:12px;color:var(--gold);margin-top:10px}
-  .install{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  .step{border-top:1px solid var(--line-strong);padding-top:18px}
-  .step b{font:11px var(--mono);color:var(--accent);letter-spacing:.12em}
-  .step h3{font-size:15px;margin:8px 0 6px}
-  .step p{font-size:13px;color:var(--muted);margin:0}
-  pre{
-    margin:22px 0 0;padding:18px;border:1px solid var(--line);border-radius:14px;
-    background:#060a0f;color:#b8cce0;font:12px/1.7 var(--mono);overflow:auto;
+  .sha code{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .copy{border:0;background:transparent;color:var(--lavender);font:600 11px var(--mono);cursor:pointer;padding:3px 5px;border-radius:6px;flex:none;font-family:var(--mono)}
+  .copy:hover{background:rgba(186,172,240,.1)}
+
+  .dl-extra{
+    margin-top:16px;border:1px solid var(--line);border-radius:22px;padding:22px 24px;
+    background:linear-gradient(155deg,rgba(21,33,48,.72),rgba(14,23,36,.9));
   }
-  footer{border-top:1px solid var(--line);margin-top:36px;padding:28px 0 42px;color:var(--dim);font-size:12px}
-  .footer-row{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-  .footer-row a{color:var(--muted)}
-  .footer-row a:hover{color:var(--text)}
+  .dl-extra h3{font-size:15px;margin:7px 0 14px;letter-spacing:-.01em}
+  .pkg-list{list-style:none;margin:0;padding:0;display:grid;gap:0}
+  .pkg-list li{
+    display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;
+  }
+  .pkg-list li:last-child{border-bottom:0}
+  .pkg-list code{color:var(--fg);font-size:11.5px;overflow-wrap:anywhere}
+  .pkg-list span{font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap}
+  .pkg-note{font-size:12px;color:var(--dim);margin:10px 0 0}
+  .pkg-note a{color:var(--lavender);text-decoration:underline;text-underline-offset:3px}
+
+  .terminal-card{
+    margin-top:16px;border:1px solid var(--line);border-radius:22px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(21,33,48,.78),rgba(8,13,20,.96));
+  }
+  .terminal-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line-soft)}
+  .terminal-head .copy{border:1px solid var(--line);padding:6px 11px;font-size:11px;color:var(--fg);background:rgba(255,255,255,.02);border-radius:8px}
+  .terminal-head .copy:hover{background:rgba(255,255,255,.07)}
+  .terminal-card pre{
+    margin:0;padding:20px;overflow:auto;color:#C7D7E8;
+    font:12.5px/1.8 var(--mono);background:transparent;
+  }
+  .terminal-card pre .c{color:var(--dim)}
+  .terminal-card pre .k{color:var(--green)}
+  .terminal-card pre .f{color:var(--lavender)}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line-soft);margin-top:24px;padding:26px 0 44px;color:var(--dim);font-size:12px}
+  .footer-row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+  .footer-links{display:flex;flex-wrap:wrap;gap:4px 16px}
+  .footer-links a{color:var(--muted)}
+  .footer-links a:hover{color:var(--fg)}
+
+  /* ---------- layout editor ---------- */
+  .ed-card{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;
+    border:1px solid var(--line);border-radius:24px;padding:26px 28px;
+    background:
+      radial-gradient(420px 200px at 92% 0%,rgba(186,172,240,.14),transparent 70%),
+      linear-gradient(155deg,rgba(21,33,48,.94),rgba(14,23,36,.97));
+  }
+  .ed-card h2{margin:8px 0 10px}
+  .ed-card p{color:var(--muted);font-size:14px;margin:0 0 14px;max-width:640px;line-height:1.75}
+  .ed-steps{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+  .ed-steps li{
+    display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:rgba(12,20,31,.55);
+  }
+  .ed-steps li b{font:700 10.5px var(--mono);color:var(--green);letter-spacing:.04em}
+  .ed-steps code{font-family:var(--mono);font-size:11.5px;color:var(--lavender)}
+  .ed-actions{display:flex;flex-direction:column;gap:10px;min-width:210px}
+  .ed-actions .btn{width:100%}
+  .whats-list{list-style:none;margin:0;padding:0;display:grid;gap:0}
+  .whats-list li{
+    display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;padding:10px 0;
+    border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--muted);line-height:1.65;
+  }
+  .whats-list li:last-child{border-bottom:0}
+  .whats-list b{font-family:var(--mono);font-size:11.5px;color:var(--lavender);letter-spacing:.03em;font-weight:600;padding-top:2px}
+  .whats-list code{color:var(--fg);font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:rgba(12,20,31,.6)}
+
+  /* ---------- responsive ---------- */
+  @media(max-width:980px){
+    .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .more-gallery .more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .why-grid{grid-template-columns:minmax(0,1fr)}
+  }
   @media(max-width:860px){
-    .hero{grid-template-columns:1fr;gap:38px;padding-top:54px}
-    .installer-grid{grid-template-columns:1fr}
-    .install{grid-template-columns:1fr}
-    .navlinks a:not(.nav-dl){display:none}
-  }
-  @media(max-width:560px){
-    .wrap{width:min(100% - 28px,1120px)}
+    .installer-grid{grid-template-columns:minmax(0,1fr)}
+    .dl-grid{grid-template-columns:minmax(0,1fr)}
+    .steps{grid-template-columns:minmax(0,1fr)}
+    .navlinks{gap:2px;overflow-x:auto;scrollbar-width:none}
+    .navlinks::-webkit-scrollbar{display:none}
     .section-head{display:block}
     .section-head p{margin-top:10px}
+    h1{margin-top:18px}
+    .hero{padding-top:44px}
+  }
+  @media(max-width:860px){
+    .ed-card{grid-template-columns:minmax(0,1fr);padding:22px}
+    .ed-actions{flex-direction:row;flex-wrap:wrap;min-width:0}
+    .ed-actions .btn{width:auto;flex:1 1 180px}
+  }
+  @media(max-width:620px){
+    .wrap{width:min(100% - 28px,1120px)}
+    .whats-list li{grid-template-columns:minmax(0,1fr);gap:2px}
+    .gallery{grid-template-columns:minmax(0,1fr)}
+    .more-gallery .more-grid{grid-template-columns:minmax(0,1fr)}
+    .why-tiles{grid-template-columns:minmax(0,1fr)}
+    .brand span.brand-text{display:none}
+    nav{gap:8px}
+    .navlinks{font-size:13px}
+    .navlinks a{padding:6px 7px}
+    .navlinks a.nav-gh{padding:5px 8px}
+    .shot-cap small{font-size:11.5px}
+    .lb-close{top:8px;right:8px}
+    section{padding:44px 0}
   }
 </style>
 </head>
 <body>
+
 <header>
   <div class="wrap">
     <nav>
-      <a class="brand" href="#">
-        <span class="mark">G</span> GNBD <span>miniradio</span>
+      <a class="brand" href="#" aria-label="FoxClover 홈">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><g fill="#66C973"><circle cx="9" cy="9" r="4.4"/><circle cx="15" cy="9" r="4.4"/><circle cx="9" cy="15" r="4.4"/><circle cx="15" cy="15" r="4.4"/></g><circle cx="12" cy="12" r="3" fill="#BAACF0"/></svg>
+        </span>
+        <span class="brand-text"><span class="t-fox">Fox</span><span class="t-clover">Clover</span></span>
       </a>
       <div class="navlinks">
-        <a href="#install" data-i18n="navInstall">설치</a>
-        <a class="nav-dl" href="#download" data-i18n="navDownload">다운로드</a>
-        <a href="docs.html" data-i18n="navDocs">UI 에디터 문서</a>
-        <button class="lang" id="lang" type="button">EN</button>
-        <span class="ghdrop" id="ghHdr">
-          <button class="gh" type="button" aria-label="GitHub repositories" onclick="document.getElementById('ghHdr').classList.toggle('open')"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></button>
-          <span class="ghmenu">
-            <a href="https://github.com/GNBD/ats-mini-dualboot" target="_blank" rel="noopener"><b>ATS Mini Dualboot</b><span>github.com/GNBD/ats-mini-dualboot</span></a>
-            <a href="https://github.com/GNBD/miniradio" target="_blank" rel="noopener"><b>GNBD miniradio</b><span>github.com/GNBD/miniradio</span></a>
-          </span>
-        </span>
+        <a href="#gallery">갤러리</a>
+        <a href="#install">설치</a>
+        <a href="#download">다운로드</a>
+        <a href="docs.html">문서</a>
+        <a class="nav-ed" href="editor/">UI Editor</a>
+        <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg>
+          <span>GitHub</span>
+        </a>
       </div>
     </nav>
   </div>
@@ -186,232 +428,537 @@
 
 <main>
   <section class="hero wrap">
-    <div>
-      <div class="eyebrow">ESP32-S3 + SI4732 FIRMWARE</div>
-      <h1 data-i18n="heroTitle">GNBD miniradio</h1>
-      <p class="lede" data-i18n="heroLede">듀얼부트 + 테마버전 펌웨어</p>
-      <div class="actions">
-        <a class="btn primary" href="#download">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
-          <span data-i18n="btnInstall">설치 및 다운로드</span>
-        </a>
-        <a class="btn ghost" href="#install"><span data-i18n="btnGuide">설치 안내</span></a>
-        <a class="btn ghost" href="docs.html"><span data-i18n="btnUiDocs">UI 에디터 문서</span></a>
-        <span class="ghdrop ghleft" id="ghHero">
-          <button class="btn ghost" type="button" onclick="document.getElementById('ghHero').classList.toggle('open')">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg>
-            <span>GitHub</span>
-          </button>
-          <span class="ghmenu">
-            <a href="https://github.com/GNBD/ats-mini-dualboot" target="_blank" rel="noopener"><b>ATS Mini Dualboot</b><span>github.com/GNBD/ats-mini-dualboot</span></a>
-            <a href="https://github.com/GNBD/miniradio" target="_blank" rel="noopener"><b>GNBD miniradio</b><span>github.com/GNBD/miniradio</span></a>
-          </span>
-        </span>
-      </div>
-      <div class="meta">
-        <span class="chip">v1.2.33</span>
-        <span class="chip">BUILD 261105204846</span>
-        <span class="chip">ESP32-S3</span>
-      </div>
+    <span class="eyebrow">ESP32-S3 · SI4732 포켓 라디오 펌웨어</span>
+    <h1><span class="t-fox">Fox</span><span class="t-clover">Clover</span></h1>
+    <p class="lede">반쯤 동작하는 디코더 대신 <strong>순수한 청취 · 깔끔한 수신 · 눈이 편한 다크 테마 · 빠르고 부드러운 전환 · 실용적인 DX 도구</strong>에 집중한 ATS-Mini 포켓 라디오 펌웨어.</p>
+    <div class="actions">
+      <a class="btn primary" href="#install">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
+        브라우저에서 바로 설치
+      </a>
+      <a class="btn lav" href="editor/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+        레이아웃 에디터
+      </a>
+      <a class="btn ghost" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg>
+        GitHub
+      </a>
     </div>
-
-    <figure class="screen-card">
-      <img src="download/miniradio.png" width="320" height="170" alt="GNBD miniradio radio screen">
-      <figcaption><span>GNBD miniradio</span><span>VHF FM · 103.50 MHz</span></figcaption>
+    <div class="pills">
+      <span class="pill">v2.2.11</span>
+      <span class="pill">BUILD 270101122036</span>
+      <span class="pill green">DBFM v4.3.8</span>
+      <span class="pill blue">ESP32-S3 · SI4732</span>
+    </div>
+    <figure class="banner-card">
+      <img src="images/banner.png" width="1280" height="360" alt="FoxClover — 차분한 다크 테마의 포켓 라디오 화면과 배너">
     </figure>
   </section>
 
-<section class="wrap editor-grid" id="editor">
-    <div>
-      <div class="eyebrow">UI EDITOR · v0.1.0 beta</div>
-      <h2 data-i18n="editorTitle">화면을 직접 그리세요.</h2>
-      <p class="section-desc" data-i18n="editorDesc">320×170 레이아웃을 브라우저에서 끌어다 놓고 저장하면 라디오에 바로 적용됩니다. FM·AM·SSB 레이아웃과 테마 색상까지 한 곳에서.</p>
-      <div class="actions">
-        <a class="btn primary" href="docs.html"><span data-i18n="btnUiDocs">UI 에디터 문서</span></a>
-      </div>
-    </div>
-    <figure class="screen-card">
-      <img src="download/editor.png" loading="lazy" alt="GNBD MINI-radio UI Editor screenshot">
-      <figcaption><span>GNBD UI Editor</span><span>320 × 170 · v0.1.0 beta</span></figcaption>
-    </figure>
-  </section>
-
-  <section id="download" class="wrap">
+  <section class="wrap" id="about">
     <div class="section-head">
       <div>
-        <div class="kicker">Install / Download</div>
-        <h2 data-i18n="installTitle">지금 바로 설치.</h2>
+        <div class="kicker">Why FoxClover</div>
+        <h2>왜 FoxClover인가요?</h2>
       </div>
-      <p data-i18n="installDesc">ESP32-S3의 ROM 부트매니저를 사용합니다. USB 케이블과 Chrome 또는 Edge가 필요합니다.</p>
+      <p>어설픈 디코더를 얹어 두기보다, 라디오를 들을 때 실제로 중요한 것에 집중했습니다.</p>
+    </div>
+    <div class="why-grid">
+      <article class="why-main">
+        <p>FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다.</p>
+        <p>지금은 라디오를 들을 때 실제로 중요한 것에 집중합니다 — <b>순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.</b></p>
+        <p>아무것도 버리지 않았습니다. 예전 miniradio 라인(v1.2.33, 디코더 포함)은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다.</p>
+      </article>
+      <div class="why-tiles">
+        <div class="tile">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#66C973" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.4" fill="#66C973" stroke="none"/><path d="M12 12v7"/></svg></span>
+          <h3>순수한 청취</h3>
+          <p>AM / FM / LW / SW에 SSB + BFO, RDS까지. 디코더 코드가 없어 RAM·플래시·CPU를 청취 품질과 안정성에 씁니다.</p>
+        </div>
+        <div class="tile">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#BAACF0" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg></span>
+          <h3>다크 테마 4종</h3>
+          <p>Clover · Lavender · Blue · Amber. 2×2 카드 선택기에서 각 카드가 자기 팔레트로 그려집니다.</p>
+        </div>
+        <div class="tile">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#5FA8E8" stroke-width="2"><path d="M13 2 4 14h6l-1 8 10-13h-6l0-7z"/></svg></span>
+          <h3>빠른 전환</h3>
+          <p>PSRAM 스냅샷으로 메뉴 ↔ 라디오 전환을 프레임마다 한 번만 전송합니다. 끊김 없이 부드럽게.</p>
+        </div>
+        <div class="tile">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#E8B04C" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+          <h3>실용 DX 도구</h3>
+          <p>Bands 전파 상태판 · Where? DX 지도 · EiBi 시간표 · 날씨와 대기질을 한 화면에.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="whats-new">
+    <div class="dl-extra" style="margin-top:0">
+      <div class="kicker">What's new · 2.2.11</div>
+      <h3>FoxClover 2.2.11 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>날씨 핫픽스</b><span>하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.</span></li>
+        <li><b>내장 레이아웃 에디터 (/ui)</b><span>라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.</span></li>
+        <li><b>원격 볼륨 알약 깜빡임 수정</b><span>웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.10</div>
+      <h3>FoxClover 2.2.10 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>Weather 6페이지</b><span>NOW(움직이는 하늘 띠) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. 4테마 색 연동, US AQI·일출일몰·가시거리 등 확장.</span></li>
+        <li><b>작은 한글 · 다국어 글꼴</b><span>Galmuri9 기반 10×10 한글 2,350자와 일본어·중국어 16×16 글꼴 4,565자를 추가했습니다.</span></li>
+        <li><b>새 Lua API · 오류 화면 · 숨은 메뉴</b><span><code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, 테마형 오류 화면, About 7연타 숨은 진단 메뉴.</span></li>
+        <li><b>웹 날씨 위치 설정 · 원격 알약</b><span>웹 Settings에서 날씨 위치 관리, 웹 볼륨·밝기 변경이 라디오 화면에 바로 반영.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.9</div>
+      <h3>FoxClover 2.2.9 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>부드러운 UI 움직임</b><span>메뉴 전환 슬라이드를 시간 기반으로 바꿨습니다. 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 써서, 프레임을 건너뛰어도 움직임이 늘어나지 않습니다. Animations를 끄면 지금처럼 즉시 전환됩니다.</span></li>
+        <li><b>RSSI/SNR 미터 댐핑</b><span>신호 막대가 샘플 사이를 부드럽게 미끄러집니다. 밴드·주파수·모드를 바꾸면 바로 목표값으로 붙어 튜닝 감각은 그대로입니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.8</div>
+      <h3>FoxClover 2.2.8 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>스플래시 60 fps</b><span>클로버-여우 부팅 스플래시를 60 fps로 최적화했습니다. 같은 그림, 같은 1.62초, 더 매끄럽게.</span></li>
+        <li><b>전파 아크 페이드아웃</b><span>안쪽·바깥쪽 전파 아크가 둘 다 완전히 사라져, 마지막 화면은 엠블럼과 워드마크만 깨끗하게 남습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.7</div>
+      <h3>FoxClover 2.2.7 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>DBFM 체인 부팅 핫픽스</b><span>DBFM으로 체인 부팅할 때도 클로버-여우 스플래시가 정상적으로 뜹니다. 펌웨어 내부 재시작은 원샷 스킵 토큰으로 구분합니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.6</div>
+      <h3>FoxClover 2.2.6 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>클로버-여우 스플래시</b><span>정상 콜드 부팅에서 약 1.6초짜리 애니메이션 스플래시가 뜹니다. 네잎클로버가 피어나고 여우 귀가 솟아오르는 그림을 수식으로 그립니다.</span></li>
+        <li><b>Weather LOCATIONS 수정</b><span>위치 목록 페이지에서 엔코더로 빠져나올 수 없던 문제를 고쳤습니다.</span></li>
+        <li><b>Web Login 안내</b><span>System 탭에 기본 계정 안내를 추가했습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.5</div>
+      <h3>FoxClover 2.2.5 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>애드온 저장소</b><span><code>mr.store_get()</code> · <code>mr.store_set()</code>으로 애드온별 격리 저장소가 생겼습니다. 애드온당 4096 B, 종료 시 한 번만 플래시에 씁니다.</span></li>
+        <li><b>Weather 4페이지 · IP 자동 위치</b><span><code>NOW · 7-DAY · SPACE / DX · LOCATIONS</code> 4페이지로 개편. 위치가 비어 있거나 <code>AUTO</code>면 IP로 자동 감지합니다.</span></li>
+        <li><b>Where? 개편</b><span>전폭 지도와 2줄 정보 바 — 방송국 이름, 거리·방위, 수신지에서 송신지까지 한눈에.</span></li>
+        <li><b>오류 화면 · 화면 큐</b><span>애드온 오류가 전체 화면으로 뜨고 버튼을 눌러야 닫힙니다. 화면 명령 큐는 2048개로 커졌고 <code>mr.flush(true)</code> 동기 flush와 <code>mr.disp_dropped()</code>가 추가됐습니다.</span></li>
+        <li><b>Quick Seek · 웹 밴드 칩</b><span>퀵 메뉴에 Seek 항목, 웹 UI Radio 탭에 밴드 칩 버튼 14개가 추가됐습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.4</div>
+      <h3>FoxClover 2.2.4 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>애드온 Wi-Fi 대기 수정</b><span>Get Add-ons와 <code>-- @wifi</code> 애드온이 실제 STA 연결 상태를 기다립니다. 연결 직후 타임아웃되던 문제가 사라졌습니다.</span></li>
+        <li><b>신뢰 목록 보강</b><span>사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.3</div>
+      <h3>FoxClover 2.2.3 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>내장 Fox 애드온 6종</b><span>모스, 클로버 캐치, 브레이커, 스네이크, 날씨 DX, 스펙트럼이 첫 부팅 때 설치됩니다.</span></li>
+        <li><b>Get Add-ons</b><span>공식 애드온 카탈로그에서 골라 설치합니다. 크기·SHA-256 검증 후 설치하고 자동으로 실행하지는 않습니다.</span></li>
+        <li><b>애드온 안정성 점검</b><span>PSRAM 버퍼 해제 경로와 <code>mr.exit()</code> 동작을 다듬었습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.2</div>
+      <h3>FoxClover 2.2.2 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>애드온 SAVE 수정 · 새 Lua API 7종</b><span><code>scroll_rect</code> · <code>text_w</code> · <code>get_lang</code> · <code>get_band_range</code> · <code>get_location</code> · <code>get_solar</code> · 실험적 <code>adc_sample</code>(Root).</span></li>
+        <li><b>내장 언어 5종</b><span>English · 한국어 · Русский · Deutsch · Português 내장, PT/BR 국기 추가.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.1</div>
+      <h3>FoxClover 2.2.1 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>올인원 Web UI</b><span><code>/</code> · <code>/app</code> · <code>/radio</code> 모두 하나의 FoxClover 다크 SPA로 통합 — <code>Radio · Presets · Add-ons · Files · System</code> 5탭, 새 <code>/api/presets</code> 프리셋 이름 변경, 모바일 390 px <code>Files</code> 파일명 2줄 표시. 옛 허브와 중복 페이지를 덜어내 app0 여유가 2.2.0보다 11,088 B 늘었습니다 (1,302,448 B).</span></li>
+        <li><b>Sleep timer</b><span>한 번만 울리는 슬립 타이머로 수정했습니다. <code>Display → Sleep timer</code>(0–100분)가 볼륨·튜닝·저장으로 리셋되지 않고, 딥슬립에서 깨어나도 다시 걸리지 않습니다.</span></li>
+        <li><b>실시간 RSQ</b><span>애드온에서 <code>mr.read_rsq()</code> · <code>mr.get_rssi()</code> · <code>mr.get_snr()</code>가 칩에서 바로 읽은 실시간 RSSI/SNR을 돌려줍니다. <code>mr.get_eibi()</code>(방송국 정보) · <code>mr.get_time()</code>(시각)도 새로 추가.</span></li>
+        <li><b>스플래시 상단바</b><span>스플래시 동안 상단바와 <code>SLEEP</code> 배지가 그려지지 않도록 막아 깜빡임과 겹침을 없앴습니다.</span></li>
+        <li><b>음소거 복원</b><span>애드온 종료 시 음소거 상태만 정확히 되돌리고(<code>mr.get_mute()</code> 극성 수정), 종료 탭이 라디오 화면에서 두 번 눌리지 않도록 250 ms 입력 잠금을 넣었습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.0</div>
+      <h3>FoxClover 2.2.0 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>Custom Layout</b><span>테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui/*.layout</code>을 골라 바로 적용합니다. 비어 있으면 “No .layout in /ui”.</span></li>
+        <li><b>Web UI 개편</b><span>FoxClover 다크 테마로 통일한 <code>/radio</code> 화면 — Radio · Status · Add-ons · Files 탭, RSSI/SNR 그라데이션 바, 메모리 used / total 표시.</span></li>
+        <li><b>UI Editor 분리</b><span>내장 에디터를 덜어내 앱 영역이 약 182 KB 늘었습니다. 레이아웃 에디터는 서버 <code>/editor/</code>에서 열립니다.</span></li>
+        <li><b>Add-on Wi-Fi</b><span>애드온 <code>-- @wifi</code> · <code>mr.wifi_on()</code> 재연결과 <code>http_get()</code> 리다이렉트 처리를 고쳤습니다.</span></li>
+        <li><b>NVS 가져오기</b><span>처음 설정 중 이전 <code>miniradio</code> 저장값을 FoxClover로 가져올 수 있습니다 (원본 저장값은 그대로 유지).</span></li>
+        <li><b>표시 수정</b><span>태극기 문양 위치, About 메모리 표기 통일, Where? 송신소 표 140개 갱신, 스플래시 상단바 깜빡임 수정.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap" id="gallery">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Screen gallery</div>
+        <h2>화면 갤러리</h2>
+      </div>
+      <p>펌웨어의 실제 320×170 레이아웃 · 글꼴 · 팔레트로 호스트에서 그린 미리보기입니다. 카드를 누르면 크게 볼 수 있습니다.</p>
+    </div>
+
+    <div class="gallery">
+      <button class="shot" type="button" data-full="images/main.png" data-title="메인 라디오" data-sub="큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금">
+        <span class="shot-img"><img src="images/main.png" width="642" height="342" loading="lazy" alt="FoxClover 메인 라디오 화면 — 99.80 MHz FM 스테레오, NHK World Radio Japan 1/3, AFC 알약, RSSI / SNR 막대와 주파수 눈금"></span>
+        <span class="shot-cap"><b>메인 라디오</b><small>큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/menu.png" data-title="3×2 메뉴" data-sub="Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개">
+        <span class="shot-img"><img src="images/menu.png" width="642" height="342" loading="lazy" alt="FoxClover 3×2 설정 메뉴 — Radio, Tune, Audio, Display, Pro/RF, System 큰 타일 6개, 타일마다 24×24 아이콘"></span>
+        <span class="shot-cap"><b>3×2 메뉴</b><small>Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/settings.png" data-title="하위 메뉴 — Display" data-sub="Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩">
+        <span class="shot-img"><img src="images/settings.png" width="642" height="342" loading="lazy" alt="FoxClover 설정 하위 화면(Display) — Back, Brightness 80%, Auto brightness, Theme Clover 행과 실제 값"></span>
+        <span class="shot-cap"><b>하위 메뉴 — Display</b><small>Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/themes.png" data-title="테마 선택기" data-sub="2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기">
+        <span class="shot-img"><img src="images/themes.png" width="642" height="342" loading="lazy" alt="FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐"></span>
+        <span class="shot-cap"><b>테마 선택기</b><small>2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/weather.png" data-title="날씨 · 대기질" data-sub="현재 · 시간별 · 3일 예보 · PM10 / PM2.5">
+        <span class="shot-img"><img src="images/weather.png" width="642" height="342" loading="lazy" alt="FoxClover 날씨 화면 — 23도 구름 조금, 습도, 풍속, PM10 17, PM2.5 12, 3일 예보"></span>
+        <span class="shot-cap"><b>날씨 · 대기질</b><small>현재 · 시간별 · 3일 예보 · PM10 / PM2.5</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/about.png" data-title="About" data-sub="FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625">
+        <span class="shot-img"><img src="images/about.png" width="642" height="342" loading="lazy" alt="FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크, VERSION 2.1.1, BUILD 261229155625"></span>
+        <span class="shot-cap"><b>About</b><small>FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/where.png" data-title="Where? — DX 지도" data-sub="방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위">
+        <span class="shot-img"><img src="images/where.png" width="642" height="342" loading="lazy" alt="FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3"></span>
+        <span class="shot-cap"><b>Where? — DX 지도</b><small>방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위</small></span>
+      </button>
+
+      <button class="shot" type="button" data-full="images/bands-bc.png" data-title="Bands — 방송 (BEST / BAD)" data-sub="오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지">
+        <span class="shot-img"><img src="images/bands-bc.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 방송(BC) 화면 — B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD"></span>
+        <span class="shot-cap"><b>Bands — 방송 (BEST / BAD)</b><small>오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지</small></span>
+      </button>
+    </div>
+
+    <details class="more-gallery">
+      <summary>
+        <span>더 보기 · 추가/고급 화면</span>
+        <span class="cnt">4</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="gallery more-grid">
+        <button class="shot" type="button" data-full="images/bands-ham.png" data-title="Bands — 아마추어" data-sub="HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인">
+          <span class="shot-img"><img src="images/bands-ham.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 아마추어(HAM) 화면 — 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택"></span>
+          <span class="shot-cap"><b>Bands — 아마추어 (HAM)</b><small>HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인</small></span>
+        </button>
+
+        <button class="shot" type="button" data-full="images/quick.png" data-title="퀵 항목" data-sub="길게 눌러 여는 퀵 리스트를 스위치만으로 편집">
+          <span class="shot-img"><img src="images/quick.png" width="642" height="342" loading="lazy" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치 목록"></span>
+          <span class="shot-cap"><b>퀵 항목</b><small>길게 눌러 여는 퀵 리스트를 스위치만으로 편집</small></span>
+        </button>
+
+        <button class="shot" type="button" data-full="images/i18n.png" data-title="언어 — EN / KO / RU / DE / PT" data-sub="English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프">
+          <span class="shot-img"><img src="images/i18n.png" width="642" height="342" loading="lazy" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 글꼴로 표시"></span>
+          <span class="shot-cap"><b>언어 — EN / KO / RU / DE / PT</b><small>English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프</small></span>
+        </button>
+
+        <button class="shot" type="button" data-full="images/splash-wipe.png" data-title="스플래시" data-sub="왼쪽에서 오른쪽 색 채우기, 로딩 바 없음">
+          <span class="shot-img"><img src="images/splash-wipe.png" width="642" height="342" loading="lazy" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음"></span>
+          <span class="shot-cap"><b>스플래시</b><small>왼쪽에서 오른쪽 색 채우기, 로딩 바 없음</small></span>
+        </button>
+      </div>
+    </details>
+
+    <p class="gallery-note">호스트 렌더 미리보기 — 실제 320×170 레이아웃/폰트/팔레트, 카메라 촬영 아님.</p>
+  </section>
+
+  <section class="wrap" id="editor">
+    <div class="ed-card">
+      <div>
+        <div class="kicker">UI Layout Editor</div>
+        <h2>레이아웃 에디터</h2>
+        <p>FoxClover 2.2.11부터 <b>라디오 자체가 <code>/ui</code>에서 레이아웃 에디터를 제공</b>합니다. 320×170 실시간 캔버스에서 위젯을 끌어 배치하고, 템플릿 3종 · 팔레트 4종(Clover/Lavender/Blue/Amber) · 색 선택기로 꾸민 뒤 <b>저장 + 기기에 적용</b>을 누르면 끝납니다. 아래 에디터는 라디오에 연결되지 않은 상태에서도 템플릿을 구경하고 <code>.layout</code> 파일로 내려받는 오프라인 빌더입니다.</p>
+        <ul class="ed-steps">
+          <li><b>01</b> 라디오 Web UI의 <code>System → UI Editor</code> 또는 <code>http://&lt;라디오 IP&gt;/ui</code> 열기</li>
+          <li><b>02</b> 템플릿 선택 → 위젯 배치 · 색상 선택 → <code>저장 + 기기에 적용</code></li>
+          <li><b>03</b> 되돌리려면 <code>기본으로 되돌리기</code> (내장 Clover UI로 복귀)</li>
+        </ul>
+      </div>
+      <div class="ed-actions">
+        <a class="btn lav" href="editor/">오프라인 에디터 열기</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="install">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Install</div>
+        <h2>지금 바로 설치.</h2>
+      </div>
+      <p>ESP32-S3의 ROM 부트매니저를 사용합니다. USB 데이터 케이블과 Chrome 또는 Edge(HTTPS)가 필요합니다.</p>
     </div>
 
     <div class="installer-grid">
       <article class="installer-card">
-        <div class="kicker">Browser installer</div>
-        <h3 data-i18n="browserTitle">브라우저에서 설치</h3>
-        <p data-i18n="browserDesc">기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 펌웨어를 기록합니다.</p>
+        <div class="kicker">Browser installer · Web Serial</div>
+        <h3>브라우저에서 설치</h3>
+        <p>기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.11과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.</p>
+
         <esp-web-install-button manifest="manifest.json">
           <button slot="activate" class="btn primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
-            GNBD Installer
+            FoxClover 설치
           </button>
           <span slot="unsupported" class="unsupported">Chrome 또는 Edge에서 HTTPS로 열어주세요.</span>
           <span slot="not-allowed" class="unsupported">이 브라우저에서는 Web Serial을 사용할 수 없습니다.</span>
         </esp-web-install-button>
-        <p class="hint">Web Serial · BM v4 + recovery 4.3.5</p>
-        <div class="installer-lines">
-          <span><b>bootloader</b> 0x000000</span>
-          <span><b>partition</b> 0x008000</span>
-          <span><b>otadata</b> 0x00E000</span>
-          <span><b>application</b> 0x010000</span>
-          <span><b>recovery</b> 0x860000</span>
+
+        <p class="hint">Chrome / Edge · HTTPS 전용 · Web Serial · BM v4 + DBFM recovery 4.3.8</p>
+
+        <div class="part-pills" aria-label="기록되는 파티션 주소">
+          <span class="part-pill"><b>bootloader</b> 0x000000</span>
+          <span class="part-pill"><b>partition</b> 0x008000</span>
+          <span class="part-pill"><b>otadata</b> 0x00E000</span>
+          <span class="part-pill hl"><b>FoxClover</b> 0x010000</span>
+          <span class="part-pill rec"><b>DBFM recovery</b> 0x860000</span>
+        </div>
+
+        <div class="warn" role="note">
+          <strong>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r=".8" fill="currentColor" stroke="none"/></svg>
+            16 MB 전체 백업 권장
+          </strong>
+          <span>0x000000에 쓰면 부트로더 영역이 바뀝니다. 설치 전에 <code>read_flash 0x0 0x1000000</code>로 16 MB 전체 플래시를 백업해 두세요. 아래 다운로드 섹션에 명령이 있습니다.</span>
         </div>
       </article>
 
       <article class="installer-card">
-        <div class="kicker">OTA image</div>
-        <h3 data-i18n="otaTitle">OTA 파일만 받기</h3>
-        <p data-i18n="otaDesc">이미 다른 방식으로 업데이트하거나, 앱 영역만 교체하려면 OTA 이미지를 사용하세요.</p>
-        <p class="file">GNBD_miniradio_1.2.33_ota.bin</p>
-        <div class="sub">BUILD 261105204846 · 1,775,152 bytes</div>
-        <a class="btn ghost" href="download/GNBD_miniradio_1.2.33_ota.bin" download>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
-          <span data-i18n="otaBtn">OTA 이미지 다운로드</span>
-        </a>
-        <!-- 이전 버전 링크: 필요 시 주석 해제 (docs/old.html)
-        <a class="btn ghost" href="old.html" style="margin-top:8px">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v9m0 0 4-4m-4 4-4-4"/><path d="M4 4h16"/></svg>
-          <span>이전 버전 다운로드</span>
-        </a>
-        -->
-        <div class="sha" style="margin-top:14px">
-          <code id="sha">07d6211e68476d202d18baef07e91eaed385c288a91b8552dd537ea61c4fd51d</code>
-          <button id="copy" type="button" data-i18n="copy">복사</button>
+        <div class="kicker">Before you flash</div>
+        <h3>알아 두세요</h3>
+        <div class="info-list">
+          <div class="info-row"><b>이름</b><span>BLE 광고 이름과 Wi-Fi AP SSID가 모두 <code>FoxClover</code>로 바뀌었습니다 (이전 <code>MINI-radio</code>).</span></div>
+          <div class="info-row"><b>Web UI</b><span>내장 Web UI는 FoxClover 다크 테마 하나로 통합된 5탭 SPA — <code>Radio · Presets · Add-ons · Files · System</code>. <code>/</code> · <code>/app</code> · <code>/radio</code> 모두 같은 화면입니다.</span></div>
+          <div class="info-row"><b>Custom</b><span>테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui</code>의 <code>*.layout</code>을 선택해 바로 적용합니다.</span></div>
+          <div class="info-row"><b>Editor</b><span>라디오 Web UI <code>/ui</code>에 레이아웃 에디터가 내장되어 있습니다(System → UI Editor). 오프라인에서는 <a href="editor/">페이지 에디터</a>에서 <code>.layout</code>을 만들어 <code>Files</code>로 올릴 수도 있습니다.</span></div>
+          <div class="info-row"><b>안전</b><span>eFuse · Secure Boot · Flash Encryption은 사용하지 않습니다.</span></div>
+          <div class="info-row"><b>Beta 확장</b><span>언어팩(<code>/flash/lang/*.lua</code>)과 Lua 애드온(<code>/flash/addons/*.lua</code>)은 아직 <strong>Beta</strong>입니다. 직접 만드는 방법은 <a href="docs.html">문서</a> 21·22장에 정리했습니다.</span></div>
+          <div class="info-row"><b>이전 라인</b><span>이전 miniradio 라인(v1.2.33)은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 보존되어 있습니다.</span></div>
         </div>
-        <p class="hint">SHA256 · <a href="download/SHA256SUMS.txt" download data-i18n="checksumFile">체크섬 파일</a></p>
       </article>
+    </div>
+
+    <div class="steps">
+      <div class="step"><b>01 / 연결</b><h3>USB로 연결</h3><p>데이터 전송이 되는 USB 케이블로 기기와 PC를 연결합니다.</p></div>
+      <div class="step"><b>02 / 설치</b><h3>브라우저에서 설치</h3><p>Chrome 또는 Edge에서 이 페이지를 HTTPS로 열고 설치 버튼을 누릅니다. 16 MB 백업을 먼저 해 두면 안전합니다.</p></div>
+      <div class="step"><b>03 / 확인</b><h3>부팅과 체크섬 확인</h3><p>재부팅 후 스플래시에 FoxClover가 뜨는지 확인합니다. 파일로 직접 기록했다면 SHA-256을 대조하세요.</p></div>
     </div>
   </section>
 
-  <section id="install" class="wrap">
+  <section class="wrap" id="download">
     <div class="section-head">
       <div>
-        <div class="kicker">Flash notes</div>
-        <h2 data-i18n="notesTitle">설치 전에.</h2>
+        <div class="kicker">Direct downloads</div>
+        <h2>파일로 직접 받기</h2>
       </div>
-      <p data-i18n="notesDesc">브라우저 설치는 전체 이미지를 기록합니다. 기존 설정을 유지하려면 OTA 이미지를 앱 영역에만 기록하세요.</p>
+      <p>USB 케이블로 직접 기록하거나 체크섬을 확인할 때 사용하세요. 전체 목록은 <a href="download/sha256sums.txt" download>sha256sums.txt</a>에 있습니다.</p>
     </div>
-    <div class="install">
-      <div class="step"><b>01 / CONNECT</b><h3 data-i18n="step1Title">USB로 연결</h3><p data-i18n="step1Desc">데이터 전송이 되는 USB 케이블로 기기와 PC를 연결합니다.</p></div>
-      <div class="step"><b>02 / INSTALL</b><h3 data-i18n="step2Title">브라우저에서 설치</h3><p data-i18n="step2Desc">Chrome 또는 Edge에서 이 페이지를 열고 설치 버튼을 누릅니다.</p></div>
-      <div class="step"><b>03 / VERIFY</b><h3 data-i18n="step3Title">체크섬 확인</h3><p data-i18n="step3Desc">OTA로 설치하는 경우 다운로드 파일의 SHA256을 확인하세요.</p></div>
+
+    <div class="dl-grid">
+      <article class="dl-card">
+        <div class="dl-top">
+          <div>
+            <h3>foxclover.bin</h3>
+            <div class="dl-meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,771,376 B</div>
+          </div>
+          <span class="tag green">app-only</span>
+        </div>
+        <p>앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.11 · BUILD 270101122036.</p>
+        <div class="dl-actions">
+          <a class="btn primary" href="download/foxclover.bin" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
+            foxclover.bin 다운로드
+          </a>
+        </div>
+        <div class="sha">
+          <code>d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36</code>
+          <button class="copy" type="button" data-copy="d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36">복사</button>
+        </div>
+      </article>
+
+      <article class="dl-card">
+        <div class="dl-top">
+          <div>
+            <h3>foxclover-merged.bin</h3>
+            <div class="dl-meta">원클릭 전체 이미지 · 0x0 · 2,836,912 B</div>
+          </div>
+          <span class="tag lav">standalone</span>
+        </div>
+        <p>부트로더 + 파티션 테이블 + OTA 데이터 + 앱을 합친 독립 이미지입니다. 0x0에 한 번에 기록합니다. 16 MB 전체 백업을 먼저 권장합니다.</p>
+        <div class="dl-actions">
+          <a class="btn lav" href="download/foxclover-merged.bin" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
+            foxclover-merged.bin 다운로드
+          </a>
+        </div>
+        <div class="sha">
+          <code>b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83</code>
+          <button class="copy" type="button" data-copy="b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83">복사</button>
+        </div>
+      </article>
     </div>
-<pre>esptool.py --chip esp32s3 -p COM7 write_flash 0x10000 GNBD_miniradio_1.2.33_ota.bin</pre>
+
+    <div class="dl-extra">
+      <div class="kicker">Package contents</div>
+      <h3>브라우저 설치에 함께 기록되는 DBFM v4.3.8 파일</h3>
+      <ul class="pkg-list">
+        <li><code>download/bm/ats-mini-bootloader-v4.bin</code><span>0x000000 · 20,000 B</span></li>
+        <li><code>download/bm/ats-mini-partitions-v4.bin</code><span>0x008000 · 3,072 B</span></li>
+        <li><code>download/ota_data_initial.bin</code><span>0x00E000 · 8,192 B</span></li>
+        <li><code>download/bm/ats-mini-recovery-4.3.8.bin</code><span>0x860000 · 1,416,320 B</span></li>
+      </ul>
+      <p class="pkg-note">모든 파일의 SHA-256은 <a href="download/sha256sums.txt" download>download/sha256sums.txt</a> · DBFM은 <a href="https://github.com/GNBD/ats-mini-dualboot/releases/tag/v4.3.8-dualboot" target="_blank" rel="noopener">GNBD/ats-mini-dualboot v4.3.8-dualboot</a> 릴리스에서 가져왔습니다.</p>
+    </div>
+
+    <div class="terminal-card">
+      <div class="terminal-head">
+        <span class="kicker">esptool.py</span>
+        <button class="copy" type="button" id="copyCmd">명령 복사</button>
+      </div>
+<pre id="cmdBlock"><span class="c"># 1) 먼저 16 MB 전체 백업 (0x0에 쓰면 부트로더 영역이 바뀝니다)</span>
+esptool.py --chip esp32s3 -p &lt;port&gt; -b 460800 read_flash 0x0 0x1000000 flash-backup.bin
+
+<span class="c"># 2) 원클릭 전체 이미지 (부트로더 + 파티션 + OTA 데이터 + 앱)</span>
+esptool.py --chip esp32s3 -p &lt;port&gt; -b 460800 write_flash 0x0 foxclover-merged.bin
+
+<span class="c"># 3) 앱 영역만 (app0 / ota_0)</span>
+esptool.py --chip esp32s3 -p &lt;port&gt; -b 460800 write_flash 0x10000 foxclover.bin</pre>
+    </div>
   </section>
 </main>
 
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="화면 미리보기">
+  <div class="lb-inner">
+    <button class="lb-close" id="lbClose" type="button" aria-label="닫기">✕</button>
+    <img id="lbImg" alt="">
+    <div class="lb-cap"><b id="lbTitle"></b><span id="lbSub"></span></div>
+  </div>
+</div>
+
 <footer>
   <div class="wrap footer-row">
-    <span>© <span id="year">2026</span> GNBD</span>
-    <span>MIT License · ESP Web Tools Apache-2.0 · third-party notices</span>
+    <span>© 2026 GNBD · MIT License · miniradio Contributors &amp; FoxClover · ESP Web Tools Apache-2.0</span>
+    <span class="footer-links">
+      <a href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="docs.html">docs</a>
+      <a href="editor/">editor</a>
+    </span>
   </div>
 </footer>
 
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 <script>
-  /* GitHub repo dropdown: header + hero. Click outside closes it. */
-  document.addEventListener('click', (e) => {
-    document.querySelectorAll('.ghdrop.open').forEach((d) => {
-      if (!d.contains(e.target)) d.classList.remove('open');
-    });
-  });
-  const I18N = {
-    ko: {
-      navInstall: "설치",
-      navDownload: "다운로드",
-      navDocs: "UI 에디터 문서",
-      editorTitle: "화면을 직접 그리세요.",
-      editorDesc: "320×170 레이아웃을 브라우저에서 끌어다 놓고 저장하면 라디오에 바로 적용됩니다. FM·AM·SSB 레이아웃과 테마 색상까지 한 곳에서.",
-      heroTitle: "GNBD miniradio",
-      heroLede: "듀얼부트 + 테마버전 펌웨어",
-      btnInstall: "설치 및 다운로드",
-      btnGuide: "설치 안내",
-      btnUiDocs: "UI 에디터 문서",
-      installTitle: "지금 바로 설치.",
-      installDesc: "ESP32-S3의 ROM 부트매니저를 사용합니다. USB 케이블과 Chrome 또는 Edge가 필요합니다.",
-      browserTitle: "브라우저에서 설치",
-      browserDesc: "기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 펌웨어를 기록합니다.",
-      otaTitle: "OTA 파일만 받기",
-      otaDesc: "이미 다른 방식으로 업데이트하거나, 앱 영역만 교체하려면 OTA 이미지를 사용하세요.",
-      otaBtn: "OTA 이미지 다운로드",
-      notesTitle: "설치 전에.",
-      notesDesc: "브라우저 설치는 전체 이미지를 기록합니다. 기존 설정을 유지하려면 OTA 이미지를 앱 영역에만 기록하세요.",
-      step1Title: "USB로 연결", step1Desc: "데이터 전송이 되는 USB 케이블로 기기와 PC를 연결합니다.",
-      step2Title: "브라우저에서 설치", step2Desc: "Chrome 또는 Edge에서 이 페이지를 열고 설치 버튼을 누릅니다.",
-      step3Title: "체크섬 확인", step3Desc: "OTA로 설치하는 경우 다운로드 파일의 SHA256을 확인하세요.",
-      copy: "복사", copied: "복사됨", copyFail: "실패", checksumFile: "체크섬 파일"
-    },
-    en: {
-      navInstall: "Install",
-      navDownload: "Download",
-      navDocs: "UI Editor Docs",
-      editorTitle: "Draw the screen yourself.",
-      editorDesc: "Drag widgets into the 320×170 layout in your browser and save — the radio updates instantly. FM, AM and SSB layouts plus theme colors in one place.",
-      heroTitle: "GNBD miniradio",
-      heroLede: "Dual Boot + Theme Version firmware",
-      btnInstall: "Install & download",
-      btnGuide: "Install guide",
-      btnUiDocs: "UI Editor Docs",
-      installTitle: "Install now.",
-      installDesc: "Uses the ESP32-S3 ROM bootloader. You need a USB data cable and Chrome or Edge.",
-      browserTitle: "Install from browser",
-      browserDesc: "Connect the device over USB, then press the button. The bootloader switches to download mode and writes the firmware automatically.",
-      otaTitle: "Download OTA only",
-      otaDesc: "Use the OTA image if you update another way or only want to replace the application partition.",
-      otaBtn: "Download OTA image",
-      notesTitle: "Before you install.",
-      notesDesc: "Browser install writes the full image. To keep existing settings, write the OTA image to the application area only.",
-      step1Title: "Connect USB", step1Desc: "Connect the device to your PC with a USB data cable.",
-      step2Title: "Install in browser", step2Desc: "Open this page in Chrome or Edge and press the install button.",
-      step3Title: "Verify checksum", step3Desc: "For OTA updates, compare the downloaded file against the SHA256 above.",
-      copy: "Copy", copied: "Copied", copyFail: "Failed", checksumFile: "Checksum file"
+  /* ---------- lightbox ---------- */
+  (function () {
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbTitle = document.getElementById('lbTitle');
+    const lbSub = document.getElementById('lbSub');
+    const lbClose = document.getElementById('lbClose');
+    let lastFocus = null;
+
+    function openLb(btn) {
+      lastFocus = btn;
+      const img = btn.querySelector('img');
+      lbImg.src = btn.dataset.full;
+      lbImg.alt = img ? img.alt : '';
+      lbTitle.textContent = btn.dataset.title || '';
+      lbSub.textContent = btn.dataset.sub || '';
+      lb.hidden = false;
+      document.body.classList.add('lb-open');
+      lbClose.focus();
     }
-  };
-  const langBtn = document.getElementById('lang');
-  function applyLang(lang) {
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const value = I18N[lang][el.dataset.i18n];
-      if (value === undefined) return;
-      if (el.hasAttribute('data-i18n-html')) el.innerHTML = value;
-      else el.textContent = value;
-    });
-    document.documentElement.lang = lang;
-    if (langBtn) langBtn.textContent = lang === 'ko' ? 'EN' : 'KO';
-    try { localStorage.setItem('gnbd-lang', lang); } catch {}
-  }
-  const langQuery = new URLSearchParams(location.search).get('lang');
-  let currentLang = langQuery === 'en' ? 'en' : 'ko';
-  if (!langQuery) {
-    try { currentLang = localStorage.getItem('gnbd-lang') || 'ko'; } catch {}
-  }
-  applyLang(currentLang);
-  if (langBtn) langBtn.addEventListener('click', () => {
-    currentLang = currentLang === 'ko' ? 'en' : 'ko';
-    applyLang(currentLang);
-  });
-  const sha = document.getElementById('sha');
-  const copy = document.getElementById('copy');
-  copy?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(sha.textContent.trim());
-      copy.textContent = I18N[currentLang].copied;
-      setTimeout(() => copy.textContent = I18N[currentLang].copy, 1400);
-    } catch {
-      copy.textContent = I18N[currentLang].copyFail;
-      setTimeout(() => copy.textContent = I18N[currentLang].copy, 1400);
+    function closeLb() {
+      lb.hidden = true;
+      lbImg.removeAttribute('src');
+      document.body.classList.remove('lb-open');
+      if (lastFocus) lastFocus.focus();
     }
-  });
-  document.getElementById('year').textContent = new Date().getFullYear();
+    document.querySelectorAll('.shot').forEach((btn) => {
+      btn.addEventListener('click', () => openLb(btn));
+    });
+    lbClose.addEventListener('click', closeLb);
+    lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !lb.hidden) closeLb();
+    });
+  })();
+
+  /* ---------- copy to clipboard ---------- */
+  (function () {
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (!ok) throw new Error('copy failed');
+    }
+    document.querySelectorAll('.copy').forEach((btn) => {
+      const original = btn.textContent;
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copy !== undefined
+          ? btn.dataset.copy
+          : document.getElementById('cmdBlock').textContent;
+        try {
+          await copyText(text);
+          btn.textContent = '복사됨';
+        } catch {
+          btn.textContent = '실패';
+        }
+        setTimeout(() => { btn.textContent = original; }, 1400);
+      });
+    });
+  })();
 </script>
 </body>
 </html>

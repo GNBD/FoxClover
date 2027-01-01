@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101122036-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101122036">
+  <img src="https://img.shields.io/badge/Build-270101124142-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101124142">
 </p>
 
 <p align="center">
@@ -204,8 +204,8 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 | 파일 | 플래시 주소 | 크기 | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,836,912 B | `b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,771,376 B | `d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,837,280 B | `68c016f153ecc6fddc072fd9a7c12c0b3e9aa254af019d8fb82427112a9c0e72` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,771,744 B | `9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995` |
 
 > **`0x0`에 쓰기 전에는 16 MB 전체 플래시를 꼭 백업하세요.**
 

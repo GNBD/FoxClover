@@ -565,8 +565,8 @@ def test_readme_changelog():
               "%s no longer carries the release-notes walls" % label)
         check("CHANGELOG.md" in txt and "releases" in txt.lower(),
               "%s links CHANGELOG.md and GitHub Releases" % label)
-        check("Version-2.2.11" in txt and "Build-270101122036" in txt,
-              "%s badges updated to 2.2.11 / build 270101122036" % label)
+        check("Version-2.2.11" in txt and "Build-270101124142" in txt,
+              "%s badges updated to 2.2.11 / build 270101124142" % label)
         check("test_v2210.py" in txt, "%s Host Tests lists test_v2210.py" % label)
     i = rd.find("## Why FoxClover")
     j = rd.find("## Screen Gallery")
@@ -621,7 +621,7 @@ def test_version_prebuilt():
               "Jun": "06", "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10",
               "Nov": "11", "Dec": "12"}
     bno = "27" + months[m.group(1)] + "%02d" % int(m.group(2)) + t.replace(":", "")
-    check(bno == "270101122036", "embedded build number 270101122036 (got %s)" % bno)
+    check(bno == "270101124142", "embedded build number 270101124142 (got %s)" % bno)
     check(bno in read(os.path.join(PRE, "README.md")) and
           "FoxClover 2.2.11 — prebuilt images" in read(os.path.join(PRE, "README.md")),
           "prebuilt/README.md records 2.2.11 + build number")
@@ -633,10 +633,10 @@ def test_version_prebuilt():
     for fn, hh in sums.items():
         got = hashlib.sha256(open(os.path.join(PRE, fn), "rb").read()).hexdigest()
         check(got == hh, "prebuilt/%s matches SHA256SUMS.txt" % fn)
-    check(len(pb) == 2771376 and
-          os.path.getsize(os.path.join(PRE, "foxclover-merged.bin")) == 2836912,
-          "prebuilt sizes: foxclover.bin 2,771,376 / merged 2,836,912")
-    check(sums.get("foxclover.bin") == "d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36",
+    check(len(pb) == 2771744 and
+          os.path.getsize(os.path.join(PRE, "foxclover-merged.bin")) == 2837280,
+          "prebuilt sizes: foxclover.bin 2,771,744 / merged 2,837,280")
+    check(sums.get("foxclover.bin") == "9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995",
           "prebuilt foxclover.bin sha256 d15b8de5…")
     # branding / privacy hygiene on the new + changed public files
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",

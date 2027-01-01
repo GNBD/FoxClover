@@ -3263,6 +3263,10 @@ static int addon_https_get(const char *url0, char *buf, int cap, int timeout_ms,
         return -1;
     }
     char url[256];
+    if (strlen(url0) >= sizeof(url)) {
+        snprintf(why, wn, "%s", tr("Bad URL"));
+        return -1;
+    }
     snprintf(url, sizeof(url), "%s", url0);
     for (int hop = 0; hop <= 2; ++hop) {
         if (!ac_url_allowed(url)) {
@@ -3456,8 +3460,15 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
         }
         return -1;
     }
-    char url[160];
-    snprintf(url, sizeof(url), "%s%s", ADDON_RAW_BASE, it->file);
+    char url[192];
+    int un = snprintf(url, sizeof(url), "%s%s", ADDON_RAW_BASE, it->file);
+    if (un < 0 || un >= (int)sizeof(url)) {
+        heap_caps_free(buf);
+        if (err && n) {
+            snprintf(err, n, "%s", tr("Bad catalog entry"));
+        }
+        return -1;
+    }
     int status = 0;
     int got = addon_https_get(url, buf, (int)it->bytes + 1,
                               ADDON_SCRIPT_TIMEOUT_MS, &status, why,

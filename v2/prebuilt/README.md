@@ -6,16 +6,16 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,836,912 | `b22ef02a37cbb746542bb1ccf80355562be8cbaab5467591298b89de2ed64f83` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,771,376 | `d15b8de5dc44a51f7719616a07b5febeb5bbe216dc2b65fef6ce30860619ab36` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,837,280 | `68c016f153ecc6fddc072fd9a7c12c0b3e9aa254af019d8fb82427112a9c0e72` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,771,744 | `9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
 App version: `2.2.11` (CMake project `foxclover`; app descriptor
 `project_name = "foxclover"`, `version = "2.2.11"`). Build number embedded in
-this image: `270101122036` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 898,640 B
-(`0xDB650`)** — 43,872 B smaller than 2.2.10 (built-in Layout Editor page +
+this image: `270101124142` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 898,272 B
+(`0xDB4E0`)** — 44,240 B smaller than 2.2.10 (built-in Layout Editor page +
 `ui_layout_fmt.h`). `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
@@ -52,9 +52,16 @@ and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
   saved atomically; `activate=1` applies live. Removed the dead raw-TSV
   `/api/ui/save`, `/api/ui/project` (`.mrpack`) endpoints and
   `ui_runtime_write`. Boot fallback to the built-in UI on a bad layout kept.
-* **Build stats** — build `270101122036`; `foxclover.bin` 2,771,376 B
-  (+43,872 B vs 2.2.10), app0 free 898,640 B (`0xDB650`); `.dram0.bss`
-  119,200 B (+80 B), `.dram0.data` 24,216 B (±0 B), `.rtc_noinit` 4 B (±0 B);
+* **Weather URL buffer fix** — the Open-Meteo forecast URL (523 B;
+  525 B worst case) overflowed the old 340-byte buffer, so the request was
+  truncated every time and the radio stayed on the cached `weather.json`
+  (blank `HOURLY`). Now `url[768]` with a checked `snprintf` return (a
+  truncated URL is never sent); geocoding URL 256 B, HTTPS→HTTP fallback
+  copy 768 B, air-quality check, add-on download URL 192 B; host test
+  asserts ≥64 B headroom on every URL buffer.
+* **Build stats** — build `270101124142`; `foxclover.bin` 2,771,744 B
+  (+44,240 B vs 2.2.10), app0 free 898,272 B (`0xDB4E0`); `.dram0.bss`
+  119,208 B (+88 B), `.dram0.data` 24,216 B (±0 B), `.rtc_noinit` 4 B (±0 B);
   host suite `test_v2211.py` added.
 
 ## FoxClover 2.2.10 changes (previous)

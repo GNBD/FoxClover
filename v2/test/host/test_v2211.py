@@ -471,6 +471,156 @@ int main(int argc, char **argv) {
 '''
 
 
+# ------------------------------------------------------------------ 6b URL buffers
+def _c_format_string(body, marker):
+    """Join the C string literals of the snprintf call starting at `marker`."""
+    i = body.find(marker)
+    if i < 0:
+        return ""
+    j = i + len(marker)
+    out = []
+    while j < len(body):
+        while j < len(body) and body[j] in " \t\r\n":
+            j += 1
+        if j >= len(body) or body[j] == ",":
+            break
+        if body[j] != '"':
+            return ""
+        k = j + 1
+        while k < len(body):
+            c = body[k]
+            if c == "\\":
+                out.append(body[k:k + 2])
+                k += 2
+                continue
+            if c == '"':
+                break
+            out.append(c)
+            k += 1
+        j = k + 1
+    txt = "".join(out)
+    return txt.replace('\\"', '"').replace("\\\\", "\\")
+
+
+def _fmt_worst(fmt, values):
+    """Replace %s / %.4f placeholders in order with the given worst strings."""
+    out = fmt
+    for v in values:
+        pos = []
+        for tok in ("%.4f", "%s"):
+            k = out.find(tok)
+            if k >= 0:
+                pos.append((k, tok))
+        if not pos:
+            return -1
+        k, tok = min(pos)
+        out = out[:k] + v + out[k + len(tok):]
+    return len(out)
+
+
+def _url_buf_check(label, body, pat, worst):
+    m = re.search(pat, body)
+    check(m is not None, "%s buffer declared" % label)
+    if not m:
+        return 0
+    n = int(m.group(1))
+    head = n - 1 - worst
+    check(head >= 64,
+          "%s worst-case URL %d B fits %s[%d] with %d B headroom (>= 64)" %
+          (label, worst, m.group(0).split("[")[0].split()[-1].strip(";"), n, head))
+    return n
+
+
+def test_url_buffers():
+    print("[6b] URL snprintf buffers: worst-case length + >=64 B headroom")
+    wsrc = read(os.path.join(MAIN, "weather.c"))
+    ssrc = read(os.path.join(MAIN, "solar.c"))
+    asrc = read(os.path.join(MAIN, "addons.c"))
+    csrc = read(os.path.join(MAIN, "addon_catalog.h"))
+
+    # --- Open-Meteo forecast URL (weather_task) ---
+    wbody = fn_body(wsrc, "static void weather_task(void *arg)")
+    fmt = _c_format_string(wbody, "snprintf(url, sizeof(url),")
+    check(fmt.startswith("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"),
+          "forecast URL format literal found")
+    for key in ("current=temperature_2m", ",is_day",
+                "hourly=temperature_2m,precipitation_probability,pressure_msl",
+                "daily=weather_code,temperature_2m_max,temperature_2m_min",
+                "sunrise", "sunset", "uv_index_max",
+                "forecast_hours=12", "forecast_days=7",
+                "wind_speed_unit=ms", "timezone=auto"):
+        check(key in fmt, "forecast URL keeps %s" % key)
+    check(fmt.count("%.4f") == 2, "forecast URL has latitude + longitude placeholders")
+    # legal coordinate extremes: lat -89.9999 (8 chars), lon -179.9999 (9 chars)
+    forecast_worst = _fmt_worst(fmt, ["-89.9999", "-179.9999"])
+    check(forecast_worst == 525, "forecast URL worst case is 525 B (got %d)" % forecast_worst)
+    check(forecast_worst > 340, "old url[340] could not hold the real forecast URL")
+    _url_buf_check("weather forecast", wbody, r"char url\[(\d+)\];", forecast_worst)
+    check("int un = snprintf(url, sizeof(url)," in wbody and
+          "un > 0 && un < (int)sizeof(url)" in wbody and "url_ok" in wbody,
+          "forecast snprintf return checked (no truncated URL is fetched)")
+    check("s_lat, s_lon);" in wbody and "(double)s_lat" not in wbody,
+          "forecast snprintf passes float coordinates (bounded %.4f width)")
+
+    # --- geocoding URL (geocode_place) ---
+    gbody = fn_body(wsrc, "static bool geocode_place(const char *name)")
+    gfmt = _c_format_string(gbody, "snprintf(url, sizeof(url),")
+    check(gfmt.startswith("https://geocoding-api.open-meteo.com/v1/search?name=%s")
+          and gfmt.endswith("&count=1&language=en&format=json"),
+          "geocode URL format literal found")
+    em = re.search(r"char enc\[(\d+)\];", gbody)
+    check(em is not None and int(em.group(1)) == 96, "geocode enc[96] kept")
+    enc_max = int(em.group(1)) - 1 if em else 95
+    geo_worst = _fmt_worst(gfmt, ["x" * enc_max])
+    check(geo_worst == 84 + enc_max, "geocode URL worst case %d B" % geo_worst)
+    _url_buf_check("geocode", gbody, r"char url\[(\d+)\];", geo_worst)
+    check("n < 0 || n >= (int)sizeof(url)" in gbody,
+          "geocode snprintf return checked")
+
+    # --- HTTPS -> HTTP fallback copy (wx_get) ---
+    xbody = fn_body(wsrc, "static int wx_get(const char *url, char *buf, int cap)")
+    afmt = _c_format_string(xbody, "snprintf(alt, sizeof(alt),")
+    check(afmt == "http://%s", "http fallback format literal found")
+    alt_worst = _fmt_worst(afmt, ["x" * (forecast_worst - 8)])
+    check(alt_worst == 524, "http fallback URL worst case 524 B (got %d)" % alt_worst)
+    _url_buf_check("weather http fallback", xbody, r"char alt\[(\d+)\];", alt_worst)
+    check("an < 0 || an >= (int)sizeof(alt)" in xbody,
+          "http fallback snprintf return checked")
+
+    # --- Open-Meteo air quality URL (solar_task) ---
+    sbody = fn_body(ssrc, "static void solar_task(void *arg)")
+    qfmt = _c_format_string(sbody, "snprintf(aq, sizeof(aq),")
+    check(qfmt.startswith("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f")
+          and "current=pm10,pm2_5,us_aqi" in qfmt,
+          "air-quality URL format literal found")
+    aq_worst = _fmt_worst(qfmt, ["-89.9999", "-179.9999"])
+    _url_buf_check("solar air-quality", sbody, r"char aq\[(\d+)\];", aq_worst)
+    check("an < 0 || an >= (int)sizeof(aq)" in sbody,
+          "air-quality snprintf return checked")
+
+    # --- add-ons whitelisted download URLs ---
+    bm = re.search(r'#define ADDON_RAW_BASE \\\n\s*"([^"]+)"', csrc)
+    check(bm is not None and len(bm.group(1)) == 69,
+          "ADDON_RAW_BASE is 69 B")
+    base = bm.group(1) if bm else "x" * 69
+    item_worst = len(base) + 40      # ac_filename_ok: max 40-char .lua name
+    get_worst = max(item_worst, len(base) + len("index.json"))
+    abody = fn_body(asrc, "int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)")
+    _url_buf_check("add-on download", abody, r"char url\[(\d+)\];", item_worst)
+    check("un < 0 || un >= (int)sizeof(url)" in abody,
+          "add-on download snprintf return checked")
+    hbody = fn_body(asrc, "static int addon_https_get(const char *url0, char *buf, int cap, int timeout_ms,")
+    _url_buf_check("addon_https_get copy", hbody, r"char url\[(\d+)\];", get_worst)
+    check("strlen(url0) >= sizeof(url)" in hbody,
+          "addon_https_get rejects URLs longer than its buffer")
+
+    # --- audited files with no outbound URL snprintf ---
+    for rel in ("web.c", "webcmd.c", "ui/ui_web.c"):
+        t = read(os.path.join(MAIN, *rel.split("/")))
+        check(not re.search(r'snprintf\s*\([^;]*"(?:https?://|/api/|/ui)', t),
+              "%s builds no URL/query string via snprintf" % rel)
+
+
 def test_layout_fmt():
     print("[7] pure ui_layout_fmt.h JSON <-> TSV + validation")
     zig = zig_path()
@@ -805,6 +955,7 @@ def main():
     test_aqi_grade()
     test_topbar_spacing()
     test_weather_hourly_and_cache()
+    test_url_buffers()
     test_layout_fmt()
     test_editor_catalogs_and_palettes()
     test_api_and_runtime()

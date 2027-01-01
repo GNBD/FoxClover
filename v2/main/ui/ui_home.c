@@ -788,7 +788,7 @@ static void wx_details_page(const wx_view_t *v)
     }
     {
         int uv = v->has_uv ? (int)lroundf(v->uv_val) : -1;
-        char uvb[8];
+        char uvb[12];
         if (uv >= 0) {
             snprintf(uvb, sizeof(uvb), "%d", uv);
         } else {
@@ -826,7 +826,7 @@ static void wx_scard(int x, int y, const char *label, const char *value,
 
 static void wx_space_page(const wx_view_t *v)
 {
-    char val[24], sub[32];
+    char val[48], sub[32];
     panel(6, 22, 308, 52, 9, UI_PANEL, UI_LINE);
     display_draw_text(14, 26, tr("SUN PATH"), DISPLAY_FONT_TINY, UI_MUTED,
                       UI_PANEL, DISPLAY_DATUM_TL);
@@ -1065,7 +1065,7 @@ static void wx_locations_page(void)
             tagc = UI_MUTED;
         } else {
             const wx_loc_t *it = weather_loc_at(idx - 2);
-            snprintf(lbl, sizeof(lbl), "%s",
+            snprintf(lbl, sizeof(lbl), "%.39s",
                      (it && it->name[0]) ? it->name : (it ? it->loc : "?"));
             active = (!weather_is_auto() && it &&
                       strcasecmp(it->loc, s_weather_location) == 0);

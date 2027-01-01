@@ -423,11 +423,14 @@ static void solar_task(void *arg)
             got_any = true;
         }
         char aq[240];
-        snprintf(aq, sizeof(aq),
+        int an = snprintf(aq, sizeof(aq),
                  "https://air-quality-api.open-meteo.com/v1/air-quality?"
                  "latitude=%.4f&longitude=%.4f&current=pm10,pm2_5,us_aqi",
                  (double)weather_lat(), (double)weather_lon());
-        if (solar_get(aq, buf, SOLAR_BUF) > 0 && parse_pm(buf)) {
+        if (an < 0 || an >= (int)sizeof(aq)) {
+            ESP_LOGW(TAG, "air-quality URL too long (%d >= %u)", an,
+                     (unsigned)sizeof(aq));
+        } else if (solar_get(aq, buf, SOLAR_BUF) > 0 && parse_pm(buf)) {
             got_any = true;
         }
     }

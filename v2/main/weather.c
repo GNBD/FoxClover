@@ -186,7 +186,7 @@ static bool wx_view_is_legacy(void)
 }
 
 /* "Country, City" line for Weather header / Where? / Lua */
-static char  s_place_line[72];
+static char  s_place_line[80];
 
 /* ---- 2.2.5: IP geolocation (AUTO) + saved locations (PSRAM only) ---- */
 static bool          s_geo_loaded;
@@ -508,9 +508,14 @@ static int wx_get(const char *url, char *buf, int cap)
     } else if (s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3)) {
         len = wx_sta_get(url, buf, cap);
         if (len <= 0 && strncmp(url, "https://", 8) == 0) {
-            char alt[320];
-            snprintf(alt, sizeof(alt), "http://%s", url + 8);
-            int n2 = wx_sta_get(alt, buf, cap);
+            char alt[768];
+            int an = snprintf(alt, sizeof(alt), "http://%s", url + 8);
+            if (an < 0 || an >= (int)sizeof(alt)) {
+                ESP_LOGE(WX_TAG, "http fallback URL too long (%d >= %u)", an,
+                         (unsigned)sizeof(alt));
+                an = -1;
+            }
+            int n2 = (an >= 0) ? wx_sta_get(alt, buf, cap) : 0;
             if (n2 > 0) {
                 ESP_LOGW(WX_TAG, "https failed (%s), used http", s_wx_why);
                 len = n2;
@@ -651,7 +656,7 @@ static void parse_forecast(char *json)
             snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%c%c/%c%c",
                      d[5], d[6], d[8], d[9]);
         } else {
-            snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%s", d);
+            snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%.7s", d);
         }
         s_days[s_nd].tmax = (int)lroundf(dmax[i]);
         s_days[s_nd].tmin = (int)lroundf(dmin[i]);
@@ -740,7 +745,7 @@ static void parse_forecast(char *json)
 static bool geocode_place(const char *name)
 {
     char enc[96];
-    char url[192];
+    char url[256];
     char *buf = (char *)heap_caps_malloc(WX_BUF, MALLOC_CAP_SPIRAM);
     if (!buf) {
         buf = (char *)malloc(WX_BUF);
@@ -749,9 +754,15 @@ static bool geocode_place(const char *name)
         return false;
     }
     url_encode(name, enc, sizeof(enc));
-    snprintf(url, sizeof(url),
+    int n = snprintf(url, sizeof(url),
              "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1"
              "&language=en&format=json", enc);
+    if (n < 0 || n >= (int)sizeof(url)) {
+        ESP_LOGE(WX_TAG, "geocode URL too long (%d >= %u)", n,
+                 (unsigned)sizeof(url));
+        heap_caps_free(buf);
+        return false;
+    }
     bool ok = false;
     if (wx_get(url, buf, WX_BUF) > 0) {
         float la = 0, lo = 0;
@@ -760,9 +771,9 @@ static bool geocode_place(const char *name)
             s_lon = lo;
             char nm[40] = "", co[40] = "";
             if (json_str(buf, "name", nm, sizeof(nm))) {
-                snprintf(s_place, sizeof(s_place), "%s", nm);
+                snprintf(s_place, sizeof(s_place), "%.39s", nm);
             } else {
-                snprintf(s_place, sizeof(s_place), "%s", name);
+                snprintf(s_place, sizeof(s_place), "%.39s", name);
             }
             clean_ascii(s_place);
             if (json_str(buf, "country", co, sizeof(co))) {
@@ -788,7 +799,7 @@ static void set_seoul(void)
 static void weather_task(void *arg)
 {
     uint32_t gen = (uint32_t)(uintptr_t)arg;
-    char url[340];
+    char url[768];
 
     /* 위치 문자열: AUTO/빈 값이면 IP 결과(없으면 서울 기본값), "lat,lon" 이면
        좌표, "SEOUL" 은 서울, 다른 도시 이름은 지오코딩. */
@@ -801,7 +812,7 @@ static void weather_task(void *arg)
             fabsf(la) <= 90 && fabsf(lo) <= 180) {
             s_lat = la;
             s_lon = lo;
-            snprintf(s_place, sizeof(s_place), "%s", s_weather_location);
+            snprintf(s_place, sizeof(s_place), "%.39s", s_weather_location);
             clean_ascii(s_place);
             s_country[0] = '\0';
         } else {
@@ -815,7 +826,7 @@ static void weather_task(void *arg)
         }
     }
 
-    snprintf(url, sizeof(url),
+    int un = snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,apparent_temperature,"
              "relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl,"
@@ -826,7 +837,13 @@ static void weather_task(void *arg)
              "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
              "precipitation_probability_max,sunrise,sunset,uv_index_max"
              "&wind_speed_unit=ms&timezone=auto&forecast_days=7",
-             (double)s_lat, (double)s_lon);
+             s_lat, s_lon);
+    bool url_ok = (un > 0 && un < (int)sizeof(url));
+    if (!url_ok) {
+        snprintf(s_wx_why, sizeof(s_wx_why), "url long");
+        ESP_LOGE(WX_TAG, "forecast URL too long (%d >= %u)", un,
+                 (unsigned)sizeof(url));
+    }
 
     char *buf = (char *)heap_caps_malloc(WX_BUF, MALLOC_CAP_SPIRAM);
     if (!buf) {
@@ -835,7 +852,7 @@ static void weather_task(void *arg)
     bool ok = false;
     bool from_cache = false;
     if (buf) {
-        int got = wx_get(url, buf, WX_BUF);
+        int got = url_ok ? wx_get(url, buf, WX_BUF) : 0;
         if (got > 0) {
             parse_forecast(buf);
             if (s_temp[0]) {
@@ -1047,7 +1064,7 @@ static void weather_geo_task(void *arg)
             if (geo_parse(buf, city, sizeof(city), country, sizeof(country),
                           &la, &lo)) {
                 snprintf(s_geo_city, sizeof(s_geo_city), "%s", city);
-                snprintf(s_geo_country, sizeof(s_geo_country), "%s", country);
+                snprintf(s_geo_country, sizeof(s_geo_country), "%.31s", country);
                 s_geo_lat = la;
                 s_geo_lon = lo;
                 s_geo_ok = true;

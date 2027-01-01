@@ -17,6 +17,8 @@ Covers the 2.2.11 scope:
  10. pill overlay live-change flicker fix (band meta re-asserts pill, tick
      restores + redraws chips + flushes, full redraws cancel)
  11. version / docs / prebuilt / hygiene
+ 12. HTTP TX buffer (buffer_size_tx) + direct Wi-Fi STA before the BLE
+     bridge (wx_get harness) + CACHED badge failure reason
 
 Run:  python3 test/host/test_v2211.py
 """
@@ -621,6 +623,286 @@ def test_url_buffers():
               "%s builds no URL/query string via snprintf" % rel)
 
 
+# ------------------------------------------------------------------ 6c TX buffer + priority
+def _http_configs(src):
+    out = []
+    for m in re.finditer(r"esp_http_client_config_t\s+\w+\s*=\s*\{(.*?)\n\s*\};", src, re.S):
+        blk = m.group(1)
+        url = re.search(r"\.url\s*=\s*([^,\n]+)", blk)
+        bs = re.search(r"\.buffer_size\s*=\s*(\d+)", blk)
+        bt = re.search(r"\.buffer_size_tx\s*=\s*(\d+)", blk)
+        out.append((url.group(1).strip() if url else "",
+                    int(bs.group(1)) if bs else 0,
+                    int(bt.group(1)) if bt else 0, blk))
+    return out
+
+
+WX_GET_HARNESS_HEAD = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include "net_bridge.h"
+#define ESP_LOGW(tag, fmt, ...) ((void)0)
+#define ESP_LOGE(tag, fmt, ...) ((void)0)
+#define ESP_LOGI(tag, fmt, ...) ((void)0)
+static const char *WX_TAG = "weather";
+static bool s_sta_connected;
+static uint8_t s_wifi_mode;
+static char s_wx_why[24];
+typedef struct { char *buf; int cap; int len; } wx_acc_t;
+static int g_sta_calls;
+static char g_sta_last[1200];
+static int g_sta_result;       /* 0 fail, 1 https ok, 2 http fallback ok */
+static int g_bridge_on;
+static int g_bridge_calls;
+static int g_bridge_ok;
+static void wx_bridge_cb(const uint8_t *data, int len, void *ctx)
+{
+    wx_acc_t *a = (wx_acc_t *)ctx;
+    if (a->len + len < a->cap) { memcpy(a->buf + a->len, data, (size_t)len); a->len += len; }
+}
+bool net_bridge_available(void) { return g_bridge_on != 0; }
+int net_bridge_fetch(const char *url, net_bridge_data_cb cb, void *ctx,
+                     uint32_t timeout_ms)
+{
+    (void)timeout_ms;
+    g_bridge_calls++;
+    if (strlen(url) > NET_BRIDGE_URL_MAX) { return -1; }
+    if (!g_bridge_ok) { return -1; }
+    cb((const uint8_t *)"BRIDGE", 6, ctx);
+    return 6;
+}
+static int wx_sta_get(const char *url, char *buf, int cap)
+{
+    (void)cap;
+    g_sta_calls++;
+    snprintf(g_sta_last, sizeof(g_sta_last), "%s", url);
+    if (g_sta_result == 1 && strncmp(url, "https://", 8) == 0) {
+        strcpy(buf, "STAOK");
+        return 5;
+    }
+    if (g_sta_result == 2 && strncmp(url, "http://", 7) == 0) {
+        strcpy(buf, "HTTPOK");
+        return 6;
+    }
+    snprintf(s_wx_why, sizeof(s_wx_why), "tls/conn");
+    return 0;
+}
+'''
+
+WX_GET_HARNESS_TAIL = r'''
+static int run(bool sta_up, int mode, int sta_result, int bridge_on, int bridge_ok,
+               const char *url, const char *why, const char *expect_len)
+{
+    char buf[4096];
+    s_sta_connected = sta_up;
+    s_wifi_mode = (uint8_t)mode;
+    g_sta_result = sta_result;
+    g_bridge_on = bridge_on;
+    g_bridge_ok = bridge_ok;
+    g_sta_calls = 0;
+    g_bridge_calls = 0;
+    g_sta_last[0] = 0;
+    s_wx_why[0] = 0;
+    int len = wx_get(url, buf, (int)sizeof(buf) - 1);
+    bool ok = strcmp(s_wx_why, why) == 0 && strcmp(len > 0 ? "body" : "none", expect_len) == 0;
+    printf("%s sta=%d bridge=%d len=%d why=%s\n", ok ? "OK" : "FAIL",
+           g_sta_calls, g_bridge_calls, len, s_wx_why[0] ? s_wx_why : "-");
+    return ok ? 0 : 1;
+}
+int main(void)
+{
+    static char longurl[1200];
+    snprintf(longurl, sizeof(longurl), "https://api.open-meteo.com/v1/forecast?");
+    for (int i = (int)strlen(longurl); i < 522; ++i) longurl[i] = 'a';
+    longurl[522] = 0;
+    int bad = 0;
+    const char *L = longurl;
+    const char *S = "https://ipwho.is/";
+    /* A: STA up + bridge linked: STA wins, bridge never touched */
+    bad += run(true, 2, 1, 1, 1, L, "", "body");
+    printf("A_STA_FIRST %s\n", g_sta_calls == 1 && g_bridge_calls == 0 ? "OK" : "FAIL");
+    /* B: APSTA mode 3 also uses STA */
+    bad += run(true, 3, 1, 1, 1, L, "", "body");
+    printf("B_APSTA %s\n", g_sta_calls == 1 && g_bridge_calls == 0 ? "OK" : "FAIL");
+    /* C: https fails, http fallback succeeds -> STA twice (https + http), no bridge */
+    bad += run(true, 2, 2, 1, 1, L, "", "body");
+    printf("C_HTTP_FALLBACK %s\n", g_sta_calls == 2 && g_bridge_calls == 0 &&
+           strncmp(g_sta_last, "http://api.open-meteo.com/v1/forecast", 37) == 0 ? "OK" : "FAIL");
+    /* D: STA fails, bridge linked, URL too long for BRQ -> bridge NOT called, STA reason kept */
+    bad += run(true, 2, 0, 1, 1, L, "tls/conn", "none");
+    printf("D_NO_LONG_BRIDGE %s\n", g_sta_calls == 2 && g_bridge_calls == 0 ? "OK" : "FAIL");
+    /* E: STA fails, bridge linked, short geo URL -> bridge fallback succeeds */
+    bad += run(true, 2, 0, 1, 1, S, "", "body");
+    printf("E_SHORT_BRIDGE %s\n", g_bridge_calls == 1 ? "OK" : "FAIL");
+    /* F: STA fails, bridge also fails -> STA reason is reported (not masked) */
+    bad += run(true, 2, 0, 1, 0, S, "tls/conn", "none");
+    printf("F_KEEP_STA_WHY %s\n", g_bridge_calls == 1 ? "OK" : "FAIL");
+    /* G: no STA, bridge linked, short URL -> bridge used */
+    bad += run(false, 0, 0, 1, 1, S, "", "body");
+    printf("G_BRIDGE_ONLY %s\n", g_sta_calls == 0 && g_bridge_calls == 1 ? "OK" : "FAIL");
+    /* H: no STA, bridge linked, long URL -> refused with 'bridge url' */
+    bad += run(false, 0, 0, 1, 1, L, "bridge url", "none");
+    printf("H_NO_STA_LONG %s\n", g_bridge_calls == 0 ? "OK" : "FAIL");
+    /* I: no STA, no bridge -> Wi-Fi off */
+    bad += run(false, 0, 0, 0, 0, L, "Wi-Fi off", "none");
+    /* J: AP-only mode (1) never counts as STA even if the flag is stale */
+    bad += run(true, 1, 1, 0, 0, L, "Wi-Fi off", "none");
+    printf("J_AP_ONLY %s\n", g_sta_calls == 0 ? "OK" : "FAIL");
+    printf("fails=%d\n", bad);
+    return bad ? 1 : 0;
+}
+'''
+
+
+def test_http_tx_and_priority():
+    print("[6c] HTTP TX buffer (buffer_size_tx) + Wi-Fi STA before BLE bridge")
+    wsrc = read(os.path.join(MAIN, "weather.c"))
+    nsrc = read(os.path.join(MAIN, "net_bridge.c"))
+    nh = read(os.path.join(MAIN, "net_bridge.h"))
+    uh = read(os.path.join(UI, "ui_home.c"))
+
+    # 1. root cause: IDF default TX buffer 512 B == the forecast first line
+    body = fn_body(wsrc, "static int wx_sta_get(const char *url, char *buf, int cap)")
+    check(".buffer_size = 2048" in body and ".buffer_size_tx = 2048" in body,
+          "wx_sta_get sets .buffer_size = 2048 (RX) and .buffer_size_tx = 2048 (TX)")
+    m = re.search(r"\.buffer_size_tx\s*=\s*(\d+)", body)
+    tx = int(m.group(1)) if m else 0
+    check(tx >= 1024, "wx_sta_get buffer_size_tx >= 1024 (got %d)" % tx)
+    seal = _c_format_string(fn_body(wsrc, "static void weather_task(void *arg)"),
+                            "snprintf(url, sizeof(url),")
+    url_worst = _fmt_worst(seal, ["-89.9999", "-179.9999"])
+    host_len = len("https://api.open-meteo.com")
+    first_line = 4 + (url_worst - host_len) + len(" HTTP/1.1\r\n")
+    check(first_line == 514, "forecast request first line worst case is 514 B (got %d)" % first_line)
+    check(first_line >= 512, "request line >= 512 B default TX buffer -> old cfg 'Out of buffer'")
+    check(first_line < tx, "TX buffer %d B leaves headroom for the request line (%d)" % (tx, first_line))
+    url_typ = _fmt_worst(seal, ["36.0706", "129.3353"])
+    fl_typ = 4 + (url_typ - host_len) + len(" HTTP/1.1\r\n")
+    check(url_typ == 523 and fl_typ == 512,
+          "typical forecast URL 523 B -> first line exactly 512 B (== old default)")
+    check("int64_t hdr = esp_http_client_fetch_headers(c);" in body and "if (hdr < 0) {" in body,
+          "chunked-safe: fetch_headers result kept 64-bit and only hdr < 0 is a failure")
+    check("hdr == 0" not in body and "hdr <= 0" not in body,
+          "no hdr <= 0 test (chunked responses return 0 and must be read)")
+    fw = fn_body(wsrc, "static void weather_task(void *arg)")
+    check('!flashfs_write_file("weather.json", buf, (size_t)got,' in fw and
+          'weather.json cache write failed' in fw,
+          "weather.json cache write result is checked (warning on failure)")
+
+    # 2. every esp_http_client_config_t in main/*.c audited
+    cfgs = []
+    for fp in sorted(glob.glob(os.path.join(MAIN, "*.c"))):
+        for url, bs, bt, blk in _http_configs(read(fp)):
+            cfgs.append((os.path.basename(fp), url, bs, bt))
+    check(len(cfgs) >= 7, "found %d esp_http_client_config_t blocks in main/*.c" % len(cfgs))
+    var_missing = [(f, u, bt) for f, u, bs, bt in cfgs
+                   if not u.startswith('"') and u != "EIBI_URL" and bt < 1024]
+    check(not var_missing,
+          "every variable-URL HTTP client sets buffer_size_tx >= 1024 %s" % (var_missing or ""))
+    by_file = {}
+    for f, u, bs, bt in cfgs:
+        by_file.setdefault(f, []).append(bt)
+    check(by_file.get("weather.c") == [2048], "weather.c: the only client has TX 2048")
+    check(all(x >= 1024 for x in by_file.get("solar.c", [])) and by_file.get("solar.c"),
+          "solar.c air-quality client TX >= 1024")
+    check(all(x >= 1024 for x in by_file.get("addons.c", [])) and by_file.get("addons.c"),
+          "addons.c download client TX >= 1024")
+    check(len(by_file.get("lua_mr.c", [])) == 2 and all(x >= 2048 for x in by_file.get("lua_mr.c", [])),
+          "lua_mr.c http_get + http_post clients TX 2048 (variable URL)")
+    check(by_file.get("audio_stream.c") == [1024], "audio_stream.c keeps TX 1024")
+    eibi = read(os.path.join(MAIN, "eibi.c"))
+    em = re.search(r'#define EIBI_URL "([^"]+)"', eibi)
+    eibi_url = em.group(1) if em else ""
+    parts = eibi_url.split("/", 3)
+    eibi_fl = 4 + len("/" + parts[3]) + len(" HTTP/1.1\r\n") if len(parts) == 4 else 999
+    check(eibi_fl < 512, "eibi.c fixed URL request line %d B fits the 512 B default TX buffer" % eibi_fl)
+
+    # 3. net_bridge refuses a URL that does not fit in one BRQ line
+    check("#define NET_BRIDGE_URL_MAX 201" in nh, "net_bridge.h defines NET_BRIDGE_URL_MAX 201")
+    check("if (strlen(url) > NET_BRIDGE_URL_MAX) {" in nsrc,
+          "net_bridge_fetch refuses a URL longer than one BRQ line")
+    check('snprintf(msg, sizeof(msg), "BRQ,%u,%s", (unsigned)id, url);' not in nsrc,
+          "old silent BRQ truncation removed")
+    fb = fn_body(nsrc, "int net_bridge_fetch(const char *url, net_bridge_data_cb cb, void *ctx,")
+    check("char msg[210];" in fb and "memcpy(msg + pre, url, ulen + 1);" in fb and
+          "(size_t)pre + ulen >= sizeof(msg)" in fb,
+          "BRQ composed with a fit check before notify (msg[210])")
+    # prefix "BRQ,<id>," is at most 8 B -> 8 + 201 + NUL = 210 = sizeof(msg)
+    check(len("BRQ,999,") + 201 + 1 == 210, "201 B URL + 8 B prefix + NUL fits msg[210] exactly")
+
+    # 4. wx_get: direct Wi-Fi STA first, bridge only as a limited fallback
+    xbody = fn_body(wsrc, "static int wx_get(const char *url, char *buf, int cap)")
+    p_sta = xbody.find("len = wx_sta_get(url, buf, cap);")
+    p_br = xbody.find("net_bridge_available()")
+    check("bool sta = s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3);" in xbody,
+          "wx_get computes sta from s_sta_connected + mode 2/3")
+    check(0 <= p_sta < p_br, "STA attempt comes before any net_bridge_available() check")
+    check("if (len <= 0 && net_bridge_available()) {" in xbody,
+          "bridge is consulted only after STA failed / is down")
+    check("if (strlen(url) <= NET_BRIDGE_URL_MAX) {" in xbody,
+          "bridge fallback requires the URL to fit one BRQ line")
+    check('snprintf(s_wx_why, sizeof(s_wx_why), "bridge url");' in xbody and
+          'snprintf(s_wx_why, sizeof(s_wx_why), "Wi-Fi off");' in xbody,
+          "no-STA reasons: 'bridge url' (too long) and 'Wi-Fi off'")
+
+    zig = zig_path()
+    check(zig is not None, "zig cc available for the wx_get harness")
+    if zig and xbody:
+        with tempfile.TemporaryDirectory() as td:
+            cpath = os.path.join(td, "wx_get.c")
+            open(cpath, "w").write(WX_GET_HARNESS_HEAD + xbody + WX_GET_HARNESS_TAIL)
+            exe = os.path.join(td, "wx_get")
+            r = subprocess.run([zig, "cc", "-std=c11", "-O1", "-w", "-I", MAIN,
+                                cpath, "-o", exe], capture_output=True, text=True, timeout=120)
+            check(r.returncode == 0, "wx_get harness compiles %s" % r.stderr[:200])
+            if r.returncode == 0:
+                o = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+                lines = o.stdout.splitlines()
+                fails = [l for l in lines if l.startswith("FAIL")]
+                check(o.returncode == 0 and not fails,
+                      "wx_get behaviour: 10 scenarios pass %s" % (fails[:3] or ""))
+                for pref, label in (
+                        ("A_STA_FIRST", "STA up + bridge linked -> STA only (bridge 0 calls)"),
+                        ("B_APSTA", "AP+STA mode 3 also goes direct STA"),
+                        ("C_HTTP_FALLBACK", "https fail -> http fallback over STA, no bridge"),
+                        ("D_NO_LONG_BRIDGE", "523 B URL never sent through the bridge"),
+                        ("E_SHORT_BRIDGE", "short geo URL falls back to the bridge after STA fail"),
+                        ("F_KEEP_STA_WHY", "STA reason kept when the bridge also fails"),
+                        ("G_BRIDGE_ONLY", "no STA -> bridge used"),
+                        ("H_NO_STA_LONG", "no STA + long URL -> 'bridge url'"),
+                        ("J_AP_ONLY", "AP-only mode never treated as STA")):
+                    check(any(l == pref + " OK" for l in lines), label)
+
+    # 5. cached badge carries the failure reason (ui_home.c)
+    badge = fn_body(uh, "static int wx_cached_badge(int xr, int y, uint16_t fill, int maxw,")
+    check("static int wx_cached_badge(" in badge, "wx_cached_badge() helper defined")
+    check('snprintf(tail, sizeof(tail), " (%.*s)", (int)rn, reason);' in badge,
+          "badge text appends the reason as ' (<reason>)'")
+    check("if (reason && reason[0]) {" in badge, "reason suffix only when a reason is present")
+    check("UI_MUTED, fill, DISPLAY_DATUM_TR);" in badge and
+          "UI_WARN, fill, DISPLAY_DATUM_TR);" in badge,
+          "CACHED in UI_WARN, diagnostic tail muted (UI_MUTED), right-aligned")
+    check("hw + tw > maxw" in badge, "badge shortens the reason to fit maxw (no overlap)")
+    wdraw = fn_body(uh, "void ui_draw_weather(const ui_state_t *s, int state, int page,")
+    check("wx_cached_badge(UI_W - 8, 88, UI_PANEL, 200, reason);" in wdraw,
+          "NOW page: cached badge drawn with the reason on the HOURLY panel")
+    check("wx_cached_badge(UI_W - 8, 20, UI_BG, 170, reason);" in wdraw,
+          "LOCATIONS page: cached badge drawn with the reason")
+    check('tr("CACHED")' not in wdraw,
+          'no bare tr("CACHED") draw left in ui_draw_weather (only the helper)')
+    check("if (bw > 0 && UI_W - 20 - bw - 10 < pw)" in wdraw,
+          "LOCATIONS place label is shortened to leave room for the badge")
+    check("s_frame, s_wx_cached, s_wx_why);" in wsrc,
+          "weather_redraw still passes s_wx_why as the reason")
+    reasons = re.findall(r'snprintf\(s_wx_why, sizeof\(s_wx_why\), "([^"]+)"', wsrc)
+    reasons = [r for r in reasons if "%d" not in r]
+    check(all(len(r) <= 20 for r in reasons) and "bridge url" in reasons and "Wi-Fi off" in reasons,
+          "reasons fit s_wx_why[24] and the badge: %s" % sorted(set(reasons)))
+
+
 def test_layout_fmt():
     print("[7] pure ui_layout_fmt.h JSON <-> TSV + validation")
     zig = zig_path()
@@ -956,6 +1238,7 @@ def main():
     test_topbar_spacing()
     test_weather_hourly_and_cache()
     test_url_buffers()
+    test_http_tx_and_priority()
     test_layout_fmt()
     test_editor_catalogs_and_palettes()
     test_api_and_runtime()

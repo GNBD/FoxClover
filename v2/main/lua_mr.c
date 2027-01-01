@@ -1613,6 +1613,7 @@ static int l_http_get(lua_State *L)
         .timeout_ms = 10000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 1024,
+        .buffer_size_tx = 2048,   /* 2.2.11: long add-on URLs (IDF default 512) */
         .user_agent = "FoxClover/2.2",
     };
     esp_http_client_handle_t cl = esp_http_client_init(&cfg);
@@ -2471,6 +2472,7 @@ static int l_http_post(lua_State *L)
         .timeout_ms = 10000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 1024,
+        .buffer_size_tx = 2048,   /* 2.2.11: long add-on URLs (IDF default 512) */
         .user_agent = "FoxClover/2.2",
     };
     esp_http_client_handle_t cl = esp_http_client_init(&cfg);

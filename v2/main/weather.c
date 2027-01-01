@@ -446,13 +446,18 @@ static void wx_bridge_cb(const uint8_t *data, int len, void *ctx)
     }
 }
 
-/* STA 로 직접 GET. 실패하면 s_wx_why 에 짧은 사유를 남긴다. */
+/* STA 로 직접 GET. 실패하면 s_wx_why 에 짧은 사유를 남긴다.
+   2.2.11: ESP-IDF 의 buffer_size_tx 기본값은 512 B (DEFAULT_HTTP_BUF_SIZE)
+   인데, 요청 첫 줄 "GET /v1/forecast?... HTTP/1.1\r\n" 이 이미 512 B
+   (523 B URL 기준) 라 esp_http_client_open 이 "Out of buffer" 로
+   실패했다. RX/TX 모두 2048 B 로 잡는다. */
 static int wx_sta_get(const char *url, char *buf, int cap)
 {
     esp_http_client_config_t cfg = {
         .url = url,
         .timeout_ms = 12000,
-        .buffer_size = 1024,
+        .buffer_size = 2048,
+        .buffer_size_tx = 2048,
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
@@ -468,7 +473,9 @@ static int wx_sta_get(const char *url, char *buf, int cap)
         esp_http_client_cleanup(c);
         return 0;
     }
-    int hdr = esp_http_client_fetch_headers(c);
+    /* chunked 응답이면 0, 길이를 알면 그 길이 — 음수만 실패다.
+       본문 읽기는 esp_http_client_read 가 chunked 디코딩까지 처리한다. */
+    int64_t hdr = esp_http_client_fetch_headers(c);
     int status = esp_http_client_get_status_code(c);
     if (hdr < 0) {
         snprintf(s_wx_why, sizeof(s_wx_why), "header");
@@ -490,24 +497,24 @@ static int wx_sta_get(const char *url, char *buf, int cap)
     return len;
 }
 
-/* BLE 브리지가 있으면 그쪽, 아니면 STA 로 직접 GET.
-   HTTPS 가 막히면(TLS 메모리/인증서) 같은 요청을 http 로 한 번 더 한다:
-   Open-Meteo 는 https/http 두 주소 모두 같은 JSON 을 준다. */
+/* Wi-Fi STA 가 살아 있으면 항상 STA 로 먼저 받는다. HTTPS 가 막히면
+   (TLS 메모리/인증서) 같은 요청을 http 로 한 번 더 한다: Open-Meteo 는
+   https/http 두 주소 모두 같은 JSON 을 준다.
+   2.2.11: 앱 BLE 브리지(net_bridge)는 "BRQ,<id>,<url>" 한 줄이 210 B 라
+   예보 URL(523 B)을 실을 수 없다. 예전에는 브리지가 붙어 있으면 STA 가
+   켜져 있어도 브리지를 먼저 타서 항상 캐시에 머물렀다. 이제 브리지는
+   STA 가 없을 때, 또는 STA 가 실패하고 URL 이 BRQ 한 줄에 들어갈 때만
+   (짧은 IP 지오로케이션 주소 등) 쓴다. */
 static int wx_get(const char *url, char *buf, int cap)
 {
     int len = 0;
     s_wx_why[0] = '\0';
-    if (net_bridge_available()) {
-        wx_acc_t acc = { buf, cap, 0 };
-        int got = net_bridge_fetch(url, wx_bridge_cb, &acc, 15000);
-        if (got > 0) {
-            len = acc.len;
-        } else {
-            snprintf(s_wx_why, sizeof(s_wx_why), "bridge");
-        }
-    } else if (s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3)) {
+    bool sta = s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3);
+    if (sta) {
         len = wx_sta_get(url, buf, cap);
         if (len <= 0 && strncmp(url, "https://", 8) == 0) {
+            char why1[sizeof(s_wx_why)];
+            snprintf(why1, sizeof(why1), "%s", s_wx_why);
             char alt[768];
             int an = snprintf(alt, sizeof(alt), "http://%s", url + 8);
             if (an < 0 || an >= (int)sizeof(alt)) {
@@ -517,12 +524,30 @@ static int wx_get(const char *url, char *buf, int cap)
             }
             int n2 = (an >= 0) ? wx_sta_get(alt, buf, cap) : 0;
             if (n2 > 0) {
-                ESP_LOGW(WX_TAG, "https failed (%s), used http", s_wx_why);
+                ESP_LOGW(WX_TAG, "https failed (%s), used http", why1);
                 len = n2;
-                snprintf(s_wx_why, sizeof(s_wx_why), "http");
+                s_wx_why[0] = '\0';
             }
         }
-    } else {
+    }
+    if (len <= 0 && net_bridge_available()) {
+        if (strlen(url) <= NET_BRIDGE_URL_MAX) {
+            char sta_why[sizeof(s_wx_why)];
+            snprintf(sta_why, sizeof(sta_why), "%s", s_wx_why);
+            wx_acc_t acc = { buf, cap, 0 };
+            int got = net_bridge_fetch(url, wx_bridge_cb, &acc, 15000);
+            if (got > 0 && acc.len > 0) {
+                len = acc.len;
+                s_wx_why[0] = '\0';
+            } else if (sta && sta_why[0]) {
+                snprintf(s_wx_why, sizeof(s_wx_why), "%s", sta_why);
+            } else if (!sta) {
+                snprintf(s_wx_why, sizeof(s_wx_why), "bridge");
+            }
+        } else if (!sta) {
+            snprintf(s_wx_why, sizeof(s_wx_why), "bridge url");
+        }
+    } else if (len <= 0 && !sta) {
         snprintf(s_wx_why, sizeof(s_wx_why), "Wi-Fi off");
     }
     if (len > 0) {
@@ -857,8 +882,10 @@ static void weather_task(void *arg)
             parse_forecast(buf);
             if (s_temp[0]) {
                 ok = true;
-                if (flashfs_ready()) {
-                    flashfs_write_file("weather.json", buf, (size_t)got, false);
+                if (flashfs_ready() &&
+                    !flashfs_write_file("weather.json", buf, (size_t)got,
+                                        false)) {
+                    ESP_LOGW(WX_TAG, "weather.json cache write failed");
                 }
             } else {
                 snprintf(s_wx_why, sizeof(s_wx_why), "bad json");

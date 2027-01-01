@@ -177,6 +177,14 @@ int net_bridge_fetch(const char *url, net_bridge_data_cb cb, void *ctx,
     if (!net_bridge_available() || url == NULL) {
         return -1;
     }
+    /* 2.2.11: "BRQ,<id>,<url>" must fit in one 210-byte notify line.  A
+       longer URL used to be cut silently here, so the phone fetched a
+       broken address and the caller waited for the full timeout. */
+    if (strlen(url) > NET_BRIDGE_URL_MAX) {
+        ESP_LOGW(TAG, "url too long for BRQ (%u > %u)",
+                 (unsigned)strlen(url), (unsigned)NET_BRIDGE_URL_MAX);
+        return -1;
+    }
 
     uint8_t id = ++s_next_id;
     if (id == 0) {
@@ -192,8 +200,14 @@ int net_bridge_fetch(const char *url, net_bridge_data_cb cb, void *ctx,
     s_state = 1;
 
     char msg[210];
-    snprintf(msg, sizeof(msg), "BRQ,%u,%s", (unsigned)id, url);
-    if (!ble_notify(msg, strlen(msg))) {
+    int pre = snprintf(msg, sizeof(msg), "BRQ,%u,", (unsigned)id);
+    size_t ulen = strlen(url);
+    if (pre <= 0 || (size_t)pre + ulen >= sizeof(msg)) {
+        s_state = 0;
+        return -1;
+    }
+    memcpy(msg + pre, url, ulen + 1);
+    if (!ble_notify(msg, (size_t)pre + ulen)) {
         s_state = 0;
         return -1;
     }

@@ -330,6 +330,7 @@ static int solar_http_get(const char *url, char *buf, int cap)
         .url = url,
         .timeout_ms = 10000,
         .buffer_size = 1024,
+        .buffer_size_tx = 1024,   /* 2.2.11: IDF default TX buffer is 512 B */
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101124142-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101124142">
+  <img src="https://img.shields.io/badge/Build-270101125809-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101125809">
 </p>
 
 <p align="center">
@@ -204,8 +204,8 @@ Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/m
 
 | File | Flash offset | Size | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,837,280 B | `68c016f153ecc6fddc072fd9a7c12c0b3e9aa254af019d8fb82427112a9c0e72` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,771,744 B | `9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,837,920 B | `55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,772,384 B | `e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349` |
 
 > **Back up the full 16 MB flash before writing at `0x0`.**
 

@@ -447,7 +447,7 @@
     </div>
     <div class="pills">
       <span class="pill">v2.2.11</span>
-      <span class="pill">BUILD 270101124142</span>
+      <span class="pill">BUILD 270101125809</span>
       <span class="pill green">DBFM v4.3.8</span>
       <span class="pill blue">ESP32-S3 · SI4732</span>
     </div>
@@ -502,6 +502,7 @@
       <ul class="whats-list">
         <li><b>날씨 핫픽스</b><span>하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.</span></li>
         <li><b>날씨 주소 버퍼 수정</b><span>Open-Meteo 예보 주소(523 B)가 340 B 버퍼에서 잘려 매 요청이 실패하던 문제를 고쳤습니다. 이제 캐시에 머물지 않고 시간별·일출·일몰까지 새로 받아옵니다.</span></li>
+        <li><b>날씨 송신 버퍼 · Wi-Fi 우선</b><span>HTTP 송신 버퍼 기본값(512 B)이 예보 요청 첫 줄(512 B)과 같아 요청이 나가기 전에 실패하던 문제를 고쳤습니다(송신 2048 B). Wi-Fi가 켜져 있으면 앱 브리지보다 직접 연결을 항상 먼저 쓰고, 브리지는 한 줄에 들어가는 짧은 주소에만 씁니다. 캐시 배지에는 실패 이유(예: 캐시 (tls/conn))가 함께 표시됩니다.</span></li>
         <li><b>내장 레이아웃 에디터 (/ui)</b><span>라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.</span></li>
         <li><b>원격 볼륨 알약 깜빡임 수정</b><span>웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.</span></li>
       </ul>
@@ -800,11 +801,11 @@
         <div class="dl-top">
           <div>
             <h3>foxclover.bin</h3>
-            <div class="dl-meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,771,744 B</div>
+            <div class="dl-meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,772,384 B</div>
           </div>
           <span class="tag green">app-only</span>
         </div>
-        <p>앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.11 · BUILD 270101124142.</p>
+        <p>앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.11 · BUILD 270101125809.</p>
         <div class="dl-actions">
           <a class="btn primary" href="download/foxclover.bin" download>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
@@ -812,8 +813,8 @@
           </a>
         </div>
         <div class="sha">
-          <code>9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995</code>
-          <button class="copy" type="button" data-copy="9f0e30402296df17a3d2fd9de97c1d14438276b31601cba91b2dced218df0995">복사</button>
+          <code>e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349</code>
+          <button class="copy" type="button" data-copy="e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349">복사</button>
         </div>
       </article>
 
@@ -821,7 +822,7 @@
         <div class="dl-top">
           <div>
             <h3>foxclover-merged.bin</h3>
-            <div class="dl-meta">원클릭 전체 이미지 · 0x0 · 2,837,280 B</div>
+            <div class="dl-meta">원클릭 전체 이미지 · 0x0 · 2,837,920 B</div>
           </div>
           <span class="tag lav">standalone</span>
         </div>
@@ -833,8 +834,8 @@
           </a>
         </div>
         <div class="sha">
-          <code>68c016f153ecc6fddc072fd9a7c12c0b3e9aa254af019d8fb82427112a9c0e72</code>
-          <button class="copy" type="button" data-copy="68c016f153ecc6fddc072fd9a7c12c0b3e9aa254af019d8fb82427112a9c0e72">복사</button>
+          <code>55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949</code>
+          <button class="copy" type="button" data-copy="55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949">복사</button>
         </div>
       </article>
     </div>

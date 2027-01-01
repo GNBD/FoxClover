@@ -1091,6 +1091,46 @@ static void wx_locations_page(void)
 }
 
 /* ---------------------------------------------------------- top level */
+
+/* 2.2.11: right-aligned CACHED badge that also shows WHY the live fetch
+   failed: "CACHED" in the warning colour plus a muted " (tls/conn)" tail.
+   The reason is shortened (and finally dropped) only when the whole badge
+   would not fit in maxw. Returns the pixel width drawn (0 = nothing). */
+static int wx_cached_badge(int xr, int y, uint16_t fill, int maxw,
+                           const char *reason)
+{
+    char head[24];
+    snprintf(head, sizeof(head), "%s", tr("CACHED"));
+    int hw = (int)display_text_width(head, DISPLAY_FONT_TINY);
+    char tail[40];
+    tail[0] = '\0';
+    int tw = 0;
+    if (reason && reason[0]) {
+        size_t rn = strlen(reason);
+        if (rn > 20) {
+            rn = 20;
+        }
+        snprintf(tail, sizeof(tail), " (%.*s)", (int)rn, reason);
+        tw = (int)display_text_width(tail, DISPLAY_FONT_TINY);
+        while (rn > 0 && hw + tw > maxw) {
+            --rn;
+            snprintf(tail, sizeof(tail), " (%.*s)", (int)rn, reason);
+            tw = (int)display_text_width(tail, DISPLAY_FONT_TINY);
+        }
+        if (rn == 0 || hw + tw > maxw) {
+            tail[0] = '\0';
+            tw = 0;
+        }
+    }
+    if (tw > 0) {
+        display_draw_text((int16_t)xr, (int16_t)y, tail, DISPLAY_FONT_TINY,
+                          UI_MUTED, fill, DISPLAY_DATUM_TR);
+    }
+    display_draw_text((int16_t)(xr - tw), (int16_t)y, head, DISPLAY_FONT_TINY,
+                      UI_WARN, fill, DISPLAY_DATUM_TR);
+    return hw + tw;
+}
+
 void ui_draw_weather(const ui_state_t *s, int state, int page,
                      const wx_view_t *v, const char *place,
                      int frame, bool cached, const char *reason)
@@ -1106,18 +1146,28 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
     ui_topbar_draw("WEATHER", slot);
 
     if (page == 5) {
-        char pl[48];
-        fit_text(pl, sizeof(pl), (place && place[0]) ? place : "SEOUL",
-                 DISPLAY_FONT_TINY, 190);
-        display_draw_text(10, 20, pl, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
-                          DISPLAY_DATUM_TL);
+        /* 2.2.11: draw the cached badge first (it may carry a reason) so the
+           place label can be shortened to leave room — no overlap. */
+        int bw = 0;
         if (weather_geo_busy()) {
+            bw = (int)display_text_width(tr("Locating..."), DISPLAY_FONT_TINY);
             display_draw_text(UI_W - 8, 20, tr("Locating..."), DISPLAY_FONT_TINY,
                               UI_ACC, UI_BG, DISPLAY_DATUM_TR);
         } else if (cached) {
-            display_draw_text(UI_W - 8, 20, tr("CACHED"), DISPLAY_FONT_TINY,
-                              UI_WARN, UI_BG, DISPLAY_DATUM_TR);
+            bw = wx_cached_badge(UI_W - 8, 20, UI_BG, 170, reason);
         }
+        int pw = 190;
+        if (bw > 0 && UI_W - 20 - bw - 10 < pw) {
+            pw = UI_W - 20 - bw - 10;
+        }
+        if (pw < 40) {
+            pw = 40;
+        }
+        char pl[48];
+        fit_text(pl, sizeof(pl), (place && place[0]) ? place : "SEOUL",
+                 DISPLAY_FONT_TINY, pw);
+        display_draw_text(10, 20, pl, DISPLAY_FONT_TINY, UI_ACC_HI, UI_BG,
+                          DISPLAY_DATUM_TL);
         display_fill_rect(0, 31, UI_W, 1, UI_LINE);
         wx_locations_page();
         wx_hint("turn: move   press: select   hold: del/back");
@@ -1163,8 +1213,7 @@ void ui_draw_weather(const ui_state_t *s, int state, int page,
         wx_sky_overlay(v, place);
         wx_now_body(v);
         if (cached) {
-            display_draw_text(UI_W - 8, 88, tr("CACHED"), DISPLAY_FONT_TINY,
-                              UI_WARN, UI_PANEL, DISPLAY_DATUM_TR);
+            wx_cached_badge(UI_W - 8, 88, UI_PANEL, 200, reason);
         }
         wx_hint("turn: page   press: place   hold: back");
     } else if (page == 1) {

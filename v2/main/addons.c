@@ -3279,6 +3279,7 @@ static int addon_https_get(const char *url0, char *buf, int cap, int timeout_ms,
             .timeout_ms = timeout_ms,
             .crt_bundle_attach = esp_crt_bundle_attach,
             .buffer_size = 1024,
+            .buffer_size_tx = 1024,   /* 2.2.11: IDF default TX buffer is 512 B */
             .event_handler = dl_event,
             .user_data = &acc,
             .disable_auto_redirect = true,

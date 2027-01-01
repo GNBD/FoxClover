@@ -100,6 +100,37 @@
     </div>
   </section>
 
+  <section class="wrap" id="addons">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Lua Add-on Showcase · Lua 5.4.7</div>
+        <h2 data-i18n="idx.addons.h2">Lua 애드온 쇼케이스</h2>
+      </div>
+      <p data-i18n-html="idx.addons.p">아래 4개 화면은 전부 Lua 5.4.7 스크립트 애드온입니다. 펌웨어를 다시 올리지 않고 바로 실행되며, 직접 만들어 올릴 수도 있습니다. — <a href="docs.html#resources">Lua API · 애드온 가이드</a> · <a href="https://github.com/GNBD/FoxClover/blob/main/example-addons/GUIDE.ko.md" target="_blank" rel="noopener">예제 애드온</a></p>
+    </div>
+
+    <div class="gallery showcase">
+      <button class="shot" type="button" data-full="images/addon-3d-demo.png" data-title="3D Demoscene — ICOSAHEDRON" data-sub="Lua만으로 그리는 와이어프레임 3D — 큐브 · 정이십면체 · 토러스 · 워프 · MODE7. 돌리기: 속도 · 누르기: 다음 장면 · 길게: 종료" data-i18n-attrs="data-title:a.3d.title,data-sub:a.3d.sub">
+        <span class="shot-img ar-addon"><img src="images/addon-3d-demo.png" width="640" height="340" loading="lazy" alt="Lua 3D 데모 애드온 화면 — ICOSAHEDRON speed 3, 초록·연보라·하늘색 와이어프레임 정이십면체, 아래에 FOX + CLOVER 문구" data-i18n-attrs="alt:a.3d.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="a.3d.title">3D Demoscene — ICOSAHEDRON</span><span class="vtag">Lua 5.4.7</span></b><small data-i18n="a.3d.sub">Lua만으로 그리는 와이어프레임 3D — 큐브 · 정이십면체 · 토러스 · 워프 · MODE7. 돌리기: 속도 · 누르기: 다음 장면 · 길게: 종료</small></span>
+      </button>
+      <button class="shot" type="button" data-full="images/addon-meteor.png" data-title="Meteor Shower — 밤하늘" data-sub="별이 흐르는 밤하늘과 여우 실루엣. 돌리기: 유성 빈도 10단계 · 누르기: 조용한 소원 한 줄 · 길게: 종료" data-i18n-attrs="data-title:a.meteor.title,data-sub:a.meteor.sub">
+        <span class="shot-img ar-addon"><img src="images/addon-meteor.png" width="640" height="340" loading="lazy" alt="Lua 유성우 애드온 화면 — 남보라 밤하늘 그라데이션, 반달과 별, 꼬리를 그리는 유성들, 언덕 위 여우 실루엣" data-i18n-attrs="alt:a.meteor.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="a.meteor.title">Meteor Shower — 밤하늘</span><span class="vtag">Lua 5.4.7</span></b><small data-i18n="a.meteor.sub">별이 흐르는 밤하늘과 여우 실루엣. 돌리기: 유성 빈도 10단계 · 누르기: 조용한 소원 한 줄 · 길게: 종료</small></span>
+      </button>
+      <button class="shot" type="button" data-full="images/addon-spectrum.png" data-title="FOX SPEC — RF 스펙트럼" data-sub="±150 kHz 스팬을 훑어 피크 홀드 막대와 워터폴로 그리는 RF 페이지 (LIVE · RF · METER 3페이지). 호스트 렌더 · RF 세기 값은 시뮬레이션" data-i18n-attrs="data-title:a.spec.title,data-sub:a.spec.sub">
+        <span class="shot-img ar-addon"><img src="images/addon-spectrum.png" width="640" height="340" loading="lazy" alt="FoxClover FOX SPEC 애드온 RF 페이지 — 9580k, LIVE/RF/METER 탭 중 RF 선택, 초록·노랑 스펙트럼 막대와 워터폴, 하단 +/-150k PK 9585k 56dB, MUTE 배지" data-i18n-attrs="alt:a.spec.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="a.spec.title">FOX SPEC — RF 스펙트럼</span><span class="vtag">Lua 5.4.7</span></b><small data-i18n="a.spec.sub">±150 kHz 스팬을 훑어 피크 홀드 막대와 워터폴로 그리는 RF 페이지 (LIVE · RF · METER 3페이지). 호스트 렌더 · RF 세기 값은 시뮬레이션</small></span>
+      </button>
+      <button class="shot" type="button" data-full="images/addon-band-scan.png" data-title="Band Scanner — SW 스윕" data-sub="밴드 전체를 음소거 상태로 훑어 RSSI 막대와 TOP 3 피크를 EiBi 방송국 이름과 함께 표시. 호스트 렌더 · RF 세기 값은 시뮬레이션" data-i18n-attrs="data-title:a.scan.title,data-sub:a.scan.sub">
+        <span class="shot-img ar-addon"><img src="images/addon-band-scan.png" width="640" height="340" loading="lazy" alt="FoxClover Band Scanner 애드온 화면 — SCAN SW AM 15164k 54dB/29, 2300k~26100k 밴드 막대 그래프, TOP 3 피크 #1 15164k CRI, #2 21597k NHK World, #3 17737k FEBC" data-i18n-attrs="alt:a.scan.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="a.scan.title">Band Scanner — SW 스윕</span><span class="vtag">Lua 5.4.7</span></b><small data-i18n="a.scan.sub">밴드 전체를 음소거 상태로 훑어 RSSI 막대와 TOP 3 피크를 EiBi 방송국 이름과 함께 표시. 호스트 렌더 · RF 세기 값은 시뮬레이션</small></span>
+      </button>
+    </div>
+
+    <p class="gallery-note" data-i18n="idx.addons.note">네 장면 모두 실제 Lua 애드온 스크립트를 호스트에서 펌웨어와 같은 4bpp 폰트 · 팔레트 · 그리기 규칙으로 렌더한 미리보기이며 카메라 촬영이 아닙니다. FOX SPEC과 Band Scanner의 RF 세기 값은 호스트 시뮬레이션입니다. 카드를 누르면 크게 볼 수 있습니다.</p>
+  </section>
+
   <section class="wrap" id="gallery">
     <div class="section-head">
       <div>

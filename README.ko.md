@@ -31,6 +31,45 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 > **버전 기록:** 모든 릴리스의 전체 노트는 [`CHANGELOG.md`](CHANGELOG.md), 다운로드는 [GitHub Releases](https://github.com/GNBD/FoxClover/releases)에 있습니다.
 
+## Lua 애드온 쇼케이스
+
+아래 4개 화면은 전부 **Lua 5.4.7 스크립트 애드온**입니다. 펌웨어를 다시 올리지 않고 바로 실행되며, 직접 만들어 올릴 수도 있습니다. 기본 Fox 애드온은 펌웨어에 들어 있고, 더 많은 애드온은 **Settings ▸ Add-ons ▸ Get Add-ons**에서 설치하며, 직접 만든 `.lua`는 `/flash/addons/`에 넣으면 됩니다 ([Lua API](v2/docs/lua-api.md) · [애드온 가이드](example-addons/GUIDE.ko.md) · [예제 애드온](example-addons/README.ko.md)).
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-3d-demo.png" alt="Lua 3D 데모 애드온 화면 — ICOSAHEDRON speed 3, 초록·연보라·하늘색 와이어프레임 정이십면체, 아래에 FOX + CLOVER 문구" width="100%">
+      <br>
+      <b>3D Demoscene — ICOSAHEDRON</b><br>
+      <sub>Lua만으로 그리는 와이어프레임 3D — 큐브 · 정이십면체 · 토러스 · 워프 · MODE7 · 돌리기: 속도 · 누르기: 다음 장면 · 길게: 종료</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-meteor.png" alt="Lua 유성우 애드온 화면 — 남보라 밤하늘 그라데이션, 반달과 별, 꼬리를 그리는 유성들, 언덕 위 여우 실루엣" width="100%">
+      <br>
+      <b>Meteor Shower — 밤하늘</b><br>
+      <sub>별이 흐르는 밤하늘과 여우 실루엣 · 돌리기: 유성 빈도 10단계 · 누르기: 조용한 소원 한 줄 · 길게: 종료</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-spectrum.png" alt="FoxClover FOX SPEC 애드온 RF 페이지 — 9580k, LIVE/RF/METER 탭 중 RF 선택, 초록·노랑 스펙트럼 막대와 워터폴, 하단 +/-150k PK 9585k 56dB, MUTE 배지" width="100%">
+      <br>
+      <b>FOX SPEC — RF 스펙트럼</b><br>
+      <sub>±150 kHz 스팬을 훑어 피크 홀드 막대와 워터폴로 그리는 RF 페이지 (LIVE · RF · METER 3페이지) · 호스트 렌더, RF 세기 값은 시뮬레이션</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-band-scan.png" alt="FoxClover Band Scanner 애드온 화면 — SCAN SW AM 15164k 54dB/29, 2300k~26100k 밴드 막대 그래프, TOP 3 피크 #1 15164k CRI, #2 21597k NHK World, #3 17737k FEBC" width="100%">
+      <br>
+      <b>Band Scanner — SW 스윕</b><br>
+      <sub>밴드 전체를 음소거 상태로 훑어 RSSI 막대와 TOP 3 피크를 EiBi 방송국 이름과 함께 표시 · 호스트 렌더, RF 세기 값은 시뮬레이션</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>실제 Lua 애드온 스크립트를 펌웨어와 같은 4bpp 폰트 · 팔레트 · 그리기 규칙으로 호스트에서 렌더한 미리보기입니다 (카메라 촬영 아님). FOX SPEC과 Band Scanner의 RF 세기 값은 호스트 시뮬레이션입니다.</sub>
+</p>
+
 ## 화면 갤러리
 
 <table>

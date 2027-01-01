@@ -453,6 +453,8 @@
   .shot-img.ar-weather-pages{aspect-ratio:1984/842}
   .shot-img.ar-editor{aspect-ratio:2560/1960}
   .shot-img.ar-gif{aspect-ratio:640/340}
+  .shot-img.ar-addon{aspect-ratio:640/340}
+  .showcase .shot{border-color:rgba(186,172,240,.28)}
   .shot-cap .vtag{
     display:inline-block;margin-left:7px;padding:0 6px;border-radius:6px;
     font:600 10px var(--mono);letter-spacing:.04em;color:var(--lavender);

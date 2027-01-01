@@ -46,6 +46,11 @@ void ui_pill_show_volume(int level);
 void ui_pill_show_bright(int level, bool auto_mode);
 void ui_pill_tick(uint32_t now);
 bool ui_pill_active(void);
+/* 2.2.11: keep the active pill on top after a partial redraw of its strip
+   (ui_draw_band_meta), and drop it without a restore when a full-screen
+   redraw wipes the row underneath. */
+void ui_pill_refresh(void);
+void ui_pill_cancel(void);
 
 /* --- 애니메이션 엔진: 메인 루프에서 매 틱 호출 --- */
 void anim_begin(int kind);

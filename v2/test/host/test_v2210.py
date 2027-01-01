@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.10 (no hardware needed).
+"""Host checks for FoxClover 2.2.11 (no hardware needed).
 
-Covers the 2.2.10 scope (12 approved items):
+Covers the 2.2.11 scope (12 approved items):
   1. New Lua APIs: mr.get_palette / mr.json_decode / mr.http_post / mr.bitmap
      (+ mr.http_get exit E_EXIT).
   2. Web/app -> radio real-time sync + top-pill overlay (no slider knob).
@@ -246,12 +246,12 @@ def test_harness():
         r = subprocess.run([zig, "cc", "-std=c11", "-O1", "-Wall", "-Wextra",
                             "-I", MAIN, "-I", UI, src, "-o", binf],
                            capture_output=True, text=True)
-        check(r.returncode == 0, "2.2.10 C harness compiles (weather_nav.h + ui_error_parse.h)%s"
+        check(r.returncode == 0, "2.2.11 C harness compiles (weather_nav.h + ui_error_parse.h)%s"
               % ((": " + r.stderr[:200]) if r.returncode else ""))
         if r.returncode == 0:
             rr = subprocess.run([binf], capture_output=True, text=True)
             check(rr.returncode == 0 and "HARNESS_FAILS=0" in rr.stdout,
-                  "2.2.10 C harness passes%s" % ((": " + rr.stdout[:300]) if rr.returncode else ""))
+                  "2.2.11 C harness passes%s" % ((": " + rr.stdout[:300]) if rr.returncode else ""))
 
 
 # ------------------------------------------------------------------ 1 Lua API
@@ -555,18 +555,18 @@ def test_readme_changelog():
     rd = read(os.path.join(ROOT, "README.md"))
     rk = read(os.path.join(ROOT, "README.ko.md"))
     cl = read(os.path.join(ROOT, "CHANGELOG.md"))
-    check("## v2.2.10" in cl and "## What's new in 2.2.9" in cl and
-          "## What's new in 2.2.3" in cl and "## v2.2.10" in cl and
+    check("## v2.2.11" in cl and "## What's new in 2.2.9" in cl and
+          "## What's new in 2.2.3" in cl and "## v2.2.11" in cl and
           "## 2.2.9 새 소식" in cl and "## 2.2.3 새 소식" in cl,
-          "CHANGELOG.md holds v2.2.10 + moved 2.2.9..2.2.3 notes (EN + KO)")
+          "CHANGELOG.md holds v2.2.11 + moved 2.2.9..2.2.3 notes (EN + KO)")
     for label, txt in (("README.md", rd), ("README.ko.md", rk)):
         check("## What's new in 2.2." not in txt and "## 2.2.9 새 소식" not in txt
               and "## 2.2.8 새 소식" not in txt,
               "%s no longer carries the release-notes walls" % label)
         check("CHANGELOG.md" in txt and "releases" in txt.lower(),
               "%s links CHANGELOG.md and GitHub Releases" % label)
-        check("Version-2.2.10" in txt and "Build-270101113317" in txt,
-              "%s badges updated to 2.2.10 / build 270101113317" % label)
+        check("Version-2.2.11" in txt and "Build-270101125809" in txt,
+              "%s badges updated to 2.2.11 / build 270101125809" % label)
         check("test_v2210.py" in txt, "%s Host Tests lists test_v2210.py" % label)
     i = rd.find("## Why FoxClover")
     j = rd.find("## Screen Gallery")
@@ -579,23 +579,23 @@ def test_readme_changelog():
           "새 소식" not in rk[rk.find("## FoxClover 소개"):kk],
           "README.ko.md flow: 소개 -> 화면 갤러리 (바로) -> 주요 기능")
     doc = read(os.path.join(DOCS, "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.10") and "512 KiB" in doc and
+    check(doc.startswith("# FoxClover v2.2.11") and "512 KiB" in doc and
           "2 MiB" in doc and "6페이지" in doc,
-          "lua-api.md updated for 2.2.10 (512 KiB / 2 MiB / 6 pages)")
+          "lua-api.md updated for 2.2.11 (512 KiB / 2 MiB / 6 pages)")
 
 
 def test_version_prebuilt():
     print("[12] version, sdkconfig, prebuilt, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.10")' in cm and
-          "project(foxclover VERSION 2.2.10)" in cm,
-          "CMakeLists 2.2.10 / foxclover")
+    check('set(PROJECT_VER "2.2.11")' in cm and
+          "project(foxclover VERSION 2.2.11)" in cm,
+          "CMakeLists 2.2.11 / foxclover")
     wc = read(os.path.join(MAIN, "web.c"))
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check('#define WEB_UI_VERSION "2.2.10"' in wc and
-          "<span class='fver'>2.2.10</span>" in wu and
-          "<span class='k'>Version</span><span class='v'>2.2.10</span>" in wu,
-          "web UI version 2.2.10")
+    check('#define WEB_UI_VERSION "2.2.11"' in wc and
+          "<span class='fver'>2.2.11</span>" in wu and
+          "<span class='k'>Version</span><span class='v'>2.2.11</span>" in wu,
+          "web UI version 2.2.11")
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
     check(h == "bdfe37a0b83d32ce8dbcce968cdf9fc651c07bdda80409f8ea7ddf53eb71f976",
           "sdkconfig sha256 unchanged")
@@ -613,18 +613,18 @@ def test_version_prebuilt():
     proj = pb[80:112].split(b"\0")[0].decode()
     t = pb[112:128].split(b"\0")[0].decode()
     dt = pb[128:144].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor 2.2.10 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor 2.2.11 / foxclover")
     # build number: YYMMDDHHMMSS from descriptor date/time (KST "Jan  1 2027" 11:28:02)
     m = re.match(r"([A-Z][a-z]{2})\s+(\d+)\s+(\d{4})", dt)
     months = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05",
               "Jun": "06", "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10",
               "Nov": "11", "Dec": "12"}
     bno = "27" + months[m.group(1)] + "%02d" % int(m.group(2)) + t.replace(":", "")
-    check(bno == "270101113317", "embedded build number 270101113317 (got %s)" % bno)
+    check(bno == "270101125809", "embedded build number 270101125809 (got %s)" % bno)
     check(bno in read(os.path.join(PRE, "README.md")) and
-          "FoxClover 2.2.10 — prebuilt images" in read(os.path.join(PRE, "README.md")),
-          "prebuilt/README.md records 2.2.10 + build number")
+          "FoxClover 2.2.11 — prebuilt images" in read(os.path.join(PRE, "README.md")),
+          "prebuilt/README.md records 2.2.11 + build number")
     sums = {}
     for ln in read(os.path.join(PRE, "SHA256SUMS.txt")).splitlines():
         if ln.strip():
@@ -633,11 +633,11 @@ def test_version_prebuilt():
     for fn, hh in sums.items():
         got = hashlib.sha256(open(os.path.join(PRE, fn), "rb").read()).hexdigest()
         check(got == hh, "prebuilt/%s matches SHA256SUMS.txt" % fn)
-    check(len(pb) == 2727504 and
-          os.path.getsize(os.path.join(PRE, "foxclover-merged.bin")) == 2793040,
-          "prebuilt sizes: foxclover.bin 2,727,504 / merged 2,793,040")
-    check(sums.get("foxclover.bin") == "bde30475085facb71e8288ed70c082365a2290f536fdebbf08e0f8b80b8d438f",
-          "prebuilt foxclover.bin sha256 1488d388…")
+    check(len(pb) == 2772384 and
+          os.path.getsize(os.path.join(PRE, "foxclover-merged.bin")) == 2837920,
+          "prebuilt sizes: foxclover.bin 2,772,384 / merged 2,837,920")
+    check(sums.get("foxclover.bin") == "e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349",
+          "prebuilt foxclover.bin sha256 e09f6f90…")
     # branding / privacy hygiene on the new + changed public files
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",
                  "Anthropic", "roadmap", "로드맵", "POH" + "ANG", "BSOD", "Apple",
@@ -654,7 +654,7 @@ def test_version_prebuilt():
                 hits.append((os.path.relpath(p, ROOT), bad))
     check(not hits, "hygiene: no real name / external OS brand / roadmap / old place %s"
           % (hits[:4] or ""))
-    for fn in ("v2.2.10-plan.md", "v2.3.10-plan.md"):
+    for fn in ("v2.2.11-plan.md", "v2.3.10-plan.md"):
         r = subprocess.run(["git", "-C", ROOT, "ls-files", "--error-unmatch", fn],
                            capture_output=True)
         check(r.returncode != 0, "%s is not committed in the repo" % fn)

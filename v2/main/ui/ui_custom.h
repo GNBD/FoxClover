@@ -14,39 +14,15 @@
 #include <stdbool.h>
 
 #include "ui.h"
+#include "ui_layout_fmt.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef enum {
-    UC_RECT = 0, UC_TEXT, UC_BAR, UC_LINE_W,
-    UC_FREQ, UC_RSQ, UC_RDS, UC_SIG, UC_BANDMAP, UC_CUSTOM,
-    UC_MENU_GUIDE, UC_WIFI, UC_DECODE, UC_BATT_ICON
-} uc_type_t;
-
-typedef enum {
-    UC_BG = 0, UC_PANEL, UC_FG, UC_MUTED, UC_LINE, UC_ACCENT, UC_ACCENTH,
-    UC_OK, UC_WARN, UC_RED, UC_TRACK, UC_HSEL, UC_NONE
-} uc_color_t;
-
-typedef enum { UC_TINY = 0, UC_SMALL, UC_LARGE } uc_font_t;
-typedef enum { UC_AL_L = 0, UC_AL_C, UC_AL_R } uc_align_t;
-
-/* 표시 모드 마스크 (0 = 모든 모드) */
-#define UC_M_FM   0x01
-#define UC_M_AM   0x02
-#define UC_M_SSB  0x04
-#define UC_M_ALL  0x07
-
-typedef enum {
-    UC_B_NONE = 0, UC_B_FREQ, UC_B_MODE, UC_B_BAND, UC_B_RSSI, UC_B_SNR,
-    UC_B_CLOCK, UC_B_DATE, UC_B_PS, UC_B_RT, UC_B_PTY, UC_B_PRESET,
-    UC_B_PNAME, UC_B_ATS, UC_B_BATT, UC_B_VOL, UC_B_BW, UC_B_STEP,
-    UC_B_BFO, UC_B_AGC, UC_B_SM, UC_B_AFC, UC_B_AVC, UC_B_SQ,
-    UC_B_STEREO, UC_B_LINE1, UC_B_LINE2, UC_B_LINE3, UC_B_EIBI, UC_B_TOAST,
-    UC_B_WIFI, UC_B_STATUS, UC_B_BATTV, UC_B_SLEEP, UC_B_DECODE_LEVEL
-} uc_bind_t;
+/* Widget model enums (uc_type_t, uc_color_t, uc_font_t, uc_align_t, UC_M_*,
+   uc_bind_t) and the string tables shared with the /api/ui JSON converter
+   live in ui_layout_fmt.h. */
 
 typedef struct {
     uint8_t  type;      /* uc_type_t */
@@ -80,7 +56,6 @@ int  ui_widget_bind_value(const uc_widget_t *w);
 
 /** @brief 커스텀 레이아웃으로 라디오 화면 전체를 그린다. */
 void ui_custom_render(const ui_state_t *s);
-
 #ifdef __cplusplus
 }
 #endif

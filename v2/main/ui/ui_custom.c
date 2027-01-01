@@ -16,6 +16,7 @@
 #include "ui_int.h"
 #include "ui_custom_layout.h"
 #include "ui_runtime.h"
+#include "ui_shell.h"
 
 extern uint8_t s_softmute;
 extern uint8_t s_avc;
@@ -791,6 +792,7 @@ void ui_custom_render(const ui_state_t *s)
                  : (s->mode == RADIO_MODE_AM) ? UC_M_AM : UC_M_SSB;
 
     display_fill_screen(UI_BG);
+    ui_pill_cancel();      /* 2.2.11: full custom frame replaces the pill row */
 
     const uc_widget_t *list = ui_runtime_enabled() ? ui_runtime_widgets() : uc_widgets;
     int count = ui_runtime_enabled() ? ui_runtime_count() : UC_WIDGET_COUNT;

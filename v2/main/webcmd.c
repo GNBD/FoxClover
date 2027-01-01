@@ -106,8 +106,11 @@ void web_cmd_execute(const web_cmd_t *c)
             slider_volume_draw(&s_ui);
         } else {
             /* 2.2.10: radio screen value updates at once and the same top
-               pill overlay appears on top of any normal screen. */
+               pill overlay appears on top of any normal screen.
+               2.2.11: redraw the status chips first (so the VOL chip is
+               fresh underneath) and then the pill on top of it. */
             if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+                ui_draw_band_meta(&s_ui);
                 ui_draw_status(&s_ui);
             }
             ui_pill_show_volume(s_ui.volume);

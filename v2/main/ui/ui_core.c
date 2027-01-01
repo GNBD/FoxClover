@@ -589,8 +589,24 @@ static void topbar_slot_draw(void)
     if (s_tb.slot[0]) {
         char sb[64];
         fit_text(sb, sizeof(sb), s_tb.slot, DISPLAY_FONT_TINY, TB_SLOT_W);
-        display_draw_text(TB_SLOT_X, 5, sb, DISPLAY_FONT_TINY, s_tb.slot_col,
-                          UI_BG, DISPLAY_DATUM_TL);
+        /* 2.2.11: short numeric page indicators ("1/6", "3/12") sit flush
+           right inside the slot box, giving the clock clear air while
+           keeping the title centred; word labels stay left-aligned. */
+        bool numeric = sb[0] != '\0';
+        for (const char *q = sb; *q; ++q) {
+            if (!((*q >= '0' && *q <= '9') || *q == '/')) {
+                numeric = false;
+                break;
+            }
+        }
+        if (numeric) {
+            display_draw_text((int16_t)(TB_SLOT_X + TB_SLOT_W), 5, sb,
+                              DISPLAY_FONT_TINY, s_tb.slot_col, UI_BG,
+                              DISPLAY_DATUM_TR);
+        } else {
+            display_draw_text(TB_SLOT_X, 5, sb, DISPLAY_FONT_TINY,
+                              s_tb.slot_col, UI_BG, DISPLAY_DATUM_TL);
+        }
     }
 }
 

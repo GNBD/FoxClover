@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.10-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.10"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.11-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.11"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101113317-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101113317">
+  <img src="https://img.shields.io/badge/Build-270101125809-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101125809">
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 FoxClover began as an attempt to squeeze every digital text decoder — CW, RTTY, PSK31, SSTV, FT8 and friends — into one firmware. On a tiny 320×170 pocket radio that turned out messy and half-baked, so we stopped pretending. Instead of shipping decoders that almost work, the project pivoted to what actually matters every time you pick the radio up: **pure listening, crisp reception, eye-friendly dark themes, fast buttery transitions, and practical DX tools that fit a tiny screen.**
 
-Nothing was thrown away. The earlier `miniradio` line (v1.2.33, with the decoders) is preserved untouched on the [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) branch, and its v1.2.33 release stays exactly as it was. FoxClover lives on `main` in [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2).
+Nothing was thrown away. The earlier `miniradio` line (v1.2.33) is preserved untouched on the [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) branch, and its v1.2.33 release stays exactly as it was. FoxClover lives on `main` in [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2).
 
 > **Early days:** FoxClover is still young and its full direction isn't set in stone yet — we're exploring what actually belongs on a pocket radio and will keep shaping and adding useful features over time. Ideas and feedback are always welcome in Issues.
 
@@ -149,7 +149,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 - **Safe Jump** — pressing a band row never tunes directly. It opens a confirmation sheet (`Jump to 31m?` / `9580 kHz  AM`) that defaults to **NO**; only YES tunes.
 - **EiBi v3** — shortwave schedule with ITU country and transmitter site codes. Same-channel stations rotate every 5 seconds (`1/N`), an old database shows `OLD DB - DOWNLOAD AGAIN`, and failed downloads give a specific reason (`NO NET`, `LOW MEM`, `HTTP xxx`, `TIMEOUT`, `PARSE 0`, …).
 - **Where?** — offline world map outline, day/night grey line, great-circle arc with distance and bearing to the matched EiBi transmitter, and a NOAA SFI / Kp strip.
-- **Weather & air quality** — Open-Meteo current conditions, hourly and 3-day forecast with `PM10` / `PM2.5`, keeping the last answer cached.
+- **Weather & air quality (6 pages)** — Open-Meteo driven `NOW` (animated sky strip, hourly 8 slots, fine dust / US AQI, wind, humidity), `7-DAY`, `DETAILS`, `SUN & SPACE`, `HF BANDS NOW` and `LOCATIONS` (IP auto + up to 10 saved places), keeping the last answer cached.
 
 ### Calm UI & Themes
 
@@ -163,14 +163,14 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 ### Extensibility & Languages
 
 - **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (1 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Six Fox add-ons ship built in (restored to `/flash/addons/` on first boot) and **Settings ▸ Add-ons ▸ Get Add-ons** installs more from the verified catalog. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
-- **`.layout` runtime layouts** and a `/flash` file manager.
+- **Built-in Layout Editor (`/ui`)** — design your own 320×170 radio screen in the browser served by the radio: live canvas, drag/resize, layers, friendly properties, 3 templates, 4 palette presets + custom colour pickers, one-click Save / Apply / Reset, plus JSON `/api/ui/*` endpoints. Saved `.layout` files also work from the `/flash` file manager and Theme ▸ Custom Layout.
 - **Multilingual support** — **English / 한국어 / Русский / Deutsch / Português** built in, plus `.lua` language packs in `/flash/lang` (5×2 flag picker, PT/BR flags, Latin-1 + Cyrillic + Korean glyphs) with English fallback for missing keys. Language pack guide: [`example-lang-packs/GUIDE.md`](example-lang-packs/GUIDE.md).
 
 ### Zero-bloat Performance
 
 - No digital text decoders and no built-in OTA — the build stays small and quiet.
 - Dirty-rectangle-only flushes; idle screens redraw nothing.
-- One unified embedded Web UI (SPA) for radio, presets, add-ons, files and system.
+- One unified embedded Web UI (SPA) for radio, presets, add-ons, files and system, plus the built-in Layout Editor at `/ui`.
 
 ## Controls
 
@@ -183,7 +183,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 | **Quick items** | Move row | On / off | Back |
 | **Extras › Bands** | Toggle `BC \| HAM` ↔ band rows | Switch toggle · open Jump confirm (default **NO**) | Back to Extras |
 | **Where?** | Station | Refresh | Back |
-| **Weather** | Now / 3-day | Place | Back |
+| **Weather** | 6 pages: Now / 7-Day / Details / Sun & Space / HF Bands / Locations | Place (refresh on Sun & Space) | Back |
 
 ## Themes
 
@@ -204,8 +204,8 @@ Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/m
 
 | File | Flash offset | Size | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,626,192 B | `2712a2b983217d51452c99a66817e185f3231bc2a751e68408ddeb752a476990` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,560,656 B | `7a4d6870f5158b9d21f994218049d5198e4ac826dbefe22148b20463fec8ab7c` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,837,920 B | `55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,772,384 B | `e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349` |
 
 > **Back up the full 16 MB flash before writing at `0x0`.**
 
@@ -260,13 +260,14 @@ python3 v2/test/host/test_v227.py
 python3 v2/test/host/test_v228.py
 python3 v2/test/host/test_v229.py
 python3 v2/test/host/test_v2210.py
+python3 v2/test/host/test_v2211.py
 ```
 
 ## Repository Layout
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.10 |
+| `main` | FoxClover 2.2.11 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

@@ -25,8 +25,15 @@ bool net_bridge_enabled(void);
 /** True when the bridge can be used right now (enabled + BLE linked). */
 bool net_bridge_available(void);
 
+/** Longest URL a single "BRQ,<id>,<url>" notify line can carry (msg[210]:
+    "BRQ," + up to 3 id digits + "," + URL + NUL).  Longer URLs are
+    refused by net_bridge_fetch() instead of being silently truncated. */
+#define NET_BRIDGE_URL_MAX 201
+
 /**
- * Fetch an HTTP URL through the phone.
+ * Fetch an HTTP URL through the phone.  The URL must fit in one BRQ notify
+ * line (<= NET_BRIDGE_URL_MAX bytes); a longer URL returns -1 immediately
+ * without sending a truncated request.
  * @param cb       receives body chunks in the caller's task context
  * @param timeout_ms overall timeout
  * @return body bytes received, or -1 on failure

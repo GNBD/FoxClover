@@ -217,6 +217,9 @@ void ui_draw_band_meta(const ui_state_t *s)
     snprintf(buf, sizeof(buf), "VOL %u", (unsigned)s->volume);
     x = status_pill(x, buf, UI_FG, UI_PANEL);
     (void)x;
+    /* 2.2.11: if the remote volume / brightness pill is up, put it back on
+       top of the freshly drawn chips (no flash between chips and pill). */
+    ui_pill_refresh();
 }
 
 /* ------------------------------------------------------------------ RDS / EiBi */
@@ -775,6 +778,7 @@ void ui_asset_sleep(const ui_state_t *s)
 static void ui_draw_all_adv4(const ui_state_t *s)
 {
     s_radio_draw_seq++;
+    ui_pill_cancel();        /* 2.2.11: full frame replaces the pill row */
     display_fill_screen(UI_BG);
     ui_asset_draw(s, UI_ASSET_ALL);
 }

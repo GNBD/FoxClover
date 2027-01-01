@@ -352,6 +352,18 @@ void ui_runtime_disable(void)
     s_enabled = false;
 }
 
+void ui_runtime_reset(void)
+{
+    s_enabled = false;
+    free(s_buf);
+    s_buf = NULL;
+    s_count = 0;
+    s_name[0] = '\0';
+    s_pal_valid = false;
+    memset(s_panels, 0, sizeof(s_panels));
+    remove(UI_ACTIVE);
+}
+
 bool ui_runtime_enabled(void)
 {
     return s_enabled && s_count > 0;
@@ -413,24 +425,12 @@ bool ui_runtime_read(const char *name, const char *ext, char **out, size_t *len)
     return read_file(path, out, len);
 }
 
-bool ui_runtime_write(const char *name, const char *ext, const char *data, size_t len)
-{
-    if (!ui_runtime_valid_name(name) || !ext || !data ||
-        len == 0 || len > 131072) return false;
-    char path[96];
-    path_of(name, ext, path, sizeof(path));
-    mkdir(UI_DIR, 0777);
-    return write_file_atomic(path, data, len);
-}
-
 bool ui_runtime_delete(const char *name)
 {
     if (!ui_runtime_valid_name(name)) return false;
     char path[96];
     path_of(name, "layout", path, sizeof(path));
     if (remove(path) != 0) return false;
-    path_of(name, "mrpack", path, sizeof(path));
-    remove(path);
     if (strcmp(s_name, name) == 0) {
         free(s_buf);
         s_buf = NULL;

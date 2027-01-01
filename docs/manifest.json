@@ -1,6 +1,6 @@
 {
   "name": "FoxClover",
-  "version": "2.2.9",
+  "version": "2.2.11",
   "new_install_prompt_erase": true,
   "builds": [
     {
@@ -15,15 +15,15 @@
           "offset": 32768
         },
         {
-          "path": "https://gnbdatsmini.netlify.app/download/ota_data_initial.bin",
+          "path": "download/ota_data_initial.bin",
           "offset": 57344
         },
         {
-          "path": "https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin",
+          "path": "download/foxclover.bin",
           "offset": 65536
         },
         {
-          "path": "https://gnbdatsmini.netlify.app/download/bm/ats-mini-recovery-4.3.8.bin",
+          "path": "download/bm/ats-mini-recovery-4.3.8.bin",
           "offset": 8781824
         }
       ]

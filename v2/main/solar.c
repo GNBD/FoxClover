@@ -330,6 +330,7 @@ static int solar_http_get(const char *url, char *buf, int cap)
         .url = url,
         .timeout_ms = 10000,
         .buffer_size = 1024,
+        .buffer_size_tx = 1024,   /* 2.2.11: IDF default TX buffer is 512 B */
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
@@ -423,11 +424,14 @@ static void solar_task(void *arg)
             got_any = true;
         }
         char aq[240];
-        snprintf(aq, sizeof(aq),
+        int an = snprintf(aq, sizeof(aq),
                  "https://air-quality-api.open-meteo.com/v1/air-quality?"
                  "latitude=%.4f&longitude=%.4f&current=pm10,pm2_5,us_aqi",
                  (double)weather_lat(), (double)weather_lon());
-        if (solar_get(aq, buf, SOLAR_BUF) > 0 && parse_pm(buf)) {
+        if (an < 0 || an >= (int)sizeof(aq)) {
+            ESP_LOGW(TAG, "air-quality URL too long (%d >= %u)", an,
+                     (unsigned)sizeof(aq));
+        } else if (solar_get(aq, buf, SOLAR_BUF) > 0 && parse_pm(buf)) {
             got_any = true;
         }
     }

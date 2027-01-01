@@ -40,6 +40,10 @@
 static const char *WX_TAG = "weather";
 
 #define WX_STALE_MS  (10u * 60u * 1000u)
+/* 2.2.11: a cache written by an older firmware (v2.2.9 JSON has no hourly /
+   sunrise fields) is shown but refreshed again after this short delay
+   instead of waiting the full 10 minutes. */
+#define WX_OLD_CACHE_TTL_MS 20000u
 #define WX_BUF      24576
 #define WX_PAGES    6
 #define WX_LOC_MAX  STORAGE_WX_LOC_MAX
@@ -53,6 +57,7 @@ static volatile bool s_wx_pending;   /* restart fetch when the old one ends */
 static uint32_t      s_wx_ms;
 static uint32_t      s_wx_gen;
 static bool          s_wx_cached;
+static volatile bool s_wx_cached_old; /* cached JSON predates the 6-page fields */
 
 /* 마지막 요청이 왜 실패했는지 (화면 표시용 짧은 사유). */
 static char          s_wx_why[24];
@@ -173,8 +178,15 @@ const wx_view_t *weather_view(void)
     return &s_view;
 }
 
+/* true when the parsed forecast lacks the v2.2.10 fields (hourly slots and
+ * sunrise/sunset) — i.e. it came from a v2.2.9 weather.json cache. */
+static bool wx_view_is_legacy(void)
+{
+    return s_view.nh == 0 || !s_view.has_sun;
+}
+
 /* "Country, City" line for Weather header / Where? / Lua */
-static char  s_place_line[72];
+static char  s_place_line[80];
 
 /* ---- 2.2.5: IP geolocation (AUTO) + saved locations (PSRAM only) ---- */
 static bool          s_geo_loaded;
@@ -335,6 +347,12 @@ static int json_str_array(const char *p, const char *key, char out[][20],
     ++c;
     int n = 0;
     while (n < max) {
+        while (*c == ' ' || *c == ',') {
+            ++c;
+        }
+        if (*c == ']' || *c == '\0') {
+            break;                     /* end of THIS array, never past it */
+        }
         const char *q = strchr(c, '"');
         if (!q) {
             break;
@@ -428,13 +446,18 @@ static void wx_bridge_cb(const uint8_t *data, int len, void *ctx)
     }
 }
 
-/* STA 로 직접 GET. 실패하면 s_wx_why 에 짧은 사유를 남긴다. */
+/* STA 로 직접 GET. 실패하면 s_wx_why 에 짧은 사유를 남긴다.
+   2.2.11: ESP-IDF 의 buffer_size_tx 기본값은 512 B (DEFAULT_HTTP_BUF_SIZE)
+   인데, 요청 첫 줄 "GET /v1/forecast?... HTTP/1.1\r\n" 이 이미 512 B
+   (523 B URL 기준) 라 esp_http_client_open 이 "Out of buffer" 로
+   실패했다. RX/TX 모두 2048 B 로 잡는다. */
 static int wx_sta_get(const char *url, char *buf, int cap)
 {
     esp_http_client_config_t cfg = {
         .url = url,
         .timeout_ms = 12000,
-        .buffer_size = 1024,
+        .buffer_size = 2048,
+        .buffer_size_tx = 2048,
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
@@ -450,7 +473,9 @@ static int wx_sta_get(const char *url, char *buf, int cap)
         esp_http_client_cleanup(c);
         return 0;
     }
-    int hdr = esp_http_client_fetch_headers(c);
+    /* chunked 응답이면 0, 길이를 알면 그 길이 — 음수만 실패다.
+       본문 읽기는 esp_http_client_read 가 chunked 디코딩까지 처리한다. */
+    int64_t hdr = esp_http_client_fetch_headers(c);
     int status = esp_http_client_get_status_code(c);
     if (hdr < 0) {
         snprintf(s_wx_why, sizeof(s_wx_why), "header");
@@ -472,34 +497,57 @@ static int wx_sta_get(const char *url, char *buf, int cap)
     return len;
 }
 
-/* BLE 브리지가 있으면 그쪽, 아니면 STA 로 직접 GET.
-   HTTPS 가 막히면(TLS 메모리/인증서) 같은 요청을 http 로 한 번 더 한다:
-   Open-Meteo 는 https/http 두 주소 모두 같은 JSON 을 준다. */
+/* Wi-Fi STA 가 살아 있으면 항상 STA 로 먼저 받는다. HTTPS 가 막히면
+   (TLS 메모리/인증서) 같은 요청을 http 로 한 번 더 한다: Open-Meteo 는
+   https/http 두 주소 모두 같은 JSON 을 준다.
+   2.2.11: 앱 BLE 브리지(net_bridge)는 "BRQ,<id>,<url>" 한 줄이 210 B 라
+   예보 URL(523 B)을 실을 수 없다. 예전에는 브리지가 붙어 있으면 STA 가
+   켜져 있어도 브리지를 먼저 타서 항상 캐시에 머물렀다. 이제 브리지는
+   STA 가 없을 때, 또는 STA 가 실패하고 URL 이 BRQ 한 줄에 들어갈 때만
+   (짧은 IP 지오로케이션 주소 등) 쓴다. */
 static int wx_get(const char *url, char *buf, int cap)
 {
     int len = 0;
     s_wx_why[0] = '\0';
-    if (net_bridge_available()) {
-        wx_acc_t acc = { buf, cap, 0 };
-        int got = net_bridge_fetch(url, wx_bridge_cb, &acc, 15000);
-        if (got > 0) {
-            len = acc.len;
-        } else {
-            snprintf(s_wx_why, sizeof(s_wx_why), "bridge");
-        }
-    } else if (s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3)) {
+    bool sta = s_sta_connected && (s_wifi_mode == 2 || s_wifi_mode == 3);
+    if (sta) {
         len = wx_sta_get(url, buf, cap);
         if (len <= 0 && strncmp(url, "https://", 8) == 0) {
-            char alt[320];
-            snprintf(alt, sizeof(alt), "http://%s", url + 8);
-            int n2 = wx_sta_get(alt, buf, cap);
+            char why1[sizeof(s_wx_why)];
+            snprintf(why1, sizeof(why1), "%s", s_wx_why);
+            char alt[768];
+            int an = snprintf(alt, sizeof(alt), "http://%s", url + 8);
+            if (an < 0 || an >= (int)sizeof(alt)) {
+                ESP_LOGE(WX_TAG, "http fallback URL too long (%d >= %u)", an,
+                         (unsigned)sizeof(alt));
+                an = -1;
+            }
+            int n2 = (an >= 0) ? wx_sta_get(alt, buf, cap) : 0;
             if (n2 > 0) {
-                ESP_LOGW(WX_TAG, "https failed (%s), used http", s_wx_why);
+                ESP_LOGW(WX_TAG, "https failed (%s), used http", why1);
                 len = n2;
-                snprintf(s_wx_why, sizeof(s_wx_why), "http");
+                s_wx_why[0] = '\0';
             }
         }
-    } else {
+    }
+    if (len <= 0 && net_bridge_available()) {
+        if (strlen(url) <= NET_BRIDGE_URL_MAX) {
+            char sta_why[sizeof(s_wx_why)];
+            snprintf(sta_why, sizeof(sta_why), "%s", s_wx_why);
+            wx_acc_t acc = { buf, cap, 0 };
+            int got = net_bridge_fetch(url, wx_bridge_cb, &acc, 15000);
+            if (got > 0 && acc.len > 0) {
+                len = acc.len;
+                s_wx_why[0] = '\0';
+            } else if (sta && sta_why[0]) {
+                snprintf(s_wx_why, sizeof(s_wx_why), "%s", sta_why);
+            } else if (!sta) {
+                snprintf(s_wx_why, sizeof(s_wx_why), "bridge");
+            }
+        } else if (!sta) {
+            snprintf(s_wx_why, sizeof(s_wx_why), "bridge url");
+        }
+    } else if (len <= 0 && !sta) {
         snprintf(s_wx_why, sizeof(s_wx_why), "Wi-Fi off");
     }
     if (len > 0) {
@@ -633,7 +681,7 @@ static void parse_forecast(char *json)
             snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%c%c/%c%c",
                      d[5], d[6], d[8], d[9]);
         } else {
-            snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%s", d);
+            snprintf(s_days[s_nd].day, sizeof(s_days[0].day), "%.7s", d);
         }
         s_days[s_nd].tmax = (int)lroundf(dmax[i]);
         s_days[s_nd].tmin = (int)lroundf(dmin[i]);
@@ -722,7 +770,7 @@ static void parse_forecast(char *json)
 static bool geocode_place(const char *name)
 {
     char enc[96];
-    char url[192];
+    char url[256];
     char *buf = (char *)heap_caps_malloc(WX_BUF, MALLOC_CAP_SPIRAM);
     if (!buf) {
         buf = (char *)malloc(WX_BUF);
@@ -731,9 +779,15 @@ static bool geocode_place(const char *name)
         return false;
     }
     url_encode(name, enc, sizeof(enc));
-    snprintf(url, sizeof(url),
+    int n = snprintf(url, sizeof(url),
              "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1"
              "&language=en&format=json", enc);
+    if (n < 0 || n >= (int)sizeof(url)) {
+        ESP_LOGE(WX_TAG, "geocode URL too long (%d >= %u)", n,
+                 (unsigned)sizeof(url));
+        heap_caps_free(buf);
+        return false;
+    }
     bool ok = false;
     if (wx_get(url, buf, WX_BUF) > 0) {
         float la = 0, lo = 0;
@@ -742,9 +796,9 @@ static bool geocode_place(const char *name)
             s_lon = lo;
             char nm[40] = "", co[40] = "";
             if (json_str(buf, "name", nm, sizeof(nm))) {
-                snprintf(s_place, sizeof(s_place), "%s", nm);
+                snprintf(s_place, sizeof(s_place), "%.39s", nm);
             } else {
-                snprintf(s_place, sizeof(s_place), "%s", name);
+                snprintf(s_place, sizeof(s_place), "%.39s", name);
             }
             clean_ascii(s_place);
             if (json_str(buf, "country", co, sizeof(co))) {
@@ -770,7 +824,7 @@ static void set_seoul(void)
 static void weather_task(void *arg)
 {
     uint32_t gen = (uint32_t)(uintptr_t)arg;
-    char url[340];
+    char url[768];
 
     /* 위치 문자열: AUTO/빈 값이면 IP 결과(없으면 서울 기본값), "lat,lon" 이면
        좌표, "SEOUL" 은 서울, 다른 도시 이름은 지오코딩. */
@@ -783,7 +837,7 @@ static void weather_task(void *arg)
             fabsf(la) <= 90 && fabsf(lo) <= 180) {
             s_lat = la;
             s_lon = lo;
-            snprintf(s_place, sizeof(s_place), "%s", s_weather_location);
+            snprintf(s_place, sizeof(s_place), "%.39s", s_weather_location);
             clean_ascii(s_place);
             s_country[0] = '\0';
         } else {
@@ -797,7 +851,7 @@ static void weather_task(void *arg)
         }
     }
 
-    snprintf(url, sizeof(url),
+    int un = snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,apparent_temperature,"
              "relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl,"
@@ -808,21 +862,30 @@ static void weather_task(void *arg)
              "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
              "precipitation_probability_max,sunrise,sunset,uv_index_max"
              "&wind_speed_unit=ms&timezone=auto&forecast_days=7",
-             (double)s_lat, (double)s_lon);
+             s_lat, s_lon);
+    bool url_ok = (un > 0 && un < (int)sizeof(url));
+    if (!url_ok) {
+        snprintf(s_wx_why, sizeof(s_wx_why), "url long");
+        ESP_LOGE(WX_TAG, "forecast URL too long (%d >= %u)", un,
+                 (unsigned)sizeof(url));
+    }
 
     char *buf = (char *)heap_caps_malloc(WX_BUF, MALLOC_CAP_SPIRAM);
     if (!buf) {
         buf = (char *)malloc(WX_BUF);
     }
     bool ok = false;
+    bool from_cache = false;
     if (buf) {
-        int got = wx_get(url, buf, WX_BUF);
+        int got = url_ok ? wx_get(url, buf, WX_BUF) : 0;
         if (got > 0) {
             parse_forecast(buf);
             if (s_temp[0]) {
                 ok = true;
-                if (flashfs_ready()) {
-                    flashfs_write_file("weather.json", buf, (size_t)got, false);
+                if (flashfs_ready() &&
+                    !flashfs_write_file("weather.json", buf, (size_t)got,
+                                        false)) {
+                    ESP_LOGW(WX_TAG, "weather.json cache write failed");
                 }
             } else {
                 snprintf(s_wx_why, sizeof(s_wx_why), "bad json");
@@ -849,7 +912,7 @@ static void weather_task(void *arg)
                 parse_forecast(cache);
                 if (s_temp[0]) {
                     ok = true;
-                    s_wx_cached = true;
+                    from_cache = true;
                 }
             }
             heap_caps_free(cache);
@@ -860,8 +923,14 @@ static void weather_task(void *arg)
         if (ok) {
             s_wx_state = 1;
             s_wx_ms = now_ms();
+            s_wx_cached = from_cache;
+            s_wx_cached_old = from_cache && wx_view_is_legacy();
+            if (s_wx_cached_old) {
+                ESP_LOGI(WX_TAG, "legacy cache (no hourly) — quick refresh queued");
+            }
         } else {
             s_wx_state = 2;
+            s_wx_cached_old = false;
         }
         s_wx_dirty = true;
     }
@@ -874,19 +943,27 @@ static void weather_start(bool force)
     if (s_wx_running) {
         return;
     }
-    if (!force && s_wx_state == 1 && (now_ms() - s_wx_ms) < WX_STALE_MS) {
+    uint32_t ttl = s_wx_cached_old ? WX_OLD_CACHE_TTL_MS : WX_STALE_MS;
+    if (!force && s_wx_state == 1 && (uint32_t)(now_ms() - s_wx_ms) < ttl) {
         return;
     }
-    s_wx_state = 0;
-    s_wx_cached = false;
-    s_wx_why[0] = '\0';
+    /* 2.2.11: refreshing a legacy cache is silent — the cached screen stays
+       up until the new response arrives (no LOADING flash every 20 s). */
+    bool keep = (!force && s_wx_state == 1 && s_wx_cached_old);
+    if (!keep) {
+        s_wx_state = 0;
+        s_wx_cached = false;
+        s_wx_why[0] = '\0';
+    }
     s_wx_running = true;
     ++s_wx_gen;
     uint32_t gen = s_wx_gen;
     if (xTaskCreate(weather_task, "weather", 7168,
                     (void *)(uintptr_t)gen, 4, NULL) != pdPASS) {
         s_wx_running = false;
-        s_wx_state = 2;
+        if (!keep) {
+            s_wx_state = 2;
+        }
         snprintf(s_wx_why, sizeof(s_wx_why), "no memory");
     }
 }
@@ -1014,7 +1091,7 @@ static void weather_geo_task(void *arg)
             if (geo_parse(buf, city, sizeof(city), country, sizeof(country),
                           &la, &lo)) {
                 snprintf(s_geo_city, sizeof(s_geo_city), "%s", city);
-                snprintf(s_geo_country, sizeof(s_geo_country), "%s", country);
+                snprintf(s_geo_country, sizeof(s_geo_country), "%.31s", country);
                 s_geo_lat = la;
                 s_geo_lon = lo;
                 s_geo_ok = true;
@@ -1347,6 +1424,7 @@ void weather_location_changed(void)
 {
     s_wx_state = 0;
     s_wx_ms = 0;
+    s_wx_cached_old = false;
     ++s_wx_gen;
     s_wx_dirty = true;
 }
@@ -1395,9 +1473,13 @@ void weather_poll(void)
         s_wx_pending = false;
         weather_start(true);
     }
-    if (s_hmi == HMI_WEATHER && !s_wx_running && s_wx_state == 0) {
+    if (s_hmi == HMI_WEATHER && !s_wx_running) {
         /* 위치 변경 등으로 이전 요청이 버려졌으면 새 gen 으로 다시 요청 */
-        weather_start(false);
+        if (s_wx_state == 0) {
+            weather_start(false);
+        } else if (s_wx_state == 1 && s_wx_cached_old) {
+            weather_start(false);    /* 20 s retry of a legacy cache */
+        }
     }
     if (s_hmi == HMI_WEATHER) {
         uint32_t nm = now_ms();

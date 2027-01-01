@@ -657,6 +657,7 @@ static void ble_volume_osd(void)
         slider_volume_draw(&s_ui);
     } else {
         if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+            ui_draw_band_meta(&s_ui);
             ui_draw_status(&s_ui);
         }
         ui_pill_show_volume(s_ui.volume);

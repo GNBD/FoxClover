@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title>FoxClover — ESP32-S3 · SI4732 포켓 라디오 펌웨어</title>
-<meta name="description" content="FoxClover 2.2.9 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요.">
+<meta name="description" content="FoxClover 2.2.11 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -446,8 +446,8 @@
       </a>
     </div>
     <div class="pills">
-      <span class="pill">v2.2.9</span>
-      <span class="pill">BUILD 261231114415</span>
+      <span class="pill">v2.2.11</span>
+      <span class="pill">BUILD 270101125809</span>
       <span class="pill green">DBFM v4.3.8</span>
       <span class="pill blue">ESP32-S3 · SI4732</span>
     </div>
@@ -497,6 +497,29 @@
 
   <section class="wrap" id="whats-new">
     <div class="dl-extra" style="margin-top:0">
+      <div class="kicker">What's new · 2.2.11</div>
+      <h3>FoxClover 2.2.11 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>날씨 핫픽스</b><span>하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.</span></li>
+        <li><b>날씨 주소 버퍼 수정</b><span>Open-Meteo 예보 주소(523 B)가 340 B 버퍼에서 잘려 매 요청이 실패하던 문제를 고쳤습니다. 이제 캐시에 머물지 않고 시간별·일출·일몰까지 새로 받아옵니다.</span></li>
+        <li><b>날씨 송신 버퍼 · Wi-Fi 우선</b><span>HTTP 송신 버퍼 기본값(512 B)이 예보 요청 첫 줄(512 B)과 같아 요청이 나가기 전에 실패하던 문제를 고쳤습니다(송신 2048 B). Wi-Fi가 켜져 있으면 앱 브리지보다 직접 연결을 항상 먼저 쓰고, 브리지는 한 줄에 들어가는 짧은 주소에만 씁니다. 캐시 배지에는 실패 이유(예: 캐시 (tls/conn))가 함께 표시됩니다.</span></li>
+        <li><b>내장 레이아웃 에디터 (/ui)</b><span>라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.</span></li>
+        <li><b>원격 볼륨 알약 깜빡임 수정</b><span>웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
+      <div class="kicker">What's new · 2.2.10</div>
+      <h3>FoxClover 2.2.10 주요 변경</h3>
+      <ul class="whats-list">
+        <li><b>Weather 6페이지</b><span>NOW(움직이는 하늘 띠) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. 4테마 색 연동, US AQI·일출일몰·가시거리 등 확장.</span></li>
+        <li><b>작은 한글 · 다국어 글꼴</b><span>Galmuri9 기반 10×10 한글 2,350자와 일본어·중국어 16×16 글꼴 4,565자를 추가했습니다.</span></li>
+        <li><b>새 Lua API · 오류 화면 · 숨은 메뉴</b><span><code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, 테마형 오류 화면, About 7연타 숨은 진단 메뉴.</span></li>
+        <li><b>웹 날씨 위치 설정 · 원격 알약</b><span>웹 Settings에서 날씨 위치 관리, 웹 볼륨·밝기 변경이 라디오 화면에 바로 반영.</span></li>
+      </ul>
+    </div>
+
+    <div class="dl-extra">
       <div class="kicker">What's new · 2.2.9</div>
       <h3>FoxClover 2.2.9 주요 변경</h3>
       <ul class="whats-list">
@@ -686,16 +709,15 @@
       <div>
         <div class="kicker">UI Layout Editor</div>
         <h2>레이아웃 에디터</h2>
-        <p>320×170 화면을 브라우저에서 직접 배치합니다. 레이아웃 에디터를 앱에서 덜어내 서버로 옮겼습니다 — 앱은 가볍게, 에디터는 항상 최신으로 씁니다. 위젯 · 색상 팔레트 · FM/AM/SSB 별도 레이아웃 · 프로젝트(<code>.mrpack</code>) 가져오기/저장을 그대로 지원합니다.</p>
+        <p>FoxClover 2.2.11부터 <b>라디오 자체가 <code>/ui</code>에서 레이아웃 에디터를 제공</b>합니다. 320×170 실시간 캔버스에서 위젯을 끌어 배치하고, 템플릿 3종 · 팔레트 4종(Clover/Lavender/Blue/Amber) · 색 선택기로 꾸민 뒤 <b>저장 + 기기에 적용</b>을 누르면 끝납니다. 아래 에디터는 라디오에 연결되지 않은 상태에서도 템플릿을 구경하고 <code>.layout</code> 파일로 내려받는 오프라인 빌더입니다.</p>
         <ul class="ed-steps">
-          <li><b>01</b> <code>.layout</code> 다운로드</li>
-          <li><b>02</b> 라디오 Web UI <code>Files</code> → 경로 <code>/flash/ui</code> 업로드</li>
-          <li><b>03</b> 라디오 <code>Theme → Custom Layout</code> 선택</li>
+          <li><b>01</b> 라디오 Web UI의 <code>System → UI Editor</code> 또는 <code>http://&lt;라디오 IP&gt;/ui</code> 열기</li>
+          <li><b>02</b> 템플릿 선택 → 위젯 배치 · 색상 선택 → <code>저장 + 기기에 적용</code></li>
+          <li><b>03</b> 되돌리려면 <code>기본으로 되돌리기</code> (내장 Clover UI로 복귀)</li>
         </ul>
       </div>
       <div class="ed-actions">
-        <a class="btn lav" href="editor/">에디터 열기</a>
-        <a class="btn ghost" href="editor/extended/">Extended Editor</a>
+        <a class="btn lav" href="editor/">오프라인 에디터 열기</a>
       </div>
     </div>
   </section>
@@ -713,7 +735,7 @@
       <article class="installer-card">
         <div class="kicker">Browser installer · Web Serial</div>
         <h3>브라우저에서 설치</h3>
-        <p>기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.9과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.</p>
+        <p>기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.11과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.</p>
 
         <esp-web-install-button manifest="manifest.json">
           <button slot="activate" class="btn primary">
@@ -750,10 +772,10 @@
           <div class="info-row"><b>이름</b><span>BLE 광고 이름과 Wi-Fi AP SSID가 모두 <code>FoxClover</code>로 바뀌었습니다 (이전 <code>MINI-radio</code>).</span></div>
           <div class="info-row"><b>Web UI</b><span>내장 Web UI는 FoxClover 다크 테마 하나로 통합된 5탭 SPA — <code>Radio · Presets · Add-ons · Files · System</code>. <code>/</code> · <code>/app</code> · <code>/radio</code> 모두 같은 화면입니다.</span></div>
           <div class="info-row"><b>Custom</b><span>테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui</code>의 <code>*.layout</code>을 선택해 바로 적용합니다.</span></div>
-          <div class="info-row"><b>Editor</b><span>레이아웃 에디터는 서버에서 열고 <code>.layout</code>을 내려받아 Files로 올립니다. <a href="editor/">UI Editor 열기</a></span></div>
+          <div class="info-row"><b>Editor</b><span>라디오 Web UI <code>/ui</code>에 레이아웃 에디터가 내장되어 있습니다(System → UI Editor). 오프라인에서는 <a href="editor/">페이지 에디터</a>에서 <code>.layout</code>을 만들어 <code>Files</code>로 올릴 수도 있습니다.</span></div>
           <div class="info-row"><b>안전</b><span>eFuse · Secure Boot · Flash Encryption은 사용하지 않습니다.</span></div>
           <div class="info-row"><b>Beta 확장</b><span>언어팩(<code>/flash/lang/*.lua</code>)과 Lua 애드온(<code>/flash/addons/*.lua</code>)은 아직 <strong>Beta</strong>입니다. 직접 만드는 방법은 <a href="docs.html">문서</a> 21·22장에 정리했습니다.</span></div>
-          <div class="info-row"><b>이전 라인</b><span>디코더가 포함된 miniradio 1.2.33은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 있습니다.</span></div>
+          <div class="info-row"><b>이전 라인</b><span>이전 miniradio 라인(v1.2.33)은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 보존되어 있습니다.</span></div>
         </div>
       </article>
     </div>
@@ -779,20 +801,20 @@
         <div class="dl-top">
           <div>
             <h3>foxclover.bin</h3>
-            <div class="dl-meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,478,336 B</div>
+            <div class="dl-meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,772,384 B</div>
           </div>
           <span class="tag green">app-only</span>
         </div>
-        <p>앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.9 · BUILD 261231114415.</p>
+        <p>앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.11 · BUILD 270101125809.</p>
         <div class="dl-actions">
-          <a class="btn primary" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin" download>
+          <a class="btn primary" href="download/foxclover.bin" download>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
             foxclover.bin 다운로드
           </a>
         </div>
         <div class="sha">
-          <code>016a79590859e5622ced76cf2b0fb699ece0c7ac7d71efb6a547ec0ed5ddce29</code>
-          <button class="copy" type="button" data-copy="016a79590859e5622ced76cf2b0fb699ece0c7ac7d71efb6a547ec0ed5ddce29">복사</button>
+          <code>e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349</code>
+          <button class="copy" type="button" data-copy="e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349">복사</button>
         </div>
       </article>
 
@@ -800,20 +822,20 @@
         <div class="dl-top">
           <div>
             <h3>foxclover-merged.bin</h3>
-            <div class="dl-meta">원클릭 전체 이미지 · 0x0 · 2,543,872 B</div>
+            <div class="dl-meta">원클릭 전체 이미지 · 0x0 · 2,837,920 B</div>
           </div>
           <span class="tag lav">standalone</span>
         </div>
         <p>부트로더 + 파티션 테이블 + OTA 데이터 + 앱을 합친 독립 이미지입니다. 0x0에 한 번에 기록합니다. 16 MB 전체 백업을 먼저 권장합니다.</p>
         <div class="dl-actions">
-          <a class="btn lav" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin" download>
+          <a class="btn lav" href="download/foxclover-merged.bin" download>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg>
             foxclover-merged.bin 다운로드
           </a>
         </div>
         <div class="sha">
-          <code>7c38cecb36546554921864520a044c6ce2b24a38daa6e428814e6889ab48fcd0</code>
-          <button class="copy" type="button" data-copy="7c38cecb36546554921864520a044c6ce2b24a38daa6e428814e6889ab48fcd0">복사</button>
+          <code>55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949</code>
+          <button class="copy" type="button" data-copy="55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949">복사</button>
         </div>
       </article>
     </div>

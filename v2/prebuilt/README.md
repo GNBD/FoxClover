@@ -1,4 +1,4 @@
-# FoxClover 2.2.10 — prebuilt images
+# FoxClover 2.2.11 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,24 +6,84 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,793,040 | `8a6ec4cfad3b41c7456b3b56a896fe01508aeb4ee35e47986b0bd9e5beeb3acd` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,727,504 | `bde30475085facb71e8288ed70c082365a2290f536fdebbf08e0f8b80b8d438f` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,837,920 | `55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,772,384 | `e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.10` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.10"`). Build number embedded in
-this image: `270101113317` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 942,512 B
-(`0xE61B0`)** — 249,168 B more than 2.2.9. `sdkconfig` unchanged
+App version: `2.2.11` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.11"`). Build number embedded in
+this image: `270101125809` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 897,632 B
+(`0xDB260`)** — 44,880 B smaller than 2.2.10 (built-in Layout Editor page +
+`ui_layout_fmt.h`). `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
 and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.10](https://github.com/GNBD/FoxClover/releases/tag/v2.2.10)
+**GitHub Release:** [FoxClover v2.2.11](https://github.com/GNBD/FoxClover/releases/tag/v2.2.11)
 
-## FoxClover 2.2.10 changes
+## FoxClover 2.2.11 changes
+
+* **Weather hotfixes from the v2.2.10 device test** — sky gradient cache is
+  stored as swap565 words (`wx_swap565()`) before the raw
+  `display_draw_rgb565()` push (sky blue stays blue, no pink/green stripes);
+  sun/moon moved to the open centre gap (x=150) clear of `H/L`/`feels`;
+  `0xFFF0BE` 24-bit literal replaced with `wx_rgb(255,240,190)`; centred
+  `LOADING` page (3 dots r=5, proper `%3` cycle 0,1,2, centred text);
+  numeric page indicator (`1/6`) right-aligned in its top-bar slot so the
+  clock has clear air; FINE DUST grade follows US AQI bands (58 -> FAIR,
+  34 -> GOOD, 151+ -> VERY BAD; PM2.5 only as fallback) + `VERY BAD`
+  translations (`lang.c`, `ko.lua`); legacy v2.2.9 `weather.json` cache
+  (no hourly/sunrise) is shown but silently refetched after 20 s; hourly
+  JSON string arrays stop at their own `]`.
+* **Top-pill overlay flicker fix** — status-chip redraws under the active pill
+  re-assert the pill on top (`ui_pill_refresh()`), full-screen redraws cancel
+  it (`ui_pill_cancel()`), expiry restores the strip then redraws fresh chips
+  (VOL/STEREO/MODE) and flushes; web/BLE volume redraw chips before the pill.
+* **Built-in Layout Editor at `/ui` + JSON `/api/ui/*`** — self-contained
+  single-page editor (320×170 live canvas, drag/resize, layers, friendly
+  properties, 3 templates, 4 palette presets + 16 custom colour pickers,
+  Save / Save + apply / Apply / Delete / Reset, offline `.layout` export).
+  New API: `GET /api/ui` (`/api/ui/list` alias), `GET/POST /api/ui/layout`,
+  `POST /api/ui/activate|delete|reset`. Editor JSON is validated and converted
+  by the pure header `ui_layout_fmt.h` to the classic `UIR1`+`PAL` TSV and
+  saved atomically; `activate=1` applies live. Removed the dead raw-TSV
+  `/api/ui/save`, `/api/ui/project` (`.mrpack`) endpoints and
+  `ui_runtime_write`. Boot fallback to the built-in UI on a bad layout kept.
+* **Weather URL buffer fix** — the Open-Meteo forecast URL (523 B;
+  525 B worst case) overflowed the old 340-byte buffer, so the request was
+  truncated every time and the radio stayed on the cached `weather.json`
+  (blank `HOURLY`). Now `url[768]` with a checked `snprintf` return (a
+  truncated URL is never sent); geocoding URL 256 B, HTTPS→HTTP fallback
+  copy 768 B, air-quality check, add-on download URL 192 B; host test
+  asserts ≥64 B headroom on every URL buffer.
+* **Weather HTTP TX buffer + Wi-Fi STA priority** — `esp_http_client`
+  defaults `buffer_size_tx` to 512 B (`DEFAULT_HTTP_BUF_SIZE`) and the
+  Open-Meteo forecast request line alone is 512 B (514 B at extreme
+  coordinates), so `esp_http_client_open()` failed with "Out of buffer"
+  before the request reached the wire. `wx_sta_get()` now uses 2048 B RX and
+  2048 B TX; the `fetch_headers()` result is 64-bit and only `< 0` is treated
+  as failure (chunked bodies return 0 and are read/de-chunked normally), and
+  a failed `weather.json` cache write is logged. `wx_get()` now always tries
+  the direct Wi-Fi STA first when it is up: previously a phone linked over
+  BLE made it pick the bridge first, where the 210-byte `BRQ` line cut the
+  523 B URL. The bridge is only a fallback for URLs that fit one line
+  (`NET_BRIDGE_URL_MAX` 201 B; longer URLs are refused instead of silently
+  truncated). The CACHED badge now shows why the live fetch failed
+  (`CACHED (tls/conn)` on the NOW and LOCATIONS pages; the reason is muted
+  and shortened only when it would not fit). Every other HTTP client was
+  audited: air-quality and add-on download TX 1024 B, Lua `http_get` /
+  `http_post` TX 2048 B (variable URLs); the fixed 27 B EiBi request line
+  fits the default.
+* **Build stats** — build `270101125809`; `foxclover.bin` 2,772,384 B
+  (+44,880 B vs 2.2.10, +640 B vs the previous 2.2.11 build), app0 free
+  897,632 B (`0xDB260`); `.dram0.bss` 119,208 B (±0 B), `.dram0.data`
+  24,216 B (±0 B), `.rtc_noinit` 4 B (±0 B); host suite `test_v2211.py`
+  extended (TX buffer / STA-first harness / cached badge reason).
+
+## FoxClover 2.2.10 changes (previous)
 
 * **Weather 6 pages, theme-linked** — `NOW` (animated sky strip y=18..80 at
   60 fps with dirty-rect redraw + PSRAM gradient cache: 15 stars, crescent

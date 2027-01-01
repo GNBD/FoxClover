@@ -31,6 +31,45 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 > **Version history:** full notes for every release live in [`CHANGELOG.md`](CHANGELOG.md) · downloads on [GitHub Releases](https://github.com/GNBD/FoxClover/releases).
 
+## Lua Add-on Showcase
+
+All 4 screens below are **Lua 5.4.7 script add-ons** — run them without reflashing the firmware, or write and upload your own `.lua` add-on. Built-in Fox add-ons ship with the firmware, more install from **Settings ▸ Add-ons ▸ Get Add-ons**, and your own script goes in `/flash/addons/` ([Lua API](v2/docs/lua-api.md) · [add-on guide](example-addons/GUIDE.md) · [example add-ons](example-addons/README.md)).
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-3d-demo.png" alt="Lua 3D demo add-on screen — ICOSAHEDRON speed 3, green, lavender and sky-blue wireframe icosahedron with a FOX + CLOVER line below" width="100%">
+      <br>
+      <b>3D Demoscene — ICOSAHEDRON</b><br>
+      <sub>Wireframe 3D written purely in Lua — cube, icosahedron, torus, warp and mode-7 · Turn: speed · Click: next scene · Hold: exit</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-meteor.png" alt="Lua meteor shower add-on screen — indigo night-sky gradient, crescent moon and stars, shooting stars with trails, a fox silhouette on a hill" width="100%">
+      <br>
+      <b>Meteor Shower — night sky</b><br>
+      <sub>Shooting stars over a night sky with a fox silhouette · Turn: shower intensity (10 levels) · Click: a quiet wish · Hold: exit</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-spectrum.png" alt="FoxClover FOX SPEC add-on RF page — 9580k with the RF tab selected of LIVE/RF/METER, green and yellow spectrum bars and waterfall, footer +/-150k PK 9585k 56dB and a MUTE badge" width="100%">
+      <br>
+      <b>FOX SPEC — RF spectrum</b><br>
+      <sub>RF page: sweeps a ±150 kHz span into peak-hold bars and a waterfall (3 pages: LIVE · RF · METER) · host render, RF levels simulated</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/addon-band-scan.png" alt="FoxClover Band Scanner add-on screen — SCAN SW AM 15164k 54dB/29, RSSI bars across 2300k–26100k, TOP 3 peaks #1 15164k CRI, #2 21597k NHK World, #3 17737k FEBC" width="100%">
+      <br>
+      <b>Band Scanner — SW sweep</b><br>
+      <sub>Sweeps the whole band muted, then draws RSSI bars and the TOP 3 peaks with EiBi station names · host render, RF levels simulated</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Host-side renders of the real Lua add-on scripts, drawn with the firmware's 4bpp fonts, palettes and drawing rules (not camera photos). RF levels shown in FOX SPEC and Band Scanner are simulated on the host.</sub>
+</p>
+
 ## Screen Gallery
 
 <table>

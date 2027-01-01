@@ -64,10 +64,10 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/weather.png" alt="FoxClover 날씨 화면 — 23 °C 구름 조금, 습도, 풍속, PM10 17, PM2.5 12, 3일 예보" width="100%">
+      <img src="docs/images/weather.png" alt="FoxClover v2.2.11 Weather NOW 화면 — Korea, Seoul, CLEAR, -10°, 시간별 8칸, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%" width="100%">
       <br>
-      <b>날씨 · 대기질</b><br>
-      <sub>현재, 시간별, 3일 예보 · PM10 / PM2.5</sub>
+      <b>날씨 · 대기질 (v2.2.11)</b><br>
+      <sub>NOW 하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도 (총 6페이지)</sub>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/images/about.png" alt="FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크, VERSION 2.1.1, BUILD 261229155625" width="100%">
@@ -90,10 +90,18 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
       <sub>오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지</sub>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/images/weather-pages.png" alt="FoxClover v2.2.11 Weather 6페이지 — NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW, LOCATIONS" width="100%">
+      <br>
+      <b>Weather 6페이지 (v2.2.11)</b><br>
+      <sub>NOW · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS</sub>
+    </td>
+  </tr>
 </table>
 
 <details>
-  <summary><b>더 보기 · 추가/고급 화면</b> (4)</summary>
+  <summary><b>더 보기 · 추가/고급 화면</b> (6)</summary>
   <br>
   <table>
     <tr>
@@ -124,11 +132,25 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
         <sub>왼쪽에서 오른쪽으로 FoxClover 워드마크 색 채우기, 로딩 바 없음 (진행 60 % 시점)</sub>
       </td>
     </tr>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/splash.gif" alt="FoxClover 부팅 스플래시 애니메이션 — 네잎클로버와 여우 귀가 피어나고 FoxClover 워드마크가 나타남" width="100%">
+        <br>
+        <b>스플래시 — 60 fps</b><br>
+        <sub>클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/layout-editor.png" alt="FoxClover v2.2.11 레이아웃 에디터 실제 화면 — 320×170 캔버스, 레이어 목록, 속성 패널, 템플릿과 팔레트 버튼" width="100%">
+        <br>
+        <b>레이아웃 에디터 (v2.2.11)</b><br>
+        <sub>로컬 <code>/ui</code> · 웹 <code>/editor/</code> — 실제 브라우저 UI 캡처</sub>
+      </td>
+    </tr>
   </table>
 </details>
 
 <p align="center">
-  <sub>위 UI 미리보기는 모두 펌웨어의 실제 320×170 레이아웃, 글꼴, 팔레트로 호스트에서 그린 미리보기입니다 (카메라 촬영 아님).</sub>
+  <sub>위 화면 미리보기는 펌웨어의 실제 320×170 레이아웃, 글꼴, 팔레트로 호스트에서 그린 미리보기입니다 (카메라 촬영 아님). 레이아웃 에디터 화면은 실제 브라우저 UI를 캡처한 것입니다.</sub>
 </p>
 
 ## 주요 기능
@@ -198,7 +220,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 ## 사전 빌드 펌웨어 굽기
 
-> **가장 쉬운 방법 (브라우저 + DBFM v4.3.8):** Chrome 또는 Edge에서 **[gnbdatsmini.netlify.app](https://gnbdatsmini.netlify.app/)**에 접속하면 Web Serial로 **DBFM v4.3.8** 듀얼부트 리커버리와 함께 원클릭으로 설치할 수 있습니다.
+> **가장 쉬운 방법 (브라우저 + DBFM v4.3.8):** Chrome 또는 Edge에서 **[gnbd.github.io/FoxClover/install.html](https://gnbd.github.io/FoxClover/install.html)**을 열면 Web Serial로 **DBFM v4.3.8** 듀얼부트 리커버리와 함께 원클릭으로 설치할 수 있습니다. 설치 전에 페이지의 **16 MB 백업하기** 버튼으로 전체 플래시를 먼저 백업하세요.
 
 사전 빌드 이미지는 [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/main/v2/prebuilt)에 있으며, `v2/`를 ESP-IDF v5.5.2(`esp32s3`)로 빌드한 것입니다. **eFuse, Secure Boot, Flash Encryption은 사용하지 않습니다.**
 

@@ -64,10 +64,10 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/weather.png" alt="FoxClover Weather screen — 23 °C partly cloudy, humidity, wind, PM10 17, PM2.5 12 and a 3-day forecast" width="100%">
+      <img src="docs/images/weather.png" alt="FoxClover v2.2.11 Weather NOW screen — Korea, Seoul, CLEAR, -10°, hourly 8 slots, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%" width="100%">
       <br>
-      <b>Weather &amp; Air Quality</b><br>
-      <sub>Current, hourly and 3-day forecast · PM10 / PM2.5</sub>
+      <b>Weather &amp; Air Quality (v2.2.11)</b><br>
+      <sub>NOW sky strip · hourly 8 slots · fine dust AQI · wind · humidity (6 pages in total)</sub>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/images/about.png" alt="FoxClover About screen — rounded badge, wave arcs, fox ears and four-leaf clover emblem, FoxClover wordmark, VERSION 2.1.1 and BUILD 261229155625" width="100%">
@@ -90,10 +90,18 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
       <sub>Today's shortwave broadcast bands at a glance — from BEST to BAD</sub>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/images/weather-pages.png" alt="FoxClover v2.2.11 Weather 6 pages — NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW, LOCATIONS" width="100%">
+      <br>
+      <b>Weather 6 Pages (v2.2.11)</b><br>
+      <sub>NOW · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS</sub>
+    </td>
+  </tr>
 </table>
 
 <details>
-  <summary><b>More — extra &amp; advanced screens</b> (4)</summary>
+  <summary><b>More — extra &amp; advanced screens</b> (6)</summary>
   <br>
   <table>
     <tr>
@@ -124,11 +132,25 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
         <sub>Left-to-right colour wipe of the FoxClover wordmark, no loading bar (60 % of the reveal shown)</sub>
       </td>
     </tr>
+    <tr>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/splash.gif" alt="FoxClover boot splash animation — the four-leaf clover and fox ears bloom into the FoxClover wordmark" width="100%">
+        <br>
+        <b>Splash — 60 fps</b><br>
+        <sub>Clover-fox boot splash, 1.62 s (optimised in v2.2.9, GIF)</sub>
+      </td>
+      <td width="50%" align="center" valign="top">
+        <img src="docs/images/layout-editor.png" alt="FoxClover v2.2.11 Layout Editor — real browser screen with the 320×170 canvas, layer list, properties panel, templates and palettes" width="100%">
+        <br>
+        <b>Layout Editor (v2.2.11)</b><br>
+        <sub>Local <code>/ui</code> · Web <code>/editor/</code> — real browser UI capture</sub>
+      </td>
+    </tr>
   </table>
 </details>
 
 <p align="center">
-  <sub>All UI previews above are host-rendered from the firmware's exact 320×170 layouts, fonts and palettes (not camera captures).</sub>
+  <sub>All screen previews above are host-rendered from the firmware's exact 320×170 layouts, fonts and palettes (not camera captures). The Layout Editor image is a capture of the real browser UI.</sub>
 </p>
 
 ## Key Features
@@ -198,7 +220,7 @@ All four are dark for eye comfort and low display RF noise.
 
 ## Flash Prebuilt Firmware
 
-> **Easiest option (Browser + DBFM v4.3.8):** Flash FoxClover together with **DBFM v4.3.8** dual-boot recovery right from Chrome or Edge via Web Serial at **[gnbdatsmini.netlify.app](https://gnbdatsmini.netlify.app/)**.
+> **Easiest option (Browser + DBFM v4.3.8):** Open **[gnbd.github.io/FoxClover/install.html](https://gnbd.github.io/FoxClover/install.html)** in Chrome or Edge and flash FoxClover together with **DBFM v4.3.8** dual-boot recovery in one click via Web Serial. Back up the full 16 MB flash first with the **16 MB backup** button on that page.
 
 Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/main/v2/prebuilt), built from `v2/` with ESP-IDF v5.5.2 (`esp32s3`). **eFuse, Secure Boot and Flash Encryption are never touched.**
 

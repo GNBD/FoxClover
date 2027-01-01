@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
-<title>FoxClover — ESP32-S3 · SI4732 포켓 라디오 펌웨어</title>
-<meta name="description" content="FoxClover 2.2.11 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요.">
+<title data-i18n="idx.title">FoxClover — ESP32-S3 · SI4732 포켓 라디오 펌웨어</title>
+<meta name="description" content="FoxClover 2.2.11 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요." data-i18n-attrs="content:idx.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
+<script src="site-i18n.js" defer></script>
 <script>
   /* old one-page hash links (/#install, /#editor, /#downloads, …) → new pages */
   (function () {
@@ -28,17 +29,24 @@
 <header>
   <div class="wrap">
     <nav>
-      <a class="brand" href="index.html" aria-label="FoxClover 홈">
+      <a class="brand" href="index.html" aria-label="FoxClover 홈" data-i18n-attrs="aria-label:nav.brandAria">
         <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#66C973"><circle cx="9" cy="9" r="4.4"/><circle cx="15" cy="9" r="4.4"/><circle cx="9" cy="15" r="4.4"/><circle cx="15" cy="15" r="4.4"/></g><circle cx="12" cy="12" r="3" fill="#BAACF0"/></svg></span>
         <span class="brand-text"><span class="t-fox">Fox</span><span class="t-clover">Clover</span></span>
       </a>
-      <div class="navlinks">
-        <a href="index.html" class="active">홈</a>
-        <a href="install.html">설치</a>
-        <a href="docs.html">문서</a>
-        <a href="changelog.html">변경 기록</a>
-        <a class="nav-ed" href="editor/">웹 에디터</a>
-        <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+      <div class="nav-right">
+        <div class="navlinks">
+          <a href="index.html" class="active" data-i18n="nav.home">홈</a>
+          <a href="install.html" data-i18n="nav.install">설치</a>
+          <a href="docs.html" data-i18n="nav.docs">문서</a>
+          <a href="changelog.html" data-i18n="nav.changelog">변경 기록</a>
+          <a class="nav-ed" href="editor/" data-i18n="nav.editor">웹 에디터</a>
+          <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+        </div>
+        <div class="lang-switch" role="group" aria-label="언어" data-i18n-attrs="aria-label:nav.langAria">
+          <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+          <span class="lang-sep" aria-hidden="true"></span>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
       </div>
     </nav>
   </div>
@@ -46,12 +54,12 @@
 
 <main>
   <section class="hero wrap">
-    <span class="eyebrow">ESP32-S3 · SI4732 포켓 라디오 펌웨어</span>
+    <span class="eyebrow" data-i18n="idx.eyebrow">ESP32-S3 · SI4732 포켓 라디오 펌웨어</span>
     <h1><span class="t-fox">Fox</span><span class="t-clover">Clover</span></h1>
-    <p class="lede">반쯤 동작하는 디코더 대신 <strong>순수한 청취 · 깔끔한 수신 · 눈이 편한 다크 테마 · 빠르고 부드러운 전환 · 실용적인 DX 도구</strong>에 집중한 ATS-Mini 포켓 라디오 펌웨어.</p>
+    <p class="lede" data-i18n-html="idx.lede">반쯤 동작하는 디코더 대신 <strong>순수한 청취 · 깔끔한 수신 · 눈이 편한 다크 테마 · 빠르고 부드러운 전환 · 실용적인 DX 도구</strong>에 집중한 ATS-Mini 포켓 라디오 펌웨어.</p>
     <div class="actions">
-      <a class="btn primary" href="install.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg> 설치하기</a>
-      <a class="btn ghost" href="https://gnbd.github.io/ats-mini-dualboot/backup.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.4 7.4 8 9 4.6-1.6 8-4.6 8-9V6l-8-3z"/><path d="M9 12l2 2 4-4"/></svg> 16 MB 백업하기</a>
+      <a class="btn primary" href="install.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg> <span data-i18n="idx.cta.install">설치하기</span></a>
+      <a class="btn ghost" href="https://gnbd.github.io/ats-mini-dualboot/backup.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.4 7.4 8 9 4.6-1.6 8-4.6 8-9V6l-8-3z"/><path d="M9 12l2 2 4-4"/></svg> <span data-i18n="idx.cta.backup">16 MB 백업하기</span></a>
       <a class="btn ghost" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg> GitHub</a>
     </div>
     <div class="pills">
@@ -61,7 +69,7 @@
       <span class="pill blue">ESP32-S3 · SI4732</span>
     </div>
     <figure class="banner-card">
-      <img src="images/banner.png" width="1600" height="480" alt="FoxClover 배너 — 실제 FoxClover 메인 라디오 화면(99.80 MHz FM 스테레오)과 v2.2.11 Weather 화면">
+      <img src="images/banner.png" width="1600" height="480" alt="FoxClover 배너 — 실제 FoxClover 메인 라디오 화면(99.80 MHz FM 스테레오)과 v2.2.11 Weather 화면" data-i18n-attrs="alt:idx.bannerAlt">
     </figure>
   </section>
 
@@ -69,25 +77,25 @@
     <div class="section-head">
       <div>
         <div class="kicker">Why FoxClover</div>
-        <h2>들을 때 중요한 것만.</h2>
+        <h2 data-i18n="idx.why.h2">들을 때 중요한 것만.</h2>
       </div>
-      <p>어설픈 디코더를 얹어 두기보다, 320×170 포켓 라디오에서 실제로 쓸모 있는 것에 집중했습니다.</p>
+      <p data-i18n="idx.why.p">어설픈 디코더를 얹어 두기보다, 320×170 포켓 라디오에서 실제로 쓸모 있는 것에 집중했습니다.</p>
     </div>
     <div class="highlights">
       <article class="hi-card">
         <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#66C973" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.4" fill="#66C973" stroke="none"/><path d="M12 12v7"/></svg></span>
-        <h3>순수한 청취</h3>
-        <p>AM / FM / LW / SW에 SSB + BFO, RDS까지. 디코더 코드가 없어 <b>RAM·플래시·CPU를 청취 품질과 안정성</b>에 씁니다.</p>
+        <h3 data-i18n="idx.hi1.h3">순수한 청취</h3>
+        <p data-i18n-html="idx.hi1.p">AM / FM / LW / SW에 SSB + BFO, RDS까지. 디코더 코드가 없어 <b>RAM·플래시·CPU를 청취 품질과 안정성</b>에 씁니다.</p>
       </article>
       <article class="hi-card">
         <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#BAACF0" stroke-width="2"><path d="M13 2 4 14h6l-1 8 10-13h-6l0-7z"/></svg></span>
-        <h3>빠르고 눈이 편한 화면</h3>
-        <p>Clover · Lavender · Blue · Amber <b>다크 테마 4종</b>. PSRAM 스냅샷으로 메뉴 ↔ 라디오 전환이 끊김 없이 부드럽습니다.</p>
+        <h3 data-i18n="idx.hi2.h3">빠르고 눈이 편한 화면</h3>
+        <p data-i18n-html="idx.hi2.p">Clover · Lavender · Blue · Amber <b>다크 테마 4종</b>. PSRAM 스냅샷으로 메뉴 ↔ 라디오 전환이 끊김 없이 부드럽습니다.</p>
       </article>
       <article class="hi-card">
         <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#5FA8E8" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
-        <h3>실용 DX 도구</h3>
-        <p>Weather 6페이지(하늘 띠 · 시간별 · AQI), Bands 전파 상태판, Where? DX 지도, EiBi 시간표. <b>레이아웃 에디터(/ui)</b>로 화면도 직접 꾸밉니다.</p>
+        <h3 data-i18n="idx.hi3.h3">실용 DX 도구</h3>
+        <p data-i18n-html="idx.hi3.p">Weather 6페이지(하늘 띠 · 시간별 · AQI), Bands 전파 상태판, Where? DX 지도, EiBi 시간표. <b>레이아웃 에디터(/ui)</b>로 화면도 직접 꾸밉니다.</p>
       </article>
     </div>
   </section>
@@ -96,112 +104,112 @@
     <div class="section-head">
       <div>
         <div class="kicker">Screen gallery · v2.2.11</div>
-        <h2>화면 미리보기</h2>
+        <h2 data-i18n="idx.gal.h2">화면 미리보기</h2>
       </div>
-      <p>펌웨어의 실제 320×170 레이아웃 · 글꼴 · 팔레트로 호스트에서 그린 미리보기와 실제 UI 캡처입니다. 카드를 누르면 크게 볼 수 있습니다.</p>
+      <p data-i18n="idx.gal.p">펌웨어의 실제 320×170 레이아웃 · 글꼴 · 팔레트로 호스트에서 그린 미리보기와 실제 UI 캡처입니다. 카드를 누르면 크게 볼 수 있습니다.</p>
     </div>
 
     <div class="gallery">
-      <button class="shot" type="button" data-full="images/main.png" data-title="메인 라디오" data-sub="큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금">
-        <span class="shot-img"><img src="images/main.png" width="642" height="342" alt="FoxClover 메인 라디오 화면 — 99.80 MHz FM 스테레오, NHK World Radio Japan 1/3, AFC 알약, RSSI / SNR 막대와 주파수 눈금"></span>
-        <span class="shot-cap"><b>메인 라디오<span class="vtag">v2.2.11</span></b><small>큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금</small></span>
+      <button class="shot" type="button" data-full="images/main.png" data-title="메인 라디오" data-sub="큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금" data-i18n-attrs="data-title:g.main.title,data-sub:g.main.sub">
+        <span class="shot-img"><img src="images/main.png" width="642" height="342" alt="FoxClover 메인 라디오 화면 — 99.80 MHz FM 스테레오, NHK World Radio Japan 1/3, AFC 알약, RSSI / SNR 막대와 주파수 눈금" data-i18n-attrs="alt:g.main.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.main.title">메인 라디오</span><span class="vtag">v2.2.11</span></b><small data-i18n="g.main.sub">큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/weather.png" data-title="Weather NOW" data-sub="하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도">
-        <span class="shot-img"><img src="images/weather.png" width="642" height="342" loading="lazy" alt="FoxClover v2.2.11 Weather NOW 화면 — Korea, Seoul, CLEAR, -10°, 시간별 8칸, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%"></span>
-        <span class="shot-cap"><b>Weather NOW<span class="vtag">v2.2.11</span></b><small>하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도</small></span>
+      <button class="shot" type="button" data-full="images/weather.png" data-title="Weather NOW" data-sub="하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도" data-i18n-attrs="data-title:g.weather.title,data-sub:g.weather.sub">
+        <span class="shot-img"><img src="images/weather.png" width="642" height="342" loading="lazy" alt="FoxClover v2.2.11 Weather NOW 화면 — Korea, Seoul, CLEAR, -10°, 시간별 8칸, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%" data-i18n-attrs="alt:g.weather.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.weather.title">Weather NOW</span><span class="vtag">v2.2.11</span></b><small data-i18n="g.weather.sub">하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도</small></span>
       </button>
-      <button class="shot span2" type="button" data-full="images/weather-pages.png" data-title="Weather 6페이지" data-sub="NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — 6페이지 한눈에">
-        <span class="shot-img contain ar-weather-pages"><img src="images/weather-pages.png" width="1984" height="842" loading="lazy" alt="FoxClover v2.2.11 Weather 6페이지 — NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW, LOCATIONS 화면 격자"></span>
-        <span class="shot-cap"><b>Weather 6페이지<span class="vtag">v2.2.11</span></b><small>NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — 6페이지 한눈에</small></span>
+      <button class="shot span2" type="button" data-full="images/weather-pages.png" data-title="Weather 6페이지" data-sub="NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — 6페이지 한눈에" data-i18n-attrs="data-title:g.wpages.title,data-sub:g.wpages.sub">
+        <span class="shot-img contain ar-weather-pages"><img src="images/weather-pages.png" width="1984" height="842" loading="lazy" alt="FoxClover v2.2.11 Weather 6페이지 — NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW, LOCATIONS 화면 격자" data-i18n-attrs="alt:g.wpages.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.wpages.title">Weather 6페이지</span><span class="vtag">v2.2.11</span></b><small data-i18n="g.wpages.sub">NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — 6페이지 한눈에</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/layout-editor.png" data-title="레이아웃 에디터" data-sub="320×170 캔버스 · 템플릿 3종 · 팔레트 4종 · 속성 패널 (브라우저 UI 캡처)">
-        <span class="shot-img contain ar-editor"><img src="images/layout-editor.png" width="2560" height="1960" loading="lazy" alt="FoxClover v2.2.11 레이아웃 에디터 실제 화면 — 320×170 캔버스, 레이어 목록, 속성 패널, 템플릿과 팔레트 버튼"></span>
-        <span class="shot-cap"><b>레이아웃 에디터<span class="vtag">실제 에디터 화면</span></b><small>320×170 캔버스 · 템플릿 3종 · 팔레트 4종 · 속성 패널 (브라우저 UI 캡처)</small></span>
+      <button class="shot" type="button" data-full="images/layout-editor.png" data-title="레이아웃 에디터" data-sub="320×170 캔버스 · 템플릿 3종 · 팔레트 4종 · 속성 패널 (브라우저 UI 캡처)" data-i18n-attrs="data-title:g.editor.title,data-sub:g.editor.sub">
+        <span class="shot-img contain ar-editor"><img src="images/layout-editor.png" width="2560" height="1960" loading="lazy" alt="FoxClover v2.2.11 레이아웃 에디터 실제 화면 — 320×170 캔버스, 레이어 목록, 속성 패널, 템플릿과 팔레트 버튼" data-i18n-attrs="alt:g.editor.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.editor.title">레이아웃 에디터</span><span class="vtag"><span data-i18n="g.editor.vtag">실제 에디터 화면</span></span></b><small data-i18n="g.editor.sub">320×170 캔버스 · 템플릿 3종 · 팔레트 4종 · 속성 패널 (브라우저 UI 캡처)</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/themes.png" data-title="테마 선택기" data-sub="2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기">
-        <span class="shot-img"><img src="images/themes.png" width="642" height="342" loading="lazy" alt="FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐"></span>
-        <span class="shot-cap"><b>테마 선택기</b><small>2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기</small></span>
+      <button class="shot" type="button" data-full="images/themes.png" data-title="테마 선택기" data-sub="2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기" data-i18n-attrs="data-title:g.themes.title,data-sub:g.themes.sub">
+        <span class="shot-img"><img src="images/themes.png" width="642" height="342" loading="lazy" alt="FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐" data-i18n-attrs="alt:g.themes.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.themes.title">테마 선택기</span></b><small data-i18n="g.themes.sub">2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/menu.png" data-title="3×2 메뉴" data-sub="Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개">
-        <span class="shot-img"><img src="images/menu.png" width="642" height="342" loading="lazy" alt="FoxClover 3×2 설정 메뉴 — Radio, Tune, Audio, Display, Pro/RF, System 큰 타일 6개, 타일마다 24×24 아이콘"></span>
-        <span class="shot-cap"><b>3×2 메뉴</b><small>Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개</small></span>
+      <button class="shot" type="button" data-full="images/menu.png" data-title="3×2 메뉴" data-sub="Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개" data-i18n-attrs="data-title:g.menu.title,data-sub:g.menu.sub">
+        <span class="shot-img"><img src="images/menu.png" width="642" height="342" loading="lazy" alt="FoxClover 3×2 설정 메뉴 — Radio, Tune, Audio, Display, Pro/RF, System 큰 타일 6개, 타일마다 24×24 아이콘" data-i18n-attrs="alt:g.menu.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.menu.title">3×2 메뉴</span></b><small data-i18n="g.menu.sub">Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/where.png" data-title="Where? — DX 지도" data-sub="방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위">
-        <span class="shot-img"><img src="images/where.png" width="642" height="342" loading="lazy" alt="FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3"></span>
-        <span class="shot-cap"><b>Where? — DX 지도</b><small>방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위</small></span>
+      <button class="shot" type="button" data-full="images/where.png" data-title="Where? — DX 지도" data-sub="방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위" data-i18n-attrs="data-title:g.where.title,data-sub:g.where.sub">
+        <span class="shot-img"><img src="images/where.png" width="642" height="342" loading="lazy" alt="FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3" data-i18n-attrs="alt:g.where.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.where.title">Where? — DX 지도</span></b><small data-i18n="g.where.sub">방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위</small></span>
       </button>
     </div>
 
     <details class="more-gallery">
       <summary>
-        <span>더 보기 · 추가/고급 화면</span>
+        <span data-i18n="idx.more">더 보기 · 추가/고급 화면</span>
         <span class="cnt">8</span>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </summary>
       <div class="gallery more-grid">
-      <button class="shot" type="button" data-full="images/settings.png" data-title="하위 메뉴 — Display" data-sub="Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩">
-        <span class="shot-img"><img src="images/settings.png" width="642" height="342" loading="lazy" alt="FoxClover 설정 하위 화면(Display) — Back, Brightness 80%, Auto brightness, Theme Clover 행과 실제 값"></span>
-        <span class="shot-cap"><b>하위 메뉴 — Display</b><small>Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩</small></span>
+      <button class="shot" type="button" data-full="images/settings.png" data-title="하위 메뉴 — Display" data-sub="Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩" data-i18n-attrs="data-title:g.settings.title,data-sub:g.settings.sub">
+        <span class="shot-img"><img src="images/settings.png" width="642" height="342" loading="lazy" alt="FoxClover 설정 하위 화면(Display) — Back, Brightness 80%, Auto brightness, Theme Clover 행과 실제 값" data-i18n-attrs="alt:g.settings.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.settings.title">하위 메뉴 — Display</span></b><small data-i18n="g.settings.sub">Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/about.png" data-title="About" data-sub="FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625">
-        <span class="shot-img"><img src="images/about.png" width="642" height="342" loading="lazy" alt="FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크"></span>
-        <span class="shot-cap"><b>About</b><small>FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625</small></span>
+      <button class="shot" type="button" data-full="images/about.png" data-title="About" data-sub="FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625" data-i18n-attrs="data-title:g.about.title,data-sub:g.about.sub">
+        <span class="shot-img"><img src="images/about.png" width="642" height="342" loading="lazy" alt="FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크" data-i18n-attrs="alt:g.about.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.about.title">About</span></b><small data-i18n="g.about.sub">FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/bands-bc.png" data-title="Bands — 방송 (BEST / BAD)" data-sub="오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지">
-        <span class="shot-img"><img src="images/bands-bc.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 방송(BC) 화면 — B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD"></span>
-        <span class="shot-cap"><b>Bands — 방송 (BEST / BAD)</b><small>오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지</small></span>
+      <button class="shot" type="button" data-full="images/bands-bc.png" data-title="Bands — 방송 (BEST / BAD)" data-sub="오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지" data-i18n-attrs="data-title:g.bc.title,data-sub:g.bc.sub">
+        <span class="shot-img"><img src="images/bands-bc.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 방송(BC) 화면 — B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD" data-i18n-attrs="alt:g.bc.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.bc.title">Bands — 방송 (BEST / BAD)</span></b><small data-i18n="g.bc.sub">오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/bands-ham.png" data-title="Bands — 아마추어 (HAM)" data-sub="HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인">
-        <span class="shot-img"><img src="images/bands-ham.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 아마추어(HAM) 화면 — 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택"></span>
-        <span class="shot-cap"><b>Bands — 아마추어 (HAM)</b><small>HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인</small></span>
+      <button class="shot" type="button" data-full="images/bands-ham.png" data-title="Bands — 아마추어 (HAM)" data-sub="HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인" data-i18n-attrs="data-title:g.ham.title,data-sub:g.ham.sub">
+        <span class="shot-img"><img src="images/bands-ham.png" width="642" height="342" loading="lazy" alt="FoxClover Bands 아마추어(HAM) 화면 — 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택" data-i18n-attrs="alt:g.ham.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.ham.title">Bands — 아마추어 (HAM)</span></b><small data-i18n="g.ham.sub">HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/quick.png" data-title="퀵 항목" data-sub="길게 눌러 여는 퀵 리스트를 스위치만으로 편집">
-        <span class="shot-img"><img src="images/quick.png" width="642" height="342" loading="lazy" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치 목록"></span>
-        <span class="shot-cap"><b>퀵 항목</b><small>길게 눌러 여는 퀵 리스트를 스위치만으로 편집</small></span>
+      <button class="shot" type="button" data-full="images/quick.png" data-title="퀵 항목" data-sub="길게 눌러 여는 퀵 리스트를 스위치만으로 편집" data-i18n-attrs="data-title:g.quick.title,data-sub:g.quick.sub">
+        <span class="shot-img"><img src="images/quick.png" width="642" height="342" loading="lazy" alt="FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치 목록" data-i18n-attrs="alt:g.quick.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.quick.title">퀵 항목</span></b><small data-i18n="g.quick.sub">길게 눌러 여는 퀵 리스트를 스위치만으로 편집</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/i18n.png" data-title="언어 — EN / KO / RU / DE / PT" data-sub="English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프">
-        <span class="shot-img"><img src="images/i18n.png" width="642" height="342" loading="lazy" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 글꼴로 표시"></span>
-        <span class="shot-cap"><b>언어 — EN / KO / RU / DE / PT</b><small>English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프</small></span>
+      <button class="shot" type="button" data-full="images/i18n.png" data-title="언어 — EN / KO / RU / DE / PT" data-sub="English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프" data-i18n-attrs="data-title:g.i18n.title,data-sub:g.i18n.sub">
+        <span class="shot-img"><img src="images/i18n.png" width="642" height="342" loading="lazy" alt="FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 글꼴로 표시" data-i18n-attrs="alt:g.i18n.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.i18n.title">언어 — EN / KO / RU / DE / PT</span></b><small data-i18n="g.i18n.sub">English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/splash.gif" data-title="스플래시 — 60 fps" data-sub="클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)">
-        <span class="shot-img contain ar-gif"><img src="images/splash.gif" width="640" height="340" loading="lazy" alt="FoxClover 부팅 스플래시 애니메이션 — 네잎클로버와 여우 귀가 피어나고 FoxClover 워드마크가 나타남"></span>
-        <span class="shot-cap"><b>스플래시 — 60 fps</b><small>클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)</small></span>
+      <button class="shot" type="button" data-full="images/splash.gif" data-title="스플래시 — 60 fps" data-sub="클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)" data-i18n-attrs="data-title:g.splash.title,data-sub:g.splash.sub">
+        <span class="shot-img contain ar-gif"><img src="images/splash.gif" width="640" height="340" loading="lazy" alt="FoxClover 부팅 스플래시 애니메이션 — 네잎클로버와 여우 귀가 피어나고 FoxClover 워드마크가 나타남" data-i18n-attrs="alt:g.splash.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.splash.title">스플래시 — 60 fps</span></b><small data-i18n="g.splash.sub">클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)</small></span>
       </button>
-      <button class="shot" type="button" data-full="images/splash-wipe.png" data-title="스플래시 — 색 채우기" data-sub="왼쪽에서 오른쪽 색 채우기, 로딩 바 없음">
-        <span class="shot-img"><img src="images/splash-wipe.png" width="642" height="342" loading="lazy" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음"></span>
-        <span class="shot-cap"><b>스플래시 — 색 채우기</b><small>왼쪽에서 오른쪽 색 채우기, 로딩 바 없음</small></span>
+      <button class="shot" type="button" data-full="images/splash-wipe.png" data-title="스플래시 — 색 채우기" data-sub="왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" data-i18n-attrs="data-title:g.wipe.title,data-sub:g.wipe.sub">
+        <span class="shot-img"><img src="images/splash-wipe.png" width="642" height="342" loading="lazy" alt="FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음" data-i18n-attrs="alt:g.wipe.alt"></span>
+        <span class="shot-cap"><b><span data-i18n="g.wipe.title">스플래시 — 색 채우기</span></b><small data-i18n="g.wipe.sub">왼쪽에서 오른쪽 색 채우기, 로딩 바 없음</small></span>
       </button>
       </div>
     </details>
 
-    <p class="gallery-note">호스트 렌더 미리보기 — 실제 320×170 레이아웃 · 글꼴 · 팔레트, 카메라 촬영 아님. 레이아웃 에디터와 Weather 6페이지는 실제 화면을 캡처한 것입니다.</p>
+    <p class="gallery-note" data-i18n="idx.galnote">호스트 렌더 미리보기 — 실제 320×170 레이아웃 · 글꼴 · 팔레트, 카메라 촬영 아님. 레이아웃 에디터와 Weather 6페이지는 실제 화면을 캡처한 것입니다.</p>
   </section>
 
   <section class="wrap" id="next">
     <div class="cta-row">
       <a class="cta-card" href="install.html">
-        <span class="kicker">01 · 설치</span>
-        <b>설치하기 <span class="arrow">→</span></b>
-        <span>Chrome · Edge에서 브라우저로 바로 설치하거나, 파일로 직접 기록합니다. v2.2.11 · DBFM v4.3.8.</span>
+        <span class="kicker" data-i18n="idx.cta1.kicker">01 · 설치</span>
+        <b><span data-i18n="idx.cta1.title">설치하기</span> <span class="arrow">→</span></b>
+        <span data-i18n="idx.cta1.text">Chrome · Edge에서 브라우저로 바로 설치하거나, 파일로 직접 기록합니다. v2.2.11 · DBFM v4.3.8.</span>
       </a>
       <a class="cta-card" href="https://gnbd.github.io/ats-mini-dualboot/backup.html" target="_blank" rel="noopener">
-        <span class="kicker">02 · 백업</span>
-        <b>16 MB 백업하기 <span class="arrow">→</span></b>
-        <span>0x0에 쓰면 부트로더가 바뀝니다. DBFM 백업 페이지에서 16 MB 전체 플래시를 먼저 백업하세요.</span>
+        <span class="kicker" data-i18n="idx.cta2.kicker">02 · 백업</span>
+        <b><span data-i18n="idx.cta2.title">16 MB 백업하기</span> <span class="arrow">→</span></b>
+        <span data-i18n="idx.cta2.text">0x0에 쓰면 부트로더가 바뀝니다. DBFM 백업 페이지에서 16 MB 전체 플래시를 먼저 백업하세요.</span>
       </a>
       <a class="cta-card" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">
-        <span class="kicker">03 · 소스</span>
+        <span class="kicker" data-i18n="idx.cta3.kicker">03 · 소스</span>
         <b>GitHub <span class="arrow">→</span></b>
-        <span>소스 · 릴리스 · 이슈 · CHANGELOG.md · v2/docs/lua-api.md · 라이선스 고지.</span>
+        <span data-i18n="idx.cta3.text">소스 · 릴리스 · 이슈 · CHANGELOG.md · v2/docs/lua-api.md · 라이선스 고지.</span>
       </a>
     </div>
-    <p class="cta-more">더 알아보기 — <a href="docs.html">문서와 에디터</a> · <a href="docs.html#resources">Lua API · 라이선스</a> · <a href="changelog.html">변경 기록</a></p>
+    <p class="cta-more" data-i18n-html="idx.moreLinks">더 알아보기 — <a href="docs.html">문서와 에디터</a> · <a href="docs.html#resources">Lua API · 라이선스</a> · <a href="changelog.html">변경 기록</a></p>
   </section>
 </main>
 
-<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="화면 미리보기">
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="화면 미리보기" data-i18n-attrs="aria-label:idx.lb.aria">
   <div class="lb-inner">
-    <button class="lb-close" id="lbClose" type="button" aria-label="닫기">✕</button>
+    <button class="lb-close" id="lbClose" type="button" aria-label="닫기" data-i18n-attrs="aria-label:idx.lb.close">✕</button>
     <img id="lbImg" alt="">
     <div class="lb-cap"><b id="lbTitle"></b><span id="lbSub"></span></div>
   </div>
@@ -213,9 +221,9 @@
     <span class="footer-links">
       <a href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="docs.html">문서</a>
-      <a href="changelog.html">변경 기록</a>
-      <a href="editor/">웹 에디터</a>
+      <a href="docs.html" data-i18n="foot.docs">문서</a>
+      <a href="changelog.html" data-i18n="foot.changelog">변경 기록</a>
+      <a href="editor/" data-i18n="foot.editor">웹 에디터</a>
       <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
     </span>
   </div>

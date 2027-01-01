@@ -1,0 +1,691 @@
+/* FoxClover docs — shared KO / EN language switch for index · install · docs · changelog.
+   No dependencies, one file. Language is resolved once on load, in this order:
+     1. explicit URL query  ?lang=ko | ?lang=en   (saved to localStorage)
+     2. localStorage "foxclover-lang"
+     3. navigator.language  (ko* → Korean, anything else → English)
+   Every translatable node carries data-i18n (text), data-i18n-html (inline markup)
+   or data-i18n-attrs="attr:key,…" (aria-label / alt / meta content / lightbox data-*). */
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'foxclover-lang';
+
+  var STR = {
+    ko: {
+      "idx.title": "FoxClover — ESP32-S3 · SI4732 포켓 라디오 펌웨어",
+      "nav.home": "홈",
+      "nav.install": "설치",
+      "nav.docs": "문서",
+      "nav.changelog": "변경 기록",
+      "nav.editor": "웹 에디터",
+      "idx.eyebrow": "ESP32-S3 · SI4732 포켓 라디오 펌웨어",
+      "idx.cta.install": "설치하기",
+      "idx.cta.backup": "16 MB 백업하기",
+      "idx.why.h2": "들을 때 중요한 것만.",
+      "idx.why.p": "어설픈 디코더를 얹어 두기보다, 320×170 포켓 라디오에서 실제로 쓸모 있는 것에 집중했습니다.",
+      "idx.hi1.h3": "순수한 청취",
+      "idx.hi2.h3": "빠르고 눈이 편한 화면",
+      "idx.hi3.h3": "실용 DX 도구",
+      "idx.gal.h2": "화면 미리보기",
+      "idx.gal.p": "펌웨어의 실제 320×170 레이아웃 · 글꼴 · 팔레트로 호스트에서 그린 미리보기와 실제 UI 캡처입니다. 카드를 누르면 크게 볼 수 있습니다.",
+      "g.main.title": "메인 라디오",
+      "g.main.sub": "큼직한 주파수 · AFC 알약 · RDS / EiBi 방송국 줄 · RSSI, SNR, 눈금",
+      "g.weather.title": "Weather NOW",
+      "g.weather.sub": "하늘 띠 · 시간별 8칸 · 미세먼지 AQI · 바람 · 습도",
+      "g.wpages.title": "Weather 6페이지",
+      "g.wpages.sub": "NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — 6페이지 한눈에",
+      "g.editor.title": "레이아웃 에디터",
+      "g.editor.vtag": "실제 에디터 화면",
+      "g.editor.sub": "320×170 캔버스 · 템플릿 3종 · 팔레트 4종 · 속성 패널 (브라우저 UI 캡처)",
+      "g.themes.title": "테마 선택기",
+      "g.themes.sub": "2×2 시각 카드, 각 카드가 자기 팔레트로 미리보기",
+      "g.menu.title": "3×2 메뉴",
+      "g.menu.sub": "Radio · Tune · Audio · Display · Pro/RF · System — 큼직하고 친근한 타일 6개",
+      "g.where.title": "Where? — DX 지도",
+      "g.where.sub": "방송국이 어디서 나오는지 세계 지도에 — 거리(km)와 방위",
+      "idx.more": "더 보기 · 추가/고급 화면",
+      "g.settings.title": "하위 메뉴 — Display",
+      "g.settings.sub": "Back · Brightness · Auto brightness · Theme — 한 줄에 설정 하나씩",
+      "g.about.title": "About",
+      "g.about.sub": "FoxClover 엠블럼 · VERSION 2.1.1 · BUILD 261229155625",
+      "g.bc.title": "Bands — 방송 (BEST / BAD)",
+      "g.bc.sub": "오늘의 단파 방송 밴드를 한눈에 — BEST부터 BAD까지",
+      "g.ham.title": "Bands — 아마추어 (HAM)",
+      "g.ham.sub": "HAM 9개 밴드 80 m → 10 m · 기본 NO인 안전한 Jump 확인",
+      "g.quick.title": "퀵 항목",
+      "g.quick.sub": "길게 눌러 여는 퀵 리스트를 스위치만으로 편집",
+      "g.i18n.title": "언어 — EN / KO / RU / DE / PT",
+      "g.i18n.sub": "English, 한국어, Русский, Deutsch, Português 내장 · 안티앨리어싱 와이드 글리프",
+      "g.splash.title": "스플래시 — 60 fps",
+      "g.splash.sub": "클로버-여우 부팅 스플래시 1.62초 (v2.2.9 최적화, GIF)",
+      "g.wipe.title": "스플래시 — 색 채우기",
+      "g.wipe.sub": "왼쪽에서 오른쪽 색 채우기, 로딩 바 없음",
+      "idx.galnote": "호스트 렌더 미리보기 — 실제 320×170 레이아웃 · 글꼴 · 팔레트, 카메라 촬영 아님. 레이아웃 에디터와 Weather 6페이지는 실제 화면을 캡처한 것입니다.",
+      "idx.cta1.kicker": "01 · 설치",
+      "idx.cta1.title": "설치하기",
+      "idx.cta1.text": "Chrome · Edge에서 브라우저로 바로 설치하거나, 파일로 직접 기록합니다. v2.2.11 · DBFM v4.3.8.",
+      "idx.cta2.kicker": "02 · 백업",
+      "idx.cta2.title": "16 MB 백업하기",
+      "idx.cta2.text": "0x0에 쓰면 부트로더가 바뀝니다. DBFM 백업 페이지에서 16 MB 전체 플래시를 먼저 백업하세요.",
+      "idx.cta3.kicker": "03 · 소스",
+      "idx.cta3.text": "소스 · 릴리스 · 이슈 · CHANGELOG.md · v2/docs/lua-api.md · 라이선스 고지.",
+      "foot.docs": "문서",
+      "foot.changelog": "변경 기록",
+      "foot.editor": "웹 에디터",
+      "idx.lede": "반쯤 동작하는 디코더 대신 <strong>순수한 청취 · 깔끔한 수신 · 눈이 편한 다크 테마 · 빠르고 부드러운 전환 · 실용적인 DX 도구</strong>에 집중한 ATS-Mini 포켓 라디오 펌웨어.",
+      "idx.hi1.p": "AM / FM / LW / SW에 SSB + BFO, RDS까지. 디코더 코드가 없어 <b>RAM·플래시·CPU를 청취 품질과 안정성</b>에 씁니다.",
+      "idx.hi2.p": "Clover · Lavender · Blue · Amber <b>다크 테마 4종</b>. PSRAM 스냅샷으로 메뉴 ↔ 라디오 전환이 끊김 없이 부드럽습니다.",
+      "idx.hi3.p": "Weather 6페이지(하늘 띠 · 시간별 · AQI), Bands 전파 상태판, Where? DX 지도, EiBi 시간표. <b>레이아웃 에디터(/ui)</b>로 화면도 직접 꾸밉니다.",
+      "idx.moreLinks": "더 알아보기 — <a href=\"docs.html\">문서와 에디터</a> · <a href=\"docs.html#resources\">Lua API · 라이선스</a> · <a href=\"changelog.html\">변경 기록</a>",
+      "idx.desc": "FoxClover 2.2.11 — 순수한 청취, 깔끔한 수신, 다크 테마, 빠른 전환, 실용적인 DX 도구. 브라우저에서 바로 설치하거나 펌웨어 파일을 직접 받으세요.",
+      "nav.brandAria": "FoxClover 홈",
+      "nav.langAria": "언어",
+      "idx.bannerAlt": "FoxClover 배너 — 실제 FoxClover 메인 라디오 화면(99.80 MHz FM 스테레오)과 v2.2.11 Weather 화면",
+      "g.main.alt": "FoxClover 메인 라디오 화면 — 99.80 MHz FM 스테레오, NHK World Radio Japan 1/3, AFC 알약, RSSI / SNR 막대와 주파수 눈금",
+      "g.weather.alt": "FoxClover v2.2.11 Weather NOW 화면 — Korea, Seoul, CLEAR, -10°, 시간별 8칸, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%",
+      "g.wpages.alt": "FoxClover v2.2.11 Weather 6페이지 — NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW, LOCATIONS 화면 격자",
+      "g.editor.alt": "FoxClover v2.2.11 레이아웃 에디터 실제 화면 — 320×170 캔버스, 레이어 목록, 속성 패널, 템플릿과 팔레트 버튼",
+      "g.themes.alt": "FoxClover 테마 선택기 — Clover, Lavender, Blue, Amber 2×2 카드, 각 카드가 자기 팔레트로 그려짐",
+      "g.menu.alt": "FoxClover 3×2 설정 메뉴 — Radio, Tune, Audio, Display, Pro/RF, System 큰 타일 6개, 타일마다 24×24 아이콘",
+      "g.where.alt": "FoxClover Where? DX 지도 — 세계 지도 윤곽, 회색선, EiBi 송신소까지의 대권 호와 방위, SFI 105 Kp 2.3",
+      "g.settings.alt": "FoxClover 설정 하위 화면(Display) — Back, Brightness 80%, Auto brightness, Theme Clover 행과 실제 값",
+      "g.about.alt": "FoxClover About 화면 — 둥근 배지, 웨이브 호, 여우귀, 네잎클로버 엠블럼과 FoxClover 워드마크",
+      "g.bc.alt": "FoxClover Bands 방송(BC) 화면 — B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9개 BC 미터 밴드 BEST~BAD",
+      "g.ham.alt": "FoxClover Bands 아마추어(HAM) 화면 — 80m부터 10m까지 9개 HAM 밴드, 17m GOOD 선택",
+      "g.quick.alt": "FoxClover 퀵 항목 편집기 — Volume, Brightness, Band, Mode, Bandwidth, Step의 스위치 목록",
+      "g.i18n.alt": "FoxClover 언어 샘플 — 같은 단어를 영어, 한국어, 러시아어로 안티앨리어싱 글꼴로 표시",
+      "g.splash.alt": "FoxClover 부팅 스플래시 애니메이션 — 네잎클로버와 여우 귀가 피어나고 FoxClover 워드마크가 나타남",
+      "g.wipe.alt": "FoxClover 스플래시 — FoxClover 워드마크의 왼쪽에서 오른쪽 색 채우기, 로딩 바 없음",
+      "idx.lb.aria": "화면 미리보기",
+      "idx.lb.close": "닫기",
+      "ins.title": "설치 — FoxClover",
+      "ins.h1": "지금 바로 설치.",
+      "ins.card1.h3": "브라우저에서 설치",
+      "ins.card1.p": "기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.11과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.",
+      "ins.card1.btn": "FoxClover 설치",
+      "ins.card1.unsupported": "Chrome 또는 Edge에서 HTTPS로 열어주세요.",
+      "ins.card1.notallowed": "이 브라우저에서는 Web Serial을 사용할 수 없습니다.",
+      "ins.card1.hint": "Chrome / Edge · HTTPS 전용 · Web Serial · BM v4 + DBFM recovery 4.3.8",
+      "ins.card1.backup": "16 MB 백업하기",
+      "ins.warn.strong": "16 MB 전체 백업 권장",
+      "ins.warn.link": "DBFM 백업 페이지 열기 ↗",
+      "ins.card2.h3": "알아 두세요",
+      "ins.info.name": "이름",
+      "ins.info.safety": "안전",
+      "ins.info.safetyText": "eFuse · Secure Boot · Flash Encryption은 사용하지 않습니다.",
+      "ins.info.betaLabel": "Beta 확장",
+      "ins.info.prevLabel": "이전 라인",
+      "ins.step01.b": "01 / 연결",
+      "ins.step01.h3": "USB로 연결",
+      "ins.step01.p": "데이터 전송이 되는 USB 케이블로 기기와 PC를 연결합니다.",
+      "ins.step02.b": "02 / 설치",
+      "ins.step02.h3": "브라우저에서 설치",
+      "ins.step02.p": "Chrome 또는 Edge에서 이 페이지를 HTTPS로 열고 설치 버튼을 누릅니다. 16 MB 백업을 먼저 해 두면 안전합니다.",
+      "ins.step03.b": "03 / 확인",
+      "ins.step03.h3": "부팅과 체크섬 확인",
+      "ins.step03.p": "재부팅 후 스플래시에 FoxClover가 뜨는지 확인합니다. 파일로 직접 기록했다면 SHA-256을 대조하세요.",
+      "ins.dl.h2": "파일로 직접 받기",
+      "ins.bin.meta": "앱 영역만 · 0x10000 (app0 / ota_0) · 2,772,384 B",
+      "ins.bin.p": "앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.11 · BUILD 270101125809.",
+      "ins.bin.btn": "foxclover.bin 다운로드",
+      "ins.copy": "복사",
+      "ins.merged.meta": "원클릭 전체 이미지 · 0x0 · 2,837,920 B",
+      "ins.merged.p": "부트로더 + 파티션 테이블 + OTA 데이터 + 앱을 합친 독립 이미지입니다. 0x0에 한 번에 기록합니다. 16 MB 전체 백업을 먼저 권장합니다.",
+      "ins.merged.btn": "foxclover-merged.bin 다운로드",
+      "ins.pkg.h3": "브라우저 설치에 함께 기록되는 DBFM v4.3.8 파일",
+      "ins.cmd.copy": "명령 복사",
+      "ins.cmd.c1": "# 1) 먼저 16 MB 전체 백업 (0x0에 쓰면 부트로더 영역이 바뀝니다)",
+      "ins.cmd.c2": "# 2) 원클릭 전체 이미지 (부트로더 + 파티션 + OTA 데이터 + 앱)",
+      "ins.cmd.c3": "# 3) 앱 영역만 (app0 / ota_0)",
+      "ins.lede": "ESP32-S3의 ROM 부트매니저를 사용합니다. USB 데이터 케이블과 Chrome 또는 Edge(HTTPS)가 필요합니다. 설치 전에 <strong>16 MB 전체 백업</strong>을 권장합니다.",
+      "ins.warn.text": "0x000000에 쓰면 부트로더 영역이 바뀝니다. 설치 전에 <code>read_flash 0x0 0x1000000</code>로 16 MB 전체 플래시를 백업해 두세요. 아래 다운로드 섹션에 명령이 있습니다.",
+      "ins.info.nameText": "BLE 광고 이름과 Wi-Fi AP SSID가 모두 <code>FoxClover</code>로 바뀌었습니다 (이전 <code>MINI-radio</code>).",
+      "ins.info.ui": "내장 Web UI는 FoxClover 다크 테마 하나로 통합된 5탭 SPA — <code>Radio · Presets · Add-ons · Files · System</code>. <code>/</code> · <code>/app</code> · <code>/radio</code> 모두 같은 화면입니다.",
+      "ins.info.custom": "테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui</code>의 <code>*.layout</code>을 선택해 바로 적용합니다.",
+      "ins.info.editor": "라디오 Web UI <code>/ui</code>에 로컬 에디터가 있습니다(System → UI Editor). 라디오에 직접 연결하지 않는 <a href=\"editor/\">웹 에디터</a>에서 <code>.layout</code>을 만들어 <code>Files</code>로 올릴 수도 있습니다.",
+      "ins.info.beta": "언어팩(<code>/flash/lang/*.lua</code>)과 Lua 애드온(<code>/flash/addons/*.lua</code>)은 아직 <strong>Beta</strong>입니다. 직접 만드는 방법은 <a href=\"docs.html\">문서</a>의 Lua API · 애드온 가이드에 정리했습니다.",
+      "ins.info.prev": "이전 miniradio 라인(v1.2.33)은 <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> 브랜치에 그대로 보존되어 있습니다.",
+      "ins.dl.p": "USB 케이블로 직접 기록하거나 체크섬을 확인할 때 사용하세요. 전체 목록은 <a href=\"download/sha256sums.txt\" download>sha256sums.txt</a>에 있습니다.",
+      "ins.pkg.note": "모든 파일의 SHA-256은 <a href=\"download/sha256sums.txt\" download>download/sha256sums.txt</a> · DBFM은 <a href=\"https://github.com/GNBD/ats-mini-dualboot/releases/tag/v4.3.8-dualboot\" target=\"_blank\" rel=\"noopener\">GNBD/ats-mini-dualboot v4.3.8-dualboot</a> 릴리스에서 가져왔습니다.",
+      "ins.desc": "FoxClover 2.2.11 설치 — Chrome·Edge 브라우저 Web Serial 설치, 16 MB 전체 백업, foxclover.bin / foxclover-merged.bin 다운로드와 SHA-256, esptool.py 명령.",
+      "ins.parts.aria": "기록되는 파티션 주소",
+      "doc.title": "문서 — FoxClover",
+      "doc.h1": "문서.",
+      "doc.lede": "레이아웃 에디터 사용법, Lua API, 라이선스와 데이터 출처, 이전 라인까지 한곳에 모았습니다.",
+      "doc.ed.h2": "레이아웃 에디터",
+      "doc.ed.step1": "에디터를 열고 템플릿 · 팔레트 선택",
+      "doc.ed.step2": "위젯 끌어서 배치 · 크기 조절 · 속성 편집",
+      "doc.ed.btn": "웹 에디터 열기",
+      "doc.res.h2": "더 찾아볼 자료",
+      "doc.res.p": "소스 저장소의 문서와 라이선스 고지로 바로 연결됩니다.",
+      "doc.r1.t": "Lua API 레퍼런스",
+      "doc.r2.t": "애드온 가이드",
+      "doc.r3.t": "언어팩 가이드",
+      "doc.r4.t": "서드파티 고지 · 라이선스",
+      "doc.r5.t": "이전 miniradio 라인",
+      "doc.r8.t": "변경 기록",
+      "doc.r6.t": "GitHub Releases",
+      "doc.r7.t": "GitHub Issues",
+      "doc.old.summary": "이전 자료 · v0.1 에디터 문서와 구버전 안내",
+      "doc.about.h2": "FoxClover 소개",
+      "doc.about.p1": "FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다.",
+      "doc.ed.p": "FoxClover 2.2.11부터 <b>라디오 자체가 <code>/ui</code>에서 레이아웃 에디터를 제공</b>합니다. 로컬 에디터(<code>/ui</code>)와 웹 에디터(<code>/editor/</code>)는 <b>같은 38 KB 단일 HTML 페이지</b> 에디터를 여는 두 가지 방법입니다. 320×170 실시간 캔버스에서 위젯을 끌어 배치하고, 템플릿 3종 · 팔레트 4종(Clover/Lavender/Blue/Amber) · 색 선택기로 꾸밉니다.",
+      "doc.ed.step3": "<code>저장 + 기기에 적용</code> 또는 <code>.layout</code> 내보내기 → <code>Files</code> 업로드",
+      "doc.way1.h3": "로컬 <code>/ui</code> — 라디오에 바로 저장",
+      "doc.way1.p": "<code>http://&lt;라디오 IP&gt;/ui</code> 또는 라디오 Web UI의 <code>System → UI Editor</code>로 엽니다. Wi-Fi로 라디오에 직접 연결되어 <b>저장 + 기기에 적용</b>을 누르면 <code>/api/ui/*</code>로 저장되고 화면이 그 자리에서 바뀝니다. <b>기본으로 되돌리기</b>는 내장 Clover UI로 복귀합니다.",
+      "doc.way2.h3": "웹 <code>/editor/</code> — <code>.layout</code> 내보내기",
+      "doc.way2.p": "<code>https://gnbd.github.io/FoxClover/editor/</code>에서 엽니다. 라디오에 직접 연결하지 않고 <code>.layout</code> 파일 내보내기로만 동작합니다(브라우저가 HTTPS 페이지에서 라디오의 HTTP <code>/api/ui</code> 요청을 막기 때문입니다). 편집이 끝나면 <code>.layout</code> 파일로 내보내 <code>Files</code>(<code>/flash/ui/*.layout</code>)에 올리고, 라디오의 <code>Display → Theme → Custom Layout</code>에서 선택하세요.",
+      "doc.r1.p": "애드온·언어팩에서 쓰는 <code>mr.*</code> API 전체 규격과 예제, v2.2.11 기준 변경 사항.",
+      "doc.r2.p": "안정적으로 동작하는 Lua 애드온을 위한 실전 규칙과 예제 6종 (Beta).",
+      "doc.r3.p": "내장 5개 언어(EN·KO·RU·DE·PT) 외에 언어팩(<code>/flash/lang/*.lua</code>)을 직접 만드는 방법 (Beta).",
+      "doc.r4.p": "MIT 라이선스 전문, 폰트와 데이터 출처 — Open-Meteo (CC BY 4.0), NOAA SWPC, EiBi, ESP Web Tools (Apache-2.0) 등.",
+      "doc.r5.p": "예전 <code>miniradio</code> 라인(v1.2.33, 디코더 포함)의 소스와 기록이 그대로 보존된 <code>miniradio-last</code> 브랜치입니다.",
+      "doc.r8.p": "v2.2.0부터 v2.2.11까지의 주요 변경. 전체 릴리스 노트는 <code>CHANGELOG.md</code>에 있습니다.",
+      "doc.r6.p": "등록된 릴리스와 이전 버전 파일, DBFM·펌웨어 배포본을 확인합니다.",
+      "doc.r7.p": "버그 제보와 아이디어·피드백을 남기는 곳입니다.",
+      "doc.old.p1": "<a href=\"editor-docs.html\">UI Editor Docs (v0.1.0 Beta)</a> — 에디터 문서 원문입니다. 레이아웃 파일 포맷, 모듈·프리미티브·바인딩·테마 연동과 함께 언어팩(.lua)·애드온(.lua) 만들기 장을 담고 있습니다. 최신 API는 위의 <a href=\"https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md\" target=\"_blank\" rel=\"noopener\">Lua API 레퍼런스</a>를 기준으로 보세요.",
+      "doc.old.p2": "<a href=\"old.html\">구버전 안내 페이지</a> — 1.x 펌웨어 파일 정리 안내와 예전 <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> 브랜치·Releases 링크가 있습니다.",
+      "doc.about.p2": "지금은 라디오를 들을 때 실제로 중요한 것에 집중합니다 — <b>순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.</b>",
+      "doc.about.p3": "아무것도 버리지 않았습니다. 예전 miniradio 라인(v1.2.33, 디코더 포함)은 <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다.",
+      "doc.desc": "FoxClover 문서 허브 — 레이아웃 에디터(로컬 /ui · 웹 /editor/), Lua API 레퍼런스, 애드온·언어팩 가이드, 라이선스와 데이터 출처, 이전 miniradio 라인.",
+      "cl.title": "변경 기록 — FoxClover",
+      "cl.h1": "변경 기록.",
+      "cl.v2211.t": "FoxClover 2.2.11 주요 변경",
+      "cl.v2211.b1.t": "날씨 핫픽스",
+      "cl.v2211.b2.t": "날씨 주소 버퍼 수정",
+      "cl.v2211.b3.t": "날씨 송신 버퍼 · Wi-Fi 우선",
+      "cl.v2211.b4.t": "로컬 에디터 (/ui)",
+      "cl.v2211.b5.t": "원격 볼륨 알약 깜빡임 수정",
+      "cl.v2210.t": "FoxClover 2.2.10 주요 변경",
+      "cl.v2210.b1.t": "Weather 6페이지",
+      "cl.v2210.b2.t": "작은 한글 · 다국어 글꼴",
+      "cl.v2210.b3.t": "새 Lua API · 오류 화면 · 숨은 메뉴",
+      "cl.v2210.b4.t": "웹 날씨 위치 설정 · 원격 알약",
+      "cl.v229.t": "FoxClover 2.2.9 주요 변경",
+      "cl.v229.b1.t": "부드러운 UI 움직임",
+      "cl.v229.b2.t": "RSSI/SNR 미터 댐핑",
+      "cl.v228.t": "FoxClover 2.2.8 주요 변경",
+      "cl.v228.b1.t": "스플래시 60 fps",
+      "cl.v228.b2.t": "전파 아크 페이드아웃",
+      "cl.v227.t": "FoxClover 2.2.7 주요 변경",
+      "cl.v227.b1.t": "DBFM 체인 부팅 핫픽스",
+      "cl.v226.t": "FoxClover 2.2.6 주요 변경",
+      "cl.v226.b1.t": "클로버-여우 스플래시",
+      "cl.v226.b2.t": "Weather LOCATIONS 수정",
+      "cl.v226.b3.t": "Web Login 안내",
+      "cl.v225.t": "FoxClover 2.2.5 주요 변경",
+      "cl.v225.b1.t": "애드온 저장소",
+      "cl.v225.b2.t": "Weather 4페이지 · IP 자동 위치",
+      "cl.v225.b3.t": "Where? 개편",
+      "cl.v225.b4.t": "오류 화면 · 화면 큐",
+      "cl.v225.b5.t": "Quick Seek · 웹 밴드 칩",
+      "cl.v224.t": "FoxClover 2.2.4 주요 변경",
+      "cl.v224.b1.t": "애드온 Wi-Fi 대기 수정",
+      "cl.v224.b2.t": "신뢰 목록 보강",
+      "cl.v223.t": "FoxClover 2.2.3 주요 변경",
+      "cl.v223.b1.t": "내장 Fox 애드온 6종",
+      "cl.v223.b2.t": "Get Add-ons",
+      "cl.v223.b3.t": "애드온 안정성 점검",
+      "cl.v222.t": "FoxClover 2.2.2 주요 변경",
+      "cl.v222.b1.t": "애드온 SAVE 수정 · 새 Lua API 7종",
+      "cl.v222.b2.t": "내장 언어 5종",
+      "cl.v221.t": "FoxClover 2.2.1 주요 변경",
+      "cl.v221.b1.t": "올인원 Web UI",
+      "cl.v221.b2.t": "Sleep timer",
+      "cl.v221.b3.t": "실시간 RSQ",
+      "cl.v221.b4.t": "스플래시 상단바",
+      "cl.v221.b5.t": "음소거 복원",
+      "cl.v220.t": "FoxClover 2.2.0 주요 변경",
+      "cl.v220.b1.t": "Custom Layout",
+      "cl.v220.b2.t": "Web UI 개편",
+      "cl.v220.b3.t": "로컬 에디터(/ui) 복귀",
+      "cl.v220.b4.t": "Add-on Wi-Fi",
+      "cl.v220.b5.t": "NVS 가져오기",
+      "cl.v220.b6.t": "표시 수정",
+      "cl.lede": "v2.2.11부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href=\"https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md\" target=\"_blank\" rel=\"noopener\">CHANGELOG.md</a>와 <a href=\"https://github.com/GNBD/FoxClover/releases\" target=\"_blank\" rel=\"noopener\">GitHub Releases</a>에 있습니다.",
+      "cl.v2211.b1.d": "하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.",
+      "cl.v2211.b2.d": "Open-Meteo 예보 주소(523 B)가 340 B 버퍼에서 잘려 매 요청이 실패하던 문제를 고쳤습니다. 이제 캐시에 머물지 않고 시간별·일출·일몰까지 새로 받아옵니다.",
+      "cl.v2211.b3.d": "HTTP 송신 버퍼 기본값(512 B)이 예보 요청 첫 줄(512 B)과 같아 요청이 나가기 전에 실패하던 문제를 고쳤습니다(송신 2048 B). Wi-Fi가 켜져 있으면 앱 브리지보다 직접 연결을 항상 먼저 쓰고, 브리지는 한 줄에 들어가는 짧은 주소에만 씁니다. 캐시 배지에는 실패 이유(예: 캐시 (tls/conn))가 함께 표시됩니다.",
+      "cl.v2211.b4.d": "라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.",
+      "cl.v2211.b5.d": "웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.",
+      "cl.v2210.b1.d": "NOW(움직이는 하늘 띠) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. 4테마 색 연동, US AQI·일출일몰·가시거리 등 확장.",
+      "cl.v2210.b2.d": "Galmuri9 기반 10×10 한글 2,350자와 일본어·중국어 16×16 글꼴 4,565자를 추가했습니다.",
+      "cl.v2210.b3.d": "<code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, 테마형 오류 화면, About 7연타 숨은 진단 메뉴.",
+      "cl.v2210.b4.d": "웹 Settings에서 날씨 위치 관리, 웹 볼륨·밝기 변경이 라디오 화면에 바로 반영.",
+      "cl.v229.b1.d": "메뉴 전환 슬라이드를 시간 기반으로 바꿨습니다. 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 써서, 프레임을 건너뛰어도 움직임이 늘어나지 않습니다. Animations를 끄면 지금처럼 즉시 전환됩니다.",
+      "cl.v229.b2.d": "신호 막대가 샘플 사이를 부드럽게 미끄러집니다. 밴드·주파수·모드를 바꾸면 바로 목표값으로 붙어 튜닝 감각은 그대로입니다.",
+      "cl.v228.b1.d": "클로버-여우 부팅 스플래시를 60 fps로 최적화했습니다. 같은 그림, 같은 1.62초, 더 매끄럽게.",
+      "cl.v228.b2.d": "안쪽·바깥쪽 전파 아크가 둘 다 완전히 사라져, 마지막 화면은 엠블럼과 워드마크만 깨끗하게 남습니다.",
+      "cl.v227.b1.d": "DBFM으로 체인 부팅할 때도 클로버-여우 스플래시가 정상적으로 뜹니다. 펌웨어 내부 재시작은 원샷 스킵 토큰으로 구분합니다.",
+      "cl.v226.b1.d": "정상 콜드 부팅에서 약 1.6초짜리 애니메이션 스플래시가 뜹니다. 네잎클로버가 피어나고 여우 귀가 솟아오르는 그림을 수식으로 그립니다.",
+      "cl.v226.b2.d": "위치 목록 페이지에서 엔코더로 빠져나올 수 없던 문제를 고쳤습니다.",
+      "cl.v226.b3.d": "System 탭에 기본 계정 안내를 추가했습니다.",
+      "cl.v225.b1.d": "<code>mr.store_get()</code> · <code>mr.store_set()</code>으로 애드온별 격리 저장소가 생겼습니다. 애드온당 4096 B, 종료 시 한 번만 플래시에 씁니다.",
+      "cl.v225.b2.d": "<code>NOW · 7-DAY · SPACE / DX · LOCATIONS</code> 4페이지로 개편. 위치가 비어 있거나 <code>AUTO</code>면 IP로 자동 감지합니다.",
+      "cl.v225.b3.d": "전폭 지도와 2줄 정보 바 — 방송국 이름, 거리·방위, 수신지에서 송신지까지 한눈에.",
+      "cl.v225.b4.d": "애드온 오류가 전체 화면으로 뜨고 버튼을 눌러야 닫힙니다. 화면 명령 큐는 2048개로 커졌고 <code>mr.flush(true)</code> 동기 flush와 <code>mr.disp_dropped()</code>가 추가됐습니다.",
+      "cl.v225.b5.d": "퀵 메뉴에 Seek 항목, 웹 UI Radio 탭에 밴드 칩 버튼 14개가 추가됐습니다.",
+      "cl.v224.b1.d": "Get Add-ons와 <code>-- @wifi</code> 애드온이 실제 STA 연결 상태를 기다립니다. 연결 직후 타임아웃되던 문제가 사라졌습니다.",
+      "cl.v224.b2.d": "사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않습니다.",
+      "cl.v223.b1.d": "모스, 클로버 캐치, 브레이커, 스네이크, 날씨 DX, 스펙트럼이 첫 부팅 때 설치됩니다.",
+      "cl.v223.b2.d": "공식 애드온 카탈로그에서 골라 설치합니다. 크기·SHA-256 검증 후 설치하고 자동으로 실행하지는 않습니다.",
+      "cl.v223.b3.d": "PSRAM 버퍼 해제 경로와 <code>mr.exit()</code> 동작을 다듬었습니다.",
+      "cl.v222.b1.d": "<code>scroll_rect</code> · <code>text_w</code> · <code>get_lang</code> · <code>get_band_range</code> · <code>get_location</code> · <code>get_solar</code> · 실험적 <code>adc_sample</code>(Root).",
+      "cl.v222.b2.d": "English · 한국어 · Русский · Deutsch · Português 내장, PT/BR 국기 추가.",
+      "cl.v221.b1.d": "<code>/</code> · <code>/app</code> · <code>/radio</code> 모두 하나의 FoxClover 다크 SPA로 통합 — <code>Radio · Presets · Add-ons · Files · System</code> 5탭, 새 <code>/api/presets</code> 프리셋 이름 변경, 모바일 390 px <code>Files</code> 파일명 2줄 표시. 옛 허브와 중복 페이지를 덜어내 app0 여유가 2.2.0보다 11,088 B 늘었습니다 (1,302,448 B).",
+      "cl.v221.b2.d": "한 번만 울리는 슬립 타이머로 수정했습니다. <code>Display → Sleep timer</code>(0–100분)가 볼륨·튜닝·저장으로 리셋되지 않고, 딥슬립에서 깨어나도 다시 걸리지 않습니다.",
+      "cl.v221.b3.d": "애드온에서 <code>mr.read_rsq()</code> · <code>mr.get_rssi()</code> · <code>mr.get_snr()</code>가 칩에서 바로 읽은 실시간 RSSI/SNR을 돌려줍니다. <code>mr.get_eibi()</code>(방송국 정보) · <code>mr.get_time()</code>(시각)도 새로 추가.",
+      "cl.v221.b4.d": "스플래시 동안 상단바와 <code>SLEEP</code> 배지가 그려지지 않도록 막아 깜빡임과 겹침을 없앴습니다.",
+      "cl.v221.b5.d": "애드온 종료 시 음소거 상태만 정확히 되돌리고(<code>mr.get_mute()</code> 극성 수정), 종료 탭이 라디오 화면에서 두 번 눌리지 않도록 250 ms 입력 잠금을 넣었습니다.",
+      "cl.v220.b1.d": "테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui/*.layout</code>을 골라 바로 적용합니다. 비어 있으면 “No .layout in /ui”.",
+      "cl.v220.b2.d": "FoxClover 다크 테마로 통일한 <code>/radio</code> 화면 — Radio · Status · Add-ons · Files 탭, RSSI/SNR 그라데이션 바, 메모리 used / total 표시.",
+      "cl.v220.b3.d": "2.2.0에서 레이아웃 에디터를 서버 <code>/editor/</code>로 분리했었지만, 2.2.11부터는 38 KB 단일 HTML 페이지로 가벼운 레이아웃 에디터가 <code>/ui</code>에 다시 들어왔습니다(<code>System → UI Editor</code>). 320×170 캔버스에서 위젯을 배치하고 <b>저장 + 기기에 적용</b>을 누르면 Wi-Fi로 라디오에 바로 저장·적용되고, 웹 에디터(<code>/editor/</code>)에서는 <code>.layout</code> 파일로 내려받아 <code>Files</code>로 올릴 수 있습니다.",
+      "cl.v220.b4.d": "애드온 <code>-- @wifi</code> · <code>mr.wifi_on()</code> 재연결과 <code>http_get()</code> 리다이렉트 처리를 고쳤습니다.",
+      "cl.v220.b5.d": "처음 설정 중 이전 <code>miniradio</code> 저장값을 FoxClover로 가져올 수 있습니다 (원본 저장값은 그대로 유지).",
+      "cl.v220.b6.d": "태극기 문양 위치, About 메모리 표기 통일, Where? 송신소 표 140개 갱신, 스플래시 상단바 깜빡임 수정.",
+      "cl.note": "최신 릴리스 v2.2.11 · BUILD 270101125809 · DBFM v4.3.8 — 설치와 다운로드는 <a href=\"install.html\">설치 페이지</a>에 있습니다.",
+      "cl.desc": "FoxClover 변경 기록 — v2.2.11부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다.",
+      "ins.copied": "복사됨",
+      "ins.copyFailed": "실패",
+    },
+    en: {
+      "nav.home": "Home",
+      "nav.install": "Install",
+      "nav.docs": "Docs",
+      "nav.changelog": "Changelog",
+      "nav.editor": "Web Editor",
+      "nav.brandAria": "FoxClover home",
+      "nav.langAria": "Language",
+      "foot.docs": "Docs",
+      "foot.changelog": "Changelog",
+      "foot.editor": "Web Editor",
+      "idx.title": "FoxClover — ESP32-S3 · SI4732 pocket radio firmware",
+      "idx.desc": "FoxClover 2.2.11 — pure listening, crisp reception, dark themes, fast transitions and practical DX tools. Flash straight from your browser or download the firmware files.",
+      "idx.eyebrow": "ESP32-S3 · SI4732 pocket radio firmware",
+      "idx.lede": "An ATS-Mini pocket radio firmware built around <strong>pure listening · crisp reception · eye-friendly dark themes · fast, buttery transitions · practical DX tools</strong> instead of decoders that half work.",
+      "idx.cta.install": "Install",
+      "idx.cta.backup": "16 MB Backup",
+      "idx.bannerAlt": "FoxClover banner — the real FoxClover main radio screen (99.80 MHz FM stereo) and the v2.2.11 Weather screen",
+      "idx.why.h2": "Only what matters when you listen.",
+      "idx.why.p": "Rather than bolting on half-baked decoders, we focused on what is genuinely useful on a 320×170 pocket radio.",
+      "idx.hi1.h3": "Pure listening",
+      "idx.hi1.p": "AM / FM / LW / SW with SSB + BFO and RDS. With no decoder code, <b>RAM, flash and CPU go to listening quality and stability</b>.",
+      "idx.hi2.h3": "Fast, eye-friendly screens",
+      "idx.hi2.p": "Clover · Lavender · Blue · Amber — <b>four dark themes</b>. PSRAM snapshots make menu ↔ radio transitions seamless and smooth.",
+      "idx.hi3.h3": "Practical DX tools",
+      "idx.hi3.p": "Weather 6 pages (sky strip · hourly · AQI), the Bands propagation board, the Where? DX map and the EiBi schedule. The <b>Layout editor (/ui)</b> even lets you design the screen yourself.",
+      "idx.gal.h2": "Screen gallery",
+      "idx.gal.p": "Host-rendered previews built from the firmware's exact 320×170 layouts, fonts and palettes, plus real UI captures. Click a card to view it larger.",
+      "idx.galnote": "Host-rendered previews — the exact 320×170 layouts, fonts and palettes, not camera shots. The Layout Editor and Weather 6 pages are captures of the real screens.",
+      "idx.more": "Show more · extra & advanced screens",
+      "idx.moreLinks": "Learn more — <a href=\"docs.html\">Docs &amp; editor</a> · <a href=\"docs.html#resources\">Lua API · licenses</a> · <a href=\"changelog.html\">Changelog</a>",
+      "idx.cta1.kicker": "01 · Install",
+      "idx.cta1.title": "Install",
+      "idx.cta1.text": "Flash straight from Chrome or Edge in the browser, or write the files yourself. v2.2.11 · DBFM v4.3.8.",
+      "idx.cta2.kicker": "02 · Backup",
+      "idx.cta2.title": "16 MB Backup",
+      "idx.cta2.text": "Writing at 0x0 replaces the bootloader. Back up the full 16 MB flash on the DBFM backup page first.",
+      "idx.cta3.kicker": "03 · Source",
+      "idx.cta3.text": "Source · releases · issues · CHANGELOG.md · v2/docs/lua-api.md · license notices.",
+      "idx.lb.aria": "Screen preview",
+      "idx.lb.close": "Close",
+      "g.main.title": "Main radio",
+      "g.main.sub": "Hero frequency · AFC pill · RDS / EiBi station line · RSSI, SNR and ruler",
+      "g.main.alt": "FoxClover main radio screen — 99.80 MHz FM stereo, NHK World Radio Japan 1/3, AFC pill, RSSI / SNR bars and frequency ruler",
+      "g.weather.title": "Weather NOW",
+      "g.weather.sub": "Sky strip · hourly 8 slots · fine dust AQI · wind · humidity",
+      "g.weather.alt": "FoxClover v2.2.11 Weather NOW screen — Korea, Seoul, CLEAR, -10°, hourly 8 slots, FINE DUST FAIR AQI 58, WIND 14 km/h NW, HUMIDITY 25%",
+      "g.wpages.title": "Weather 6 pages",
+      "g.wpages.sub": "NOW · 7-DAY · DETAILS · SUN & SPACE · HF BANDS NOW · LOCATIONS — all 6 pages at a glance",
+      "g.wpages.alt": "FoxClover v2.2.11 Weather 6 pages — grid of the NOW, 7-DAY, DETAILS, SUN & SPACE, HF BANDS NOW and LOCATIONS screens",
+      "g.editor.title": "Layout Editor",
+      "g.editor.sub": "320×170 canvas · 3 templates · 4 palettes · properties panel (browser UI capture)",
+      "g.editor.alt": "FoxClover v2.2.11 Layout Editor, real screen — 320×170 canvas, layer list, properties panel, template and palette buttons",
+      "g.editor.vtag": "Real editor UI",
+      "g.themes.title": "Theme picker",
+      "g.themes.sub": "2×2 visual cards, each previewed in its own palette",
+      "g.themes.alt": "FoxClover theme picker — 2×2 cards for Clover, Lavender, Blue and Amber, each drawn in its own palette",
+      "g.menu.title": "3×2 menu",
+      "g.menu.sub": "Radio · Tune · Audio · Display · Pro/RF · System — six big, friendly tiles",
+      "g.menu.alt": "FoxClover 3×2 Settings menu — six large tiles for Radio, Tune, Audio, Display, Pro/RF and System, each with a 24×24 icon",
+      "g.where.title": "Where? — DX map",
+      "g.where.sub": "See where the station broadcasts from on a world map — distance (km) and bearing",
+      "g.where.alt": "FoxClover Where? DX map — world map outline, grey line, great-circle arc and bearing to the EiBi transmitter, SFI 105 Kp 2.3",
+      "g.settings.title": "Submenu — Display",
+      "g.settings.sub": "Back · Brightness · Auto brightness · Theme — one setting per row",
+      "g.settings.alt": "FoxClover Settings submenu (Display) — rows for Back, Brightness 80%, Auto brightness and Theme Clover with their live values",
+      "g.about.title": "About",
+      "g.about.sub": "FoxClover emblem · VERSION 2.1.1 · BUILD 261229155625",
+      "g.about.alt": "FoxClover About screen — rounded badge, wave arcs, fox ears and four-leaf clover emblem, FoxClover wordmark",
+      "g.bc.title": "Bands — Broadcast (BEST / BAD)",
+      "g.bc.sub": "Today's shortwave broadcast bands at a glance — from BEST to BAD",
+      "g.bc.alt": "FoxClover Bands Broadcast (BC) screen — B26 WINTER, SFI 105, Kp 2, R0, DAY, GOOD, 9 BC meter bands rated BEST to BAD",
+      "g.ham.title": "Bands — Amateur (HAM)",
+      "g.ham.sub": "9 HAM bands, 80 m → 10 m · a safe Jump confirm that defaults to NO",
+      "g.ham.alt": "FoxClover Bands Amateur (HAM) screen — 9 HAM bands from 80m to 10m, 17m GOOD selected",
+      "g.quick.title": "Quick items",
+      "g.quick.sub": "Edit the long-press Quick List with switches only",
+      "g.quick.alt": "FoxClover Quick items editor — switch rows for Volume, Brightness, Band, Mode, Bandwidth and Step",
+      "g.i18n.title": "Languages — EN / KO / RU / DE / PT",
+      "g.i18n.sub": "English, Korean, Russian, German and Portuguese built in · anti-aliased wide glyphs",
+      "g.i18n.alt": "FoxClover language sample — the same words in English, Korean and Russian, drawn with anti-aliased fonts",
+      "g.splash.title": "Splash — 60 fps",
+      "g.splash.sub": "Clover-Fox boot splash, 1.62 s (optimised in v2.2.9, GIF)",
+      "g.splash.alt": "FoxClover boot splash animation — the four-leaf clover and fox ears bloom into the FoxClover wordmark",
+      "g.wipe.title": "Splash — colour wipe",
+      "g.wipe.sub": "Left-to-right colour wipe, no loading bar",
+      "g.wipe.alt": "FoxClover splash — left-to-right colour wipe of the FoxClover wordmark, no loading bar",
+      "ins.title": "Install — FoxClover",
+      "ins.desc": "FoxClover 2.2.11 install — Web Serial flashing from Chrome or Edge, full 16 MB backup, foxclover.bin / foxclover-merged.bin downloads with SHA-256, and esptool.py commands.",
+      "ins.h1": "Install right now.",
+      "ins.lede": "Uses the ESP32-S3 ROM bootloader. You need a USB data cable and Chrome or Edge over HTTPS. Before installing, we recommend a <strong>full 16 MB backup</strong>.",
+      "ins.card1.h3": "Flash from the browser",
+      "ins.card1.p": "Connect the radio over USB and press the button: the bootloader switches to download mode automatically and writes FoxClover 2.2.11 together with the DBFM v4.3.8 recovery image.",
+      "ins.card1.btn": "Flash FoxClover",
+      "ins.card1.unsupported": "Open this page in Chrome or Edge over HTTPS.",
+      "ins.card1.notallowed": "Web Serial is not available in this browser.",
+      "ins.card1.hint": "Chrome / Edge · HTTPS only · Web Serial · BM v4 + DBFM recovery 4.3.8",
+      "ins.card1.backup": "16 MB Backup",
+      "ins.parts.aria": "Partition addresses written",
+      "ins.warn.strong": "Full 16 MB backup recommended",
+      "ins.warn.text": "Writing at 0x000000 replaces the bootloader area. Back up the whole 16 MB flash with <code>read_flash 0x0 0x1000000</code> before installing; the command is in the downloads section below.",
+      "ins.warn.link": "Open DBFM Backup Page ↗",
+      "ins.card2.h3": "Good to know",
+      "ins.info.name": "Name",
+      "ins.info.nameText": "The BLE advertising name and the Wi-Fi AP SSID are both <code>FoxClover</code> now (previously <code>MINI-radio</code>).",
+      "ins.info.ui": "The built-in Web UI is one five-tab SPA in the FoxClover dark theme — <code>Radio · Presets · Add-ons · Files · System</code>. <code>/</code> · <code>/app</code> · <code>/radio</code> all serve the same screen.",
+      "ins.info.custom": "On the <code>Custom Layout</code> bar below the Theme screen, pick a <code>*.layout</code> from <code>/flash/ui</code> to apply it right away.",
+      "ins.info.editor": "The radio Web UI at <code>/ui</code> has a local editor (System → UI Editor). You can also build a <code>.layout</code> in the <a href=\"editor/\">web editor</a>, which needs no direct radio connection, and upload it under <code>Files</code>.",
+      "ins.info.safety": "Safety",
+      "ins.info.safetyText": "No eFuse, Secure Boot or Flash Encryption is used.",
+      "ins.info.betaLabel": "Beta extras",
+      "ins.info.beta": "Language packs (<code>/flash/lang/*.lua</code>) and Lua add-ons (<code>/flash/addons/*.lua</code>) are still <strong>Beta</strong>. The Lua API and add-on guides in <a href=\"docs.html\">Docs</a> explain how to write your own.",
+      "ins.info.prevLabel": "Earlier line",
+      "ins.info.prev": "The earlier miniradio line (v1.2.33) is preserved untouched on the <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> branch.",
+      "ins.step01.b": "01 / Connect",
+      "ins.step01.h3": "Plug in over USB",
+      "ins.step01.p": "Connect the radio to your computer with a USB data cable.",
+      "ins.step02.b": "02 / Install",
+      "ins.step02.h3": "Flash from the browser",
+      "ins.step02.p": "Open this page in Chrome or Edge over HTTPS and press the install button. Backing up the 16 MB flash first keeps you safe.",
+      "ins.step03.b": "03 / Verify",
+      "ins.step03.h3": "Boot and check the checksum",
+      "ins.step03.p": "After reboot, check that the splash shows FoxClover. If you wrote the files yourself, compare the SHA-256.",
+      "ins.dl.h2": "Download the files directly",
+      "ins.dl.p": "Use these to flash over USB yourself or to verify checksums. The full list is in <a href=\"download/sha256sums.txt\" download>sha256sums.txt</a>.",
+      "ins.bin.meta": "App partition only · 0x10000 (app0 / ota_0) · 2,772,384 B",
+      "ins.bin.p": "Replaces the app partition only. The partition table, bootloader and DBFM recovery image stay as they are. FoxClover 2.2.11 · BUILD 270101125809.",
+      "ins.bin.btn": "Download foxclover.bin",
+      "ins.merged.meta": "One-click full image · 0x0 · 2,837,920 B",
+      "ins.merged.p": "A standalone image combining the bootloader, partition table, OTA data and app. Write it at 0x0 in one go. We recommend backing up the full 16 MB flash first.",
+      "ins.merged.btn": "Download foxclover-merged.bin",
+      "ins.copy": "Copy",
+      "ins.copied": "Copied",
+      "ins.copyFailed": "Failed",
+      "ins.pkg.h3": "DBFM v4.3.8 files written alongside the browser install",
+      "ins.pkg.note": "SHA-256 for every file is in <a href=\"download/sha256sums.txt\" download>download/sha256sums.txt</a> · DBFM comes from the <a href=\"https://github.com/GNBD/ats-mini-dualboot/releases/tag/v4.3.8-dualboot\" target=\"_blank\" rel=\"noopener\">GNBD/ats-mini-dualboot v4.3.8-dualboot</a> release.",
+      "ins.cmd.copy": "Copy commands",
+      "ins.cmd.c1": "# 1) Full 16 MB backup first (writing 0x0 replaces the bootloader area)",
+      "ins.cmd.c2": "# 2) One-click full image (bootloader + partition + OTA data + app)",
+      "ins.cmd.c3": "# 3) App partition only (app0 / ota_0)",
+      "doc.title": "Docs — FoxClover",
+      "doc.desc": "FoxClover docs hub — layout editor (local /ui · web /editor/), Lua API reference, add-on and language pack guides, licenses and data sources, and the earlier miniradio line.",
+      "doc.h1": "Docs.",
+      "doc.lede": "Everything in one place: the layout editor guide, the Lua API, licenses and data sources, and the earlier line.",
+      "doc.ed.h2": "Layout editor",
+      "doc.ed.p": "From FoxClover 2.2.11 the <b>radio itself serves a layout editor at <code>/ui</code></b>. The local editor (<code>/ui</code>) and the web editor (<code>/editor/</code>) are two ways to open the <b>same single 38 KB HTML page</b>. Drag widgets onto the live 320×170 canvas and style them with 3 templates, 4 palettes (Clover / Lavender / Blue / Amber) and colour pickers.",
+      "doc.ed.step1": "Open the editor and pick a template and palette",
+      "doc.ed.step2": "Drag widgets to place them, resize and edit properties",
+      "doc.ed.step3": "<code>Save + apply to device</code> or export a <code>.layout</code> → upload it in <code>Files</code>",
+      "doc.ed.btn": "Open Web Editor",
+      "doc.way1.h3": "Local <code>/ui</code> — save straight to the radio",
+      "doc.way1.p": "Open <code>http://&lt;radio IP&gt;/ui</code> or <code>System → UI Editor</code> in the radio Web UI. Connected directly to the radio over Wi-Fi, <b>Save + apply to device</b> stores the layout through <code>/api/ui/*</code> and the screen changes on the spot. <b>Reset to default</b> returns to the built-in Clover UI.",
+      "doc.way2.h3": "Web <code>/editor/</code> — export a <code>.layout</code>",
+      "doc.way2.p": "Open <code>https://gnbd.github.io/FoxClover/editor/</code>. It never connects to the radio directly and works only by exporting a <code>.layout</code> file (browsers block HTTP <code>/api/ui</code> requests from an HTTPS page). When you are done, export the <code>.layout</code>, upload it under <code>Files</code> (<code>/flash/ui/*.layout</code>) and pick it on the radio under <code>Display → Theme → Custom Layout</code>.",
+      "doc.res.h2": "More resources",
+      "doc.res.p": "Direct links to the docs and license notices in the source repository.",
+      "doc.r1.t": "Lua API reference",
+      "doc.r1.p": "The full <code>mr.*</code> API spec for add-ons and language packs, with examples and changes as of v2.2.11.",
+      "doc.r2.t": "Add-on guide",
+      "doc.r2.p": "Practical rules and six examples for rock-solid Lua add-ons (Beta).",
+      "doc.r3.t": "Language pack guide",
+      "doc.r3.p": "How to write your own language pack (<code>/flash/lang/*.lua</code>) beyond the five built-in languages (EN · KO · RU · DE · PT) (Beta).",
+      "doc.r4.t": "Third-party notices · licenses",
+      "doc.r4.p": "The full MIT license text, fonts and data sources — Open-Meteo (CC BY 4.0), NOAA SWPC, EiBi, ESP Web Tools (Apache-2.0) and more.",
+      "doc.r5.t": "Earlier miniradio line",
+      "doc.r5.p": "The <code>miniradio-last</code> branch, where the source and history of the earlier <code>miniradio</code> line (v1.2.33, decoders included) are preserved untouched.",
+      "doc.r6.t": "GitHub Releases",
+      "doc.r6.p": "Published releases, older version files and the DBFM and firmware builds.",
+      "doc.r7.t": "GitHub Issues",
+      "doc.r7.p": "The place to report bugs and leave ideas or feedback.",
+      "doc.r8.t": "Changelog",
+      "doc.r8.p": "Highlights from v2.2.0 to v2.2.11. Full release notes live in <code>CHANGELOG.md</code>.",
+      "doc.old.summary": "Earlier material · v0.1 editor docs and old version notice",
+      "doc.old.p1": "<a href=\"editor-docs.html\">UI Editor Docs (v0.1.0 Beta)</a> — the original editor documentation. It covers the layout file format, modules, primitives, bindings and theme integration, plus chapters on writing language packs (.lua) and add-ons (.lua). For the latest API, use the <a href=\"https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md\" target=\"_blank\" rel=\"noopener\">Lua API reference</a> above.",
+      "doc.old.p2": "<a href=\"old.html\">Old version notice</a> — a guide to the 1.x firmware files, with links to the earlier <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> branch and Releases.",
+      "doc.about.h2": "About FoxClover",
+      "doc.about.p1": "FoxClover began as an attempt to squeeze every digital text decoder — CW, RTTY, PSK31, SSTV, FT8 and friends — into one firmware. On a tiny 320×170 pocket radio the result was messy and half-baked, so we chose to let go rather than ship decoders that almost work.",
+      "doc.about.p2": "Today it focuses on what actually matters when you listen — <b>pure listening, crisp reception, eye-friendly dark themes, fast buttery transitions, and practical DX tools that fit a tiny screen.</b>",
+      "doc.about.p3": "Nothing was thrown away. The earlier miniradio line (v1.2.33, decoders included) is preserved untouched on the <a href=\"https://github.com/GNBD/FoxClover/tree/miniradio-last\" target=\"_blank\" rel=\"noopener\">miniradio-last</a> branch, and its v1.2.33 release stays exactly as it was.",
+      "cl.title": "Changelog — FoxClover",
+      "cl.desc": "FoxClover changelog — highlights from v2.2.11 down to v2.2.0. Full notes for every release live in CHANGELOG.md.",
+      "cl.h1": "Changelog.",
+      "cl.lede": "Highlights from v2.2.11 down to v2.2.0. Full notes for every release are in <a href=\"https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md\" target=\"_blank\" rel=\"noopener\">CHANGELOG.md</a> and on <a href=\"https://github.com/GNBD/FoxClover/releases\" target=\"_blank\" rel=\"noopener\">GitHub Releases</a>.",
+      "cl.note": "Latest release v2.2.11 · BUILD 270101125809 · DBFM v4.3.8 — install and downloads are on the <a href=\"install.html\">Install page</a>.",
+      "cl.v2211.t": "What's new in FoxClover 2.2.11",
+      "cl.v2211.b1.t": "Weather hotfixes",
+      "cl.v2211.b1.d": "Fixed the sky strip showing swapped colours (swap565), the sun and moon overlapping the temperature text, the LOADING screen layout, and the spacing between the top-bar clock and page indicator. The fine dust grade now follows the same bands as US AQI (58 → Fair), and old caches refresh automatically.",
+      "cl.v2211.b2.t": "Weather URL buffer fix",
+      "cl.v2211.b2.d": "The Open-Meteo forecast URL (523 B) was truncated in a 340 B buffer, so every request failed. It now refreshes properly — hourly, sunrise and sunset included — instead of staying on the cache.",
+      "cl.v2211.b3.t": "Weather TX buffer · Wi-Fi first",
+      "cl.v2211.b3.d": "The default HTTP TX buffer (512 B) was the same size as the first line of the forecast request (512 B), so the request failed before it went out (TX is now 2048 B). When Wi-Fi is up, a direct connection is always tried before the app bridge, and the bridge is only used for short URLs that fit on one line. The cache badge now shows the failure reason (for example CACHED (tls/conn)).",
+      "cl.v2211.b4.t": "Local editor (/ui)",
+      "cl.v2211.b4.d": "The radio now serves its own layout editor. Drag and place widgets on the live 320×170 canvas, style them with 3 templates, 4 palettes and colour pickers, then save and apply on the spot. The JSON /api/ui API was tidied up for the new version.",
+      "cl.v2211.b5.t": "Remote volume pill flicker fix",
+      "cl.v2211.b5.d": "Fixed the top pill flickering over the status chips when the volume was changed from the web UI or BLE.",
+      "cl.v2210.t": "What's new in FoxClover 2.2.10",
+      "cl.v2210.b1.t": "Weather 6 pages",
+      "cl.v2210.b1.d": "NOW (animated sky strip) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. Colours follow all four themes, with US AQI, sunrise/sunset, visibility and more.",
+      "cl.v2210.b2.t": "Tiny Korean · multilingual fonts",
+      "cl.v2210.b2.d": "Added 2,350 Korean syllables at 10×10 based on Galmuri9, plus a 16×16 table of 4,565 Japanese and Chinese glyphs.",
+      "cl.v2210.b3.t": "New Lua APIs · error screen · hidden menu",
+      "cl.v2210.b3.d": "<code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, a theme-aware error screen, and a hidden diagnostics menu behind 7 quick presses on About.",
+      "cl.v2210.b4.t": "Web weather location settings · remote pill",
+      "cl.v2210.b4.d": "Manage the weather location from the web Settings, and volume or brightness changes from the web show on the radio screen right away.",
+      "cl.v229.t": "What's new in FoxClover 2.2.9",
+      "cl.v229.b1.t": "Smoother UI motion",
+      "cl.v229.b1.d": "Menu transition slides are now time-based: 11 slots of 17 ms (187 ms in total) on an ease-out cubic curve, so the motion never stretches even when frames are skipped. With Animations off, transitions stay instant as before.",
+      "cl.v229.b2.t": "RSSI/SNR meter damping",
+      "cl.v229.b2.d": "The signal bars glide smoothly between samples, and snap straight to the target when the band, frequency or mode changes, so tuning stays snappy.",
+      "cl.v228.t": "What's new in FoxClover 2.2.8",
+      "cl.v228.b1.t": "Splash at 60 fps",
+      "cl.v228.b1.d": "The Clover-Fox boot splash is now optimised for 60 fps. Same picture, same 1.62 s, smoother.",
+      "cl.v228.b2.t": "Radio arcs fade out",
+      "cl.v228.b2.d": "Both the inner and outer radio-wave arcs now fade out completely, leaving only the emblem and wordmark cleanly on the final frame.",
+      "cl.v227.t": "What's new in FoxClover 2.2.7",
+      "cl.v227.b1.t": "DBFM chain-boot hotfix",
+      "cl.v227.b1.d": "The Clover-Fox splash now appears on DBFM chain boots too. Internal firmware restarts are told apart with a one-shot skip token.",
+      "cl.v226.t": "What's new in FoxClover 2.2.6",
+      "cl.v226.b1.t": "Clover-Fox splash",
+      "cl.v226.b1.d": "A ~1.6 s animated splash now plays on a normal cold boot. The blooming four-leaf clover and rising fox ears are drawn with pure math.",
+      "cl.v226.b2.t": "Weather LOCATIONS fix",
+      "cl.v226.b2.d": "Fixed the encoder getting stuck on the locations page with no way out.",
+      "cl.v226.b3.t": "Web Login hint",
+      "cl.v226.b3.d": "Added the default account hint to the System tab.",
+      "cl.v225.t": "What's new in FoxClover 2.2.5",
+      "cl.v225.b1.t": "Per-add-on storage",
+      "cl.v225.b1.d": "<code>mr.store_get()</code> · <code>mr.store_set()</code> give each add-on an isolated store: 4096 B per add-on, written to flash once on exit.",
+      "cl.v225.b2.t": "Weather 4 pages · IP auto location",
+      "cl.v225.b2.d": "Reorganised into 4 pages: <code>NOW · 7-DAY · SPACE / DX · LOCATIONS</code>. When the location is empty or <code>AUTO</code>, it is detected automatically from the IP address.",
+      "cl.v225.b3.t": "Where? redesign",
+      "cl.v225.b3.d": "A full-width map with a 2-row info bar — station name, distance and bearing, from receiver to transmitter at a glance.",
+      "cl.v225.b4.t": "Error screen · display queue",
+      "cl.v225.b4.d": "Add-on errors now open a full-screen page that closes only on a button press. The display command queue grew to 2048, with a synchronous <code>mr.flush(true)</code> and <code>mr.disp_dropped()</code>.",
+      "cl.v225.b5.t": "Quick Seek · web band chips",
+      "cl.v225.b5.d": "Added a Seek item to the Quick menu and 14 band chip buttons to the Radio tab of the web UI.",
+      "cl.v224.t": "What's new in FoxClover 2.2.4",
+      "cl.v224.b1.t": "Add-on Wi-Fi wait fix",
+      "cl.v224.b1.d": "Get Add-ons and <code>-- @wifi</code> add-ons now wait for the real STA connection state, fixing the timeouts right after connecting.",
+      "cl.v224.b2.t": "Trust hardening",
+      "cl.v224.b2.d": "A user-edited copy of a built-in add-on is no longer auto-trusted on upgrade.",
+      "cl.v223.t": "What's new in FoxClover 2.2.3",
+      "cl.v223.b1.t": "6 built-in Fox add-ons",
+      "cl.v223.b1.d": "Morse, Clover Catch, Breaker, Snake, Weather DX and Spectrum are installed on first boot.",
+      "cl.v223.b2.t": "Get Add-ons",
+      "cl.v223.b2.d": "Pick and install from the official add-on catalog. Each download is verified for size and SHA-256 and is never run automatically.",
+      "cl.v223.b3.t": "Add-on stability audit",
+      "cl.v223.b3.d": "Tidied the PSRAM buffer release paths and the <code>mr.exit()</code> behaviour.",
+      "cl.v222.t": "What's new in FoxClover 2.2.2",
+      "cl.v222.b1.t": "Add-on SAVE fix · 7 new Lua APIs",
+      "cl.v222.b1.d": "<code>scroll_rect</code> · <code>text_w</code> · <code>get_lang</code> · <code>get_band_range</code> · <code>get_location</code> · <code>get_solar</code> · experimental <code>adc_sample</code> (Root).",
+      "cl.v222.b2.t": "5 built-in languages",
+      "cl.v222.b2.d": "English · Korean · Русский · Deutsch · Português built in, with PT/BR flags added.",
+      "cl.v221.t": "What's new in FoxClover 2.2.1",
+      "cl.v221.b1.t": "All-in-one Web UI",
+      "cl.v221.b1.d": "<code>/</code> · <code>/app</code> · <code>/radio</code> are now one FoxClover dark SPA — five tabs (<code>Radio · Presets · Add-ons · Files · System</code>), preset renaming through the new <code>/api/presets</code>, and two-line filenames under <code>Files</code> on a 390 px mobile screen. Dropping the old hub and duplicate pages freed 11,088 B more app0 than 2.2.0 (1,302,448 B).",
+      "cl.v221.b2.t": "Sleep timer",
+      "cl.v221.b2.d": "The sleep timer now fires only once. <code>Display → Sleep timer</code> (0–100 min) is no longer reset by volume, tuning or saving, and does not re-arm after waking from deep sleep.",
+      "cl.v221.b3.t": "Live RSQ",
+      "cl.v221.b3.d": "For add-ons, <code>mr.read_rsq()</code> · <code>mr.get_rssi()</code> · <code>mr.get_snr()</code> return live RSSI/SNR read straight from the chip. Also new: <code>mr.get_eibi()</code> (station info) and <code>mr.get_time()</code> (time).",
+      "cl.v221.b4.t": "Splash top bar",
+      "cl.v221.b4.d": "The top bar and <code>SLEEP</code> badge are no longer drawn during the splash, removing flicker and overlap.",
+      "cl.v221.b5.t": "Mute restore",
+      "cl.v221.b5.d": "Leaving an add-on now restores only the mute state precisely (<code>mr.get_mute()</code> polarity fixed), and a 250 ms input lock stops the exit press from firing twice on the radio screen.",
+      "cl.v220.t": "What's new in FoxClover 2.2.0",
+      "cl.v220.b1.t": "Custom Layout",
+      "cl.v220.b1.d": "Pick a <code>/flash/ui/*.layout</code> on the <code>Custom Layout</code> bar below the Theme screen to apply it right away. When empty it shows “No .layout in /ui”.",
+      "cl.v220.b2.t": "Web UI refresh",
+      "cl.v220.b2.d": "A <code>/radio</code> screen unified in the FoxClover dark theme — Radio · Status · Add-ons · Files tabs, RSSI/SNR gradient bars, and memory used / total.",
+      "cl.v220.b3.t": "Local editor (/ui) returns",
+      "cl.v220.b3.d": "In 2.2.0 the layout editor was moved out to the server's <code>/editor/</code>, but from 2.2.11 a lightweight layout editor — a single 38 KB HTML page — is back at <code>/ui</code> (<code>System → UI Editor</code>). Place widgets on the 320×170 canvas and press <b>Save + apply to device</b> to save and apply over Wi-Fi right away; in the web editor (<code>/editor/</code>) you can export a <code>.layout</code> file and upload it under <code>Files</code>.",
+      "cl.v220.b4.t": "Add-on Wi-Fi",
+      "cl.v220.b4.d": "Fixed reconnection for <code>-- @wifi</code> · <code>mr.wifi_on()</code> add-ons and redirect handling in <code>http_get()</code>.",
+      "cl.v220.b5.t": "NVS import",
+      "cl.v220.b5.d": "During first-time setup you can import the previous <code>miniradio</code> settings into FoxClover (the original values stay untouched).",
+      "cl.v220.b6.t": "Display fixes",
+      "cl.v220.b6.d": "Flag emblem position, consistent memory readout on About, refreshed Where? transmitter table of 140 sites, and the splash top-bar flicker fix.",
+    }
+  };
+
+  var current = 'ko';
+
+  function has(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function normalize(value) {
+    var v = String(value == null ? '' : value).trim().toLowerCase();
+    if (v.indexOf('ko') === 0) return 'ko';
+    if (v.indexOf('en') === 0) return 'en';
+    return null;
+  }
+
+  function readQuery() {
+    var m = /[?&]lang=([^&#]*)/.exec(window.location.search || '');
+    if (!m) return null;
+    try {
+      return normalize(decodeURIComponent(m[1].replace(/\+/g, ' ')));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readStored() {
+    try {
+      return normalize(window.localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function store(lang) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, lang);
+    } catch (e) {}
+  }
+
+  function detect() {
+    var q = readQuery();
+    if (q) {
+      store(q);
+      return q;
+    }
+    var saved = readStored();
+    if (saved) return saved;
+    return normalize(navigator.language || '') === 'ko' ? 'ko' : 'en';
+  }
+
+  function t(key) {
+    if (has(STR[current], key)) return STR[current][key];
+    if (has(STR.ko, key)) return STR.ko[key];
+    return key;
+  }
+
+  function apply(lang) {
+    current = lang === 'en' ? 'en' : 'ko';
+    document.documentElement.setAttribute('lang', current);
+    var i, j, nodes, parts, spec;
+    nodes = document.querySelectorAll('[data-i18n]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-html]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].innerHTML = t(nodes[i].getAttribute('data-i18n-html'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-attrs]');
+    for (i = 0; i < nodes.length; i++) {
+      spec = nodes[i].getAttribute('data-i18n-attrs').split(',');
+      for (j = 0; j < spec.length; j++) {
+        parts = spec[j].split(':');
+        if (parts.length === 2) {
+          nodes[i].setAttribute(parts[0].replace(/^\s+|\s+$/g, ''), t(parts[1].replace(/^\s+|\s+$/g, '')));
+        }
+      }
+    }
+    nodes = document.querySelectorAll('.lang-switch button[data-lang]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-pressed', nodes[i].getAttribute('data-lang') === current ? 'true' : 'false');
+    }
+  }
+
+  function syncUrl(lang) {
+    // keep an explicit ?lang= link shareable: a click on the toggle rewrites it
+    try {
+      if (!/[?&]lang=/.test(window.location.search || '')) return;
+      var url = new URL(window.location.href);
+      url.searchParams.set('lang', lang);
+      window.history.replaceState(null, '', url.toString());
+    } catch (e) {}
+  }
+
+  function setLang(lang) {
+    var next = lang === 'en' ? 'en' : 'ko';
+    store(next);
+    syncUrl(next);
+    apply(next);
+  }
+
+  function init() {
+    var btns = document.querySelectorAll('.lang-switch button[data-lang]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function () {
+        setLang(this.getAttribute('data-lang'));
+      });
+    }
+    apply(detect());
+  }
+
+  window.FoxCloverI18n = {
+    t: t,
+    getLang: function () { return current; },
+    setLang: setLang,
+    has: function (key) { return has(STR.ko, key) && has(STR.en, key); }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

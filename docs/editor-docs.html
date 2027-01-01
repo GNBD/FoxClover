@@ -1532,8 +1532,8 @@ end</pre>
   <table>
     <thead><tr><th>항목 / Item</th><th>실제 값 / Value</th><th>비고 / Note</th></tr></thead>
     <tbody>
-      <tr><td>스크립트 파일 / Script file</td><td><b>최대 128 KiB</b></td><td>더 크면 Files에서 실행되지 않아요 / Larger files will not run from Files</td></tr>
-      <tr><td>Lua 메모리 풀 / Lua heap</td><td><b>1 MiB</b> (PSRAM)</td><td>스크립트가 만드는 표·문자열 전부 포함. 넘으면 <code>E_MEM</code> / Tables and strings included; over → <code>E_MEM</code></td></tr>
+      <tr><td>스크립트 파일 / Script file</td><td><b>최대 512 KiB</b></td><td>더 크면 Files에서 실행되지 않아요 / Larger files will not run from Files</td></tr>
+      <tr><td>Lua 메모리 풀 / Lua heap</td><td><b>2 MiB</b> (PSRAM)</td><td>스크립트가 만드는 표·문자열 전부 포함. 넘으면 <code>E_MEM</code> / Tables and strings included; over → <code>E_MEM</code></td></tr>
       <tr><td>명령 예산 / Instruction budget</td><td>8,000,000틱</td><td>20,000 명령마다 1틱 = 약 1,600억 명령. 넘으면 <code>E_BUDGET</code> 오류 창 / 1 tick per 20,000 instructions</td></tr>
       <tr><td>애드온 태스크 스택 / Task stack</td><td>16 KiB</td><td>내부 RAM. 부족하면 12 → 10 KiB로 한 번씩 줄여 시도 / internal RAM; falls back to 12 → 10 KiB</td></tr>
       <tr><td><code>http_get</code> 본문 / body</td><td>최대 16,384 B</td><td>기본 4096 / default 4096</td></tr>
@@ -1543,8 +1543,8 @@ end</pre>
     </tbody>
   </table>
   <div class="tip">
-    <span class="ko"><b>권장:</b> 스크립트는 <b>약 8~16 KB 이하</b>(상한은 128 KiB), 한 번에 그리는 양도 작게 유지하세요. 큰 표나 긴 문자열을 통째로 넣지 말고 필요한 만큼만 만들어 쓰면 1 MiB 안에서 넉넉해요.</span>
-    <span class="en"><b>Recommended:</b> keep scripts <b>under about 8–16 KB</b> (hard limit 128 KiB) and draw modestly per frame. Build tables and strings only as needed so the 512 KiB heap stays comfortable.</span>
+    <span class="ko"><b>권장:</b> 스크립트는 <b>약 8~16 KB 이하</b>(상한은 512 KiB), 한 번에 그리는 양도 작게 유지하세요. 큰 표나 긴 문자열을 통째로 넣지 말고 필요한 만큼만 만들어 쓰면 2 MiB 안에서 넉넉해요.</span>
+    <span class="en"><b>Recommended:</b> keep scripts <b>under about 8–16 KB</b> (hard limit 512 KiB) and draw modestly per frame. Build tables and strings only as needed so the 2 MiB heap stays comfortable.</span>
   </div>
 
   <h3><span class="ko">22-6. 주의사항</span><span class="en">22-6. Things to watch out for</span></h3>
@@ -1554,7 +1554,7 @@ end</pre>
       <li><b>무한 루프 금지:</b> 반복문 안에 매번 <code>mr.sleep(20)</code> 이상을 넣고 <code>mr.poll_input()</code>으로 입력을 확인하세요. 쉬지 않는 바쁜 루프는 화면과 입력이 멈춘 것처럼 보이고, 명령 예산(<code>E_BUDGET</code>)에 걸리면 오류 창이 뜬 뒤 라디오로 돌아가요.</li>
       <li><b>길게 누르기는 종료 키:</b> 언제나 애드온을 닫는 예약 키예요. 애드온 안에서 다른 용도로 쓸 수 없어요. (키보드 <code>mr.input_text()</code>가 떠 있을 때는 그 키보드를 먼저 취소해요.)</li>
       <li><b>보안 샌드박스:</b> 쓸 수 있는 표준 라이브러리는 <code>base</code>·<code>table</code>·<code>string</code>·<code>math</code>·<code>utf8</code>뿐이에요. <code>io</code>·<code>os</code>·<code>package</code>·<code>debug</code>·<code>coroutine</code>은 열려 있지 않고, 파일은 <code>mr.fs_*</code>로 <b>읽기만</b> 됩니다. eFuse·Secure Boot·Flash Encryption을 건드리는 API는 아예 없어요.</li>
-      <li><b>큰 이미지·데이터 피하기:</b> 스크립트 128 KiB, Lua 메모리 1 MiB, 화면 320×170이 상한이에요. 픽셀 이미지를 표로 넣기보다 <code>mr.rect</code>·<code>mr.text</code>·<code>mr.line</code> 같은 도형으로 그리세요.</li>
+      <li><b>큰 이미지·데이터 피하기:</b> 스크립트 512 KiB, Lua 메모리 2 MiB, 화면 320×170이 상한이에요. 픽셀 이미지를 표로 넣기보다 <code>mr.rect</code>·<code>mr.text</code>·<code>mr.line</code> 같은 도형으로 그리세요.</li>
       <li><b>수학 함수 주의:</b> Lua 5.4.7(<code>LUA_32BITS=1</code>)이라 <code>math.atan2</code>가 없어요. 두 인자 <code>math.atan(y, x)</code>를 쓰세요. <code>pow</code>·<code>cosh</code>·<code>sinh</code>·<code>tanh</code>도 없습니다. 애드온 상태 저장은 <code>mr.store_get()</code> · <code>mr.store_set()</code>(애드온별 격리, 4096 B)을 쓰세요.</li>
       <li><b>권한:</b> Root를 켜면 [Root] 함수가 열리고 <code>/flash</code> 전체를 읽을 수 있어요. 공유할 애드온은 Root를 끈 상태에서도 돌도록 짜는 걸 권장해요.</li>
     </ul>
@@ -1565,7 +1565,7 @@ end</pre>
       <li><b>No busy loops:</b> put at least <code>mr.sleep(20)</code> inside every loop and check <code>mr.poll_input()</code>. A loop without sleep makes the screen and input look frozen, and hitting the instruction budget (<code>E_BUDGET</code>) shows the error screen and returns to the radio.</li>
       <li><b>Long press is reserved:</b> a long press always closes the add-on and cannot be reused inside it. (While the <code>mr.input_text()</code> keyboard is open it cancels the keyboard first.)</li>
       <li><b>Sandbox:</b> the only standard libraries are <code>base</code>, <code>table</code>, <code>string</code>, <code>math</code> and <code>utf8</code>. <code>io</code>, <code>os</code>, <code>package</code>, <code>debug</code> and <code>coroutine</code> are not open, and files are <b>read-only</b> through <code>mr.fs_*</code>. No API touches eFuse, Secure Boot or Flash Encryption.</li>
-      <li><b>Avoid big images and data:</b> limits are a 128 KiB script, a 1 MiB Lua heap and a 320×170 screen. Draw with <code>mr.rect</code>, <code>mr.text</code> and <code>mr.line</code> rather than embedding a pixel image table.</li>
+      <li><b>Avoid big images and data:</b> limits are a 512 KiB script, a 2 MiB Lua heap and a 320×170 screen. Draw with <code>mr.rect</code>, <code>mr.text</code> and <code>mr.line</code> rather than embedding a pixel image table.</li>
       <li><b>Math note:</b> Lua 5.4.7 (<code>LUA_32BITS=1</code>) has no <code>math.atan2</code> — use two-argument <code>math.atan(y, x)</code>. <code>pow</code>/<code>cosh</code>/<code>sinh</code>/<code>tanh</code> are also absent. Persist add-on state with <code>mr.store_get()</code> / <code>mr.store_set()</code> (per-add-on, 4096 B).</li>
       <li><b>Permissions:</b> Root opens the [Root] functions and reading all of <code>/flash</code>. It is good practice to write shared add-ons so they work with Root off.</li>
     </ul>

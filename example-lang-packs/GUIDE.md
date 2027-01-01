@@ -1,5 +1,7 @@
 # FoxClover Language Pack Guide (v2.2.2)
 
+[한국어](GUIDE.ko.md) · English
+
 FoxClover 2.2.2 ships **five built-in languages** — English (`en`), 한국어 (`ko`),
 Русский (`ru`), Deutsch (`de`) and Português (`pt`) — and can load additional
 data-only Lua packs from **`/flash/lang/<code>.lua`**. This folder holds the
@@ -99,7 +101,7 @@ AA font and show as hollow boxes.
 
 ## Reference
 
-- API and add-on documentation: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
+- API and add-on documentation: [`v2/docs/lua-api.en.md`](../v2/docs/lua-api.en.md) (한국어: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md))
 - Source of built-in tables: `v2/main/lang.c` (`KR[]`, `RU[]`, `DE[]`, `PT[]`)
 - Built-in pack names and flags: `scan_packs()` in `v2/main/lang.c`
 - Flag renderer: `v2/main/ui/ui_flags.h`, `v2/main/ui/ui_lang.c`

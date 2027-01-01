@@ -93,7 +93,7 @@ end
      아래의 `index.json` 과 검증된 `<파일명>.lua` 뿐이다. 리다이렉트도 같은
      경로 안일 때만 따라간다.
    - TLS 는 ESP-IDF 인증서 번들(`esp_crt_bundle_attach`)로 검증한다.
-   - 크기 상한: 카탈로그 32 KiB, 스크립트 128 KiB (`ADDON_SCRIPT_MAX`).
+   - 크기 상한: 카탈로그 32 KiB, 스크립트 512 KiB (`ADDON_SCRIPT_MAX`).
    - `index.json` 의 `sha256` 을 mbedTLS SHA-256 으로 대조해 다르면 버린다.
    - 일치할 때만 임시 파일 → rename 으로 `/flash/addons/<파일명>` 에 설치하고
      그 CRC 를 `.trust` 에 등록한다. **다운로드 직후 자동 실행하지 않는다.**
@@ -356,7 +356,7 @@ local r = x * x                  -- 또는 x ^ 2
 | 함수 | 설명 |
 |---|---|
 | `mr.fs_list([dir])` | `{{name=, size=, dir=, lua=}, ...}` (기본 `addons`) |
-| `mr.fs_read(path)` | 문자열 (최대 128 KiB), 실패하면 `nil, "read failed"` |
+| `mr.fs_read(path)` | 문자열 (최대 512 KiB), 실패하면 `nil, "read failed"` |
 | `mr.fs_size(path)` | 바이트, 없으면 −1 |
 | `mr.fs_write(path, data[, append])` | 항상 `nil, "read-only add-on"` |
 | `mr.fs_append(path, data)` | 위와 같음 |
@@ -686,7 +686,7 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
 | `POST /api/files/copy?src=/flash/a.txt&dst=/flash/sub` | 폴더로 복사 |
 | `POST /api/files/move?src=/flash/a.txt&dst=/flash/sub` | 폴더로 이동/이름 변경 |
 | `GET /api/addons` | `/flash/addons` 의 `.lua` 목록 (`file`, `name`, `trusted`) |
-| `POST /api/addons/upload?name=x.lua` | 애드온 업로드 (최대 128 KiB) |
+| `POST /api/addons/upload?name=x.lua` | 애드온 업로드 (최대 512 KiB) |
 | `POST /api/addons/run?file=x.lua` | 실행 (메인 루프에 요청만 넣고 바로 응답) |
 | `POST /api/addons/delete?file=x.lua` | 삭제 |
 

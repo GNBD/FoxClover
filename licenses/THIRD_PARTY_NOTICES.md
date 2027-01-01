@@ -91,3 +91,9 @@ MP3 decoder in `v2/components/minimp3` (https://github.com/lieff/minimp3). See `
 - Source: https://github.com/esphome/esp-web-tools
 - Full text: `Apache-2.0.txt`
 - Used for: Browser-based USB installer on the documentation site (`docs/vendor/esp-web-tools/`)
+
+### Google Blockly
+- License: Apache-2.0
+- Source: https://github.com/google/blockly
+- Full text: `Apache-2.0.txt`
+- Used for: Block-based visual editor of the Add-on Studio on the documentation site (`docs/studio/`, Blockly 11.2.2 loaded from the unpkg CDN at runtime)

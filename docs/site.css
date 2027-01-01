@@ -344,7 +344,11 @@
       radial-gradient(420px 200px at 92% 0%,rgba(186,172,240,.14),transparent 70%),
       linear-gradient(155deg,rgba(21,33,48,.94),rgba(14,23,36,.97));
   }
+  .ed-card.studio{margin-top:16px;background:
+      radial-gradient(420px 200px at 8% 0%,rgba(102,201,115,.12),transparent 70%),
+      linear-gradient(155deg,rgba(21,33,48,.94),rgba(14,23,36,.97))}
   .ed-card h2{margin:8px 0 10px}
+  .ed-card h2 .tag{vertical-align:3px;margin-left:6px}
   .ed-card p{color:var(--muted);font-size:14px;margin:0 0 14px;max-width:640px;line-height:1.75}
   .ed-steps{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
   .ed-steps li{

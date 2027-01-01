@@ -33,7 +33,7 @@ FoxClover는 펌웨어 재설치 없이 확장하는 **Lua 애드온**을 중심
 
 ## Lua 애드온 쇼케이스
 
-아래 4개 화면은 전부 **Lua 5.4.7 스크립트 애드온**입니다. 펌웨어를 다시 올리지 않고 바로 실행되며, 직접 만들어 올릴 수도 있습니다. 기본 Fox 애드온은 펌웨어에 들어 있고, 더 많은 애드온은 **Settings ▸ Add-ons ▸ Get Add-ons**에서 설치하며, 직접 만든 `.lua`는 `/flash/addons/`에 넣으면 됩니다 ([Lua API](v2/docs/lua-api.md) · [애드온 가이드](example-addons/GUIDE.ko.md) · [예제 애드온](example-addons/README.ko.md)).
+아래 4개 화면은 전부 **Lua 5.4.7 스크립트 애드온**입니다. 펌웨어를 다시 올리지 않고 바로 실행되며, 직접 만들어 올릴 수도 있습니다. 기본 Fox 애드온은 펌웨어에 들어 있고, 더 많은 애드온은 **Settings ▸ Add-ons ▸ Get Add-ons**에서 설치하며, 직접 만든 `.lua`는 `/flash/addons/`에 넣으면 됩니다 ([Lua API](v2/docs/lua-api.md) · [English](v2/docs/lua-api.en.md) · [애드온 가이드](example-addons/GUIDE.ko.md) · [예제 애드온](example-addons/README.ko.md)).
 
 <table>
   <tr>
@@ -343,7 +343,7 @@ python3 v2/test/host/test_v2212.py
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |
 | `main/`, `components/`, `docs/`, `nuttx/` | 예전 miniradio 1.x 소스 라인 |
 | [`v2/docs/ui.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/ui.md) | 화면별 UI 명세 |
-| [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua 애드온 API |
+| [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) · [`lua-api.en.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.en.md) | Lua 애드온 API (한국어 · EN) |
 
 ## 라이선스 및 크레딧
 

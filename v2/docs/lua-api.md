@@ -1,5 +1,7 @@
 # FoxClover v2.2.12 — Lua 애드온 API (`mr` 모듈)
 
+한국어 · [English](lua-api.en.md)
+
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
 프로퍼티·GPIO·I²C 까지 만질 수 있다.

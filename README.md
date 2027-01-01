@@ -33,7 +33,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 ## Lua Add-on Showcase
 
-All 4 screens below are **Lua 5.4.7 script add-ons** — run them without reflashing the firmware, or write and upload your own `.lua` add-on. Built-in Fox add-ons ship with the firmware, more install from **Settings ▸ Add-ons ▸ Get Add-ons**, and your own script goes in `/flash/addons/` ([Lua API](v2/docs/lua-api.md) · [add-on guide](example-addons/GUIDE.md) · [example add-ons](example-addons/README.md)).
+All 4 screens below are **Lua 5.4.7 script add-ons** — run them without reflashing the firmware, or write and upload your own `.lua` add-on. Built-in Fox add-ons ship with the firmware, more install from **Settings ▸ Add-ons ▸ Get Add-ons**, and your own script goes in `/flash/addons/` ([Lua API](v2/docs/lua-api.en.md) · [한국어](v2/docs/lua-api.md) · [add-on guide](example-addons/GUIDE.md) · [example add-ons](example-addons/README.md)).
 
 <table>
   <tr>
@@ -343,7 +343,7 @@ python3 v2/test/host/test_v2212.py
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |
 | `main/`, `components/`, `docs/`, `nuttx/` | old miniradio 1.x source line |
 | [`v2/docs/ui.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/ui.md) | screen-by-screen UI specification |
-| [`v2/docs/lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua add-on API |
+| [`v2/docs/lua-api.en.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.en.md) · [`lua-api.md`](https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md) | Lua add-on API (EN · 한국어) |
 
 ## License & Credits
 

@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.11-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.11"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.12-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.12"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101125809-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101125809">
+  <img src="https://img.shields.io/badge/Build-270101153230-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101153230">
 </p>
 
 <p align="center">
@@ -257,6 +257,14 @@ All 4 screens below are **Lua 5.4.7 script add-ons** — run them without reflas
 
 All four are dark for eye comfort and low display RF noise.
 
+## What's new in v2.2.12
+
+- **`-- @hold` opt-in header & `"long"` input event** — declare `-- @hold` in the header and a long press no longer exits the add-on immediately; it arrives through `mr.poll_input()` as `"long"` and the script exits on its own (`mr.exit()`). Without the header, behaviour is unchanged.
+- **Lua `/addon` web page API** — `mr.web_html()`, `mr.web_json()` and `mr.web_url()` serve a live page at `GET /addon` and `GET /addon/data` (64 KiB HTML / 8 KiB JSON, web login inherited). Sample `v2/docs/fox_websdr.lua` turns the radio into a web SDR dashboard with a 60 fps RSSI waterfall.
+- **Optional external I²S DAC + HTTP MP3 API (`EXPERIMENTAL · UNVERIFIED`)** — off by default (`i2sbclk` / `i2slrc` / `i2sdout`, default -1); enable it to use `mr.audio_play()` · `mr.audio_stop()` · `mr.audio_vol()` · `mr.audio_state()`. Hardware playback is not yet verified on a stock ATS-Mini.
+- **Fixes** — one recursive mutex serializes SI4732 I²C traffic across tasks (including the SSB patch) so add-on RSQ polling and web commands can no longer lock the chip; `-- @wifi` add-on exit no longer double-connects Wi-Fi (`wifi_restore_plan.h`); mute state is tracked through `radio_set_mute()` so exiting an add-on no longer bursts loud audio.
+- **Build** — `270101153230` · `foxclover.bin` 2,780,480 B · `foxclover-merged.bin` 2,846,016 B · app0 free 889,536 B (`0xD92C0`).
+
 ## Flash Prebuilt Firmware
 
 > **Easiest option (Browser + DBFM v4.3.8):** Open **[gnbd.github.io/FoxClover/install.html](https://gnbd.github.io/FoxClover/install.html)** in Chrome or Edge and flash FoxClover together with **DBFM v4.3.8** dual-boot recovery in one click via Web Serial. Back up the full 16 MB flash first with the **16 MB backup** button on that page.
@@ -265,8 +273,8 @@ Prebuilt images are in [`v2/prebuilt/`](https://github.com/GNBD/FoxClover/tree/m
 
 | File | Flash offset | Size | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,837,920 B | `55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,772,384 B | `e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — one-click: bootloader + partition table + OTA data + app | 2,846,016 B | `780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,780,480 B | `35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902` |
 
 > **Back up the full 16 MB flash before writing at `0x0`.**
 
@@ -322,13 +330,14 @@ python3 v2/test/host/test_v228.py
 python3 v2/test/host/test_v229.py
 python3 v2/test/host/test_v2210.py
 python3 v2/test/host/test_v2211.py
+python3 v2/test/host/test_v2212.py
 ```
 
 ## Repository Layout
 
 | Path / branch | What it is |
 |---|---|
-| `main` | FoxClover 2.2.11 |
+| `main` | FoxClover 2.2.12 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | development branch |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | previous `main` — miniradio 1.2.33, the decoder line, preserved |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF project (build target) |

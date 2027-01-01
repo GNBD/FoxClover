@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title data-i18n="cl.title">변경 기록 — FoxClover</title>
-<meta name="description" content="FoxClover 변경 기록 — v2.2.11부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다." data-i18n-attrs="content:cl.desc">
+<meta name="description" content="FoxClover 변경 기록 — v2.2.12부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다." data-i18n-attrs="content:cl.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
 <script src="site-i18n.js" defer></script>
@@ -41,11 +41,21 @@
   <div class="wrap page-head">
     <div class="kicker">Changelog</div>
     <h1 data-i18n="cl.h1">변경 기록.</h1>
-    <p class="lede" data-i18n-html="cl.lede">v2.2.11부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
+    <p class="lede" data-i18n-html="cl.lede">v2.2.12부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
   </div>
 
   <section class="wrap" id="releases">
     <div class="rel-list">
+      <article class="dl-extra">
+        <div class="rel-head"><h3 data-i18n="cl.v2212.t">FoxClover 2.2.12 주요 변경</h3><span class="ver">v2.2.12</span></div>
+        <ul class="whats-list">
+        <li><b data-i18n="cl.v2212.b1.t">-- @hold 옵트인 · 길게 누르기 입력</b><span data-i18n-html="cl.v2212.b1.d">헤더 블록에 <code>-- @hold</code>를 선언하면 길게 누르기가 애드온을 바로 종료하지 않고 <code>"long"</code> 입력 이벤트로 <code>mr.poll_input()</code> 큐에 들어옵니다. 종료는 스크립트가 <code>mr.exit()</code>로 직접 처리하며, 선언하지 않으면 기존 동작 그대로입니다.</span></li>
+        <li><b data-i18n="cl.v2212.b2.t">Lua /addon 웹 페이지 API</b><span data-i18n-html="cl.v2212.b2.d"><code>mr.web_html()</code> · <code>mr.web_json()</code> · <code>mr.web_url()</code>로 애드온이 <code>GET /addon</code> 페이지와 <code>GET /addon/data</code> JSON을 직접 서빙합니다(HTML 64 KiB, JSON 8 KiB, 기존 웹 로그인 상속). 예제 <code>fox_websdr.lua</code>는 라디오를 60fps RSSI 워터폴이 있는 웹 SDR 대시보드로 바꿉니다.</span></li>
+        <li><b data-i18n="cl.v2212.b3.t">외장 I²S DAC · HTTP MP3 API (실험 · 미검증)</b><span data-i18n-html="cl.v2212.b3.d">기본 꺼짐 상태의 선택 기능입니다. NVS <code>i2sbclk</code> · <code>i2slrc</code> · <code>i2sdout</code>로 핀을 지정하면 <code>mr.audio_play()</code> · <code>mr.audio_stop()</code> · <code>mr.audio_vol()</code> · <code>mr.audio_state()</code>로 HTTP MP3 스트림을 재생합니다. 일반 ATS-Mini 하드웨어에서의 재생은 아직 검증되지 않았습니다.</span></li>
+        <li><b data-i18n="cl.v2212.b4.t">SI4732 I²C 동시성 잠금 수정</b><span data-i18n-html="cl.v2212.b4.d">애드온의 RSSI/SNR 폴링과 웹 명령이 동시에 SI4732에 접근해 칩이 멈추던 문제를 고쳤습니다. 하나의 재귀 뮤텍스가 <code>si4732.c</code>와 SSB 패치 시퀀스 전체를 직렬화합니다.</span></li>
+        <li><b data-i18n="cl.v2212.b5.t">애드온 종료 안전성 (Wi-Fi · 음소거)</b><span data-i18n-html="cl.v2212.b5.d"><code>-- @wifi</code> 애드온을 끝낼 때 Wi-Fi가 다시 이중 연결되던 문제(<code>wifi_restore_plan.h</code>)와, 종료 때 음소거가 풀리며 소리가 크게 터지던 문제(<code>radio_set_mute()</code> + 스쿼치 안전 <code>radio_apply()</code>)를 고쳤습니다.</span></li>
+      </ul>
+      </article>
       <article class="dl-extra">
         <div class="rel-head"><h3 data-i18n="cl.v2211.t">FoxClover 2.2.11 주요 변경</h3><span class="ver">v2.2.11</span></div>
         <ul class="whats-list">
@@ -147,7 +157,7 @@
       </ul>
       </article>
     </div>
-    <p class="changelog-note" data-i18n-html="cl.note">최신 릴리스 v2.2.11 · BUILD 270101125809 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
+    <p class="changelog-note" data-i18n-html="cl.note">최신 릴리스 v2.2.12 · BUILD 270101153230 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
   </section>
 </main>
 

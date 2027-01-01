@@ -8,6 +8,10 @@
 
 #include "si4732.h"
 
+/** @brief 드라이버 직렬화 잠금 (재귀). si4732_lock/unlock 의 내부 구현. */
+void si4732_bus_lock(void);
+void si4732_bus_unlock(void);
+
 /** @brief STATUS 바이트에서 CTS 비트 폴링 (타임아웃: dev->timeout_ms) */
 esp_err_t si4732_wait_cts(si4732_t *dev);
 

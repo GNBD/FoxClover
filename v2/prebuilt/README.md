@@ -6,19 +6,21 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,845,360 | `66feefe2bcbfd79470419ad658aede367153958275815fdacf0b156ca278f6fc` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,779,824 | `69ea06342c6e33f2cd306033f3e195f8907efa28648d86d707d77433ebeb16c6` |
-| `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,846,016 | `780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,780,480 | `35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902` |
+| `bootloader.bin` | `0x0` | 22,496 | `ab55aec52826d5ed52b45c8c38f173905298aa7155721166078396bddbdc13a3` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
 App version: `2.2.12` (CMake project `foxclover`; app descriptor
 `project_name = "foxclover"`, `version = "2.2.12"`). Build number embedded in
-this image: `270101150009` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 890,192 B
-(`0xD9550`)** — 7,440 B smaller than 2.2.11 (add-on /addon web page + optional
-I²S DAC config). `sdkconfig` unchanged
-(`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
-bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
+this image: `270101153230` (shown on the splash and About pages; hotfix build
+replacing `270101150009`). CPU default clock: 160 MHz (80 / 160 / 240
+selectable). **app0 remaining space: 889,536 B (`0xD92C0`)** — 8,096 B smaller
+than 2.2.11 (+656 B vs the first 2.2.12 RC build: the hotfix below).
+`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash
+Encryption / eFuse off; `partition-table.bin` unchanged, `bootloader.bin`
+rebuilt for this image (same 22,496 B configuration, only its embedded build
+timestamp and checksum changed). `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
 and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
@@ -26,7 +28,56 @@ and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 
 ## FoxClover 2.2.12 changes
 
-* **`-- @hold` opt-in header + `"long"` input event** — default unchanged: a
+* **Hotfix from the first device test (`fox_websdr.lua`) — SI4732 I²C
+  serialization** — the SI4732 was driven from two FreeRTOS tasks without a
+  lock: the main loop (`/api/cmd` queued by `web_poll` → `set_band()` /
+  `radio_tune()` / `radio_apply()`, `rsq_poll`, `tune_commit`, and the
+  `si4732_bus_reset()` recovery inside `radio_tune()`) while the Lua add-on
+  task polls `mr.get_rssi()` / `mr.get_snr()` (AM/FM RSQ reads) every frame.
+  A command is a `wait CTS → write → wait CTS → read response` pair, so
+  interleaving stole responses, and a bus reset bit-banged mid-transfer,
+  leaving the chip with no CTS until a reboot (no sound, no tuning clicks, no
+  band change). `si4732.c` now serializes every public API with one recursive
+  mutex (`s_bus_lock`, created in `si4732_init`): `si4732_command`,
+  `si4732_read_response`, `si4732_command_read`, `si4732_get_int_status`,
+  `si4732_tune_status`, `si4732_fm_tune` / `si4732_am_tune` (+`dev->func`
+  update), `si4732_set_gpo1`, `si4732_bus_reset`, `si4732_deinit`, and the
+  SSB patch sequence in `si4732_patch.c` (`si4732_load_ssb_patch`,
+  `si4732_ssb_prepare`, `si4732_query_library_id`, `si4732_patch_power_up`).
+  `si4732_lock()` / `si4732_unlock()` are exported in `si4732.h`; NULL
+  device handles now return `ESP_ERR_INVALID_STATE` instead of being passed to
+  the I²C driver. `/api/status` was verified to touch NO I²C (it only reports
+  the cached `s_ui` values), so the 250 ms browser poll itself is safe.
+* **Hotfix — add-on exit Wi-Fi restore (no double connect)** —
+  `addons_restore_system()` used to call `wifi_sta_connect()` unconditionally
+  when Wi-Fi was STA before the add-on. With `-- @wifi` the add-on (e.g.
+  `fox_websdr.lua`) is already connected, so the exit path ran
+  `wifi_boot()` → `esp_wifi_stop()` + `http_stop()` + `esp_wifi_set_config()`
+  + `esp_wifi_connect()` on top of the live connection, dropping the browser
+  session and churning the STA retries. New pure header `wifi_restore_plan.h`
+  decides per mode (0/1/2/3 + running + connected + same SSID): an already
+  connected state is a **NOOP** (connection untouched); AP+STA/AP/OFF are
+  restored only when the add-on changed things (including shutting Wi-Fi off
+  again when it was off before the add-on); the previous SSID/password are
+  recorded on entry and kept when the add-on picked another network.
+* **Hotfix — mute restore safety (no loud burst on exit)** — `radio.c` now
+  tracks the last hard-mute state the chip accepted (`s_hw_muted` /
+  `s_hw_mute_known`) through a new `radio_set_mute()`; every direct
+  `si4732_set_mute()` call in `radio.c` / `menu.c` / `lua_mr.c` goes through
+  it. `radio_mute_is_muted()` falls back to that last known hardware state
+  when the I²C property read fails (it used to fall back to
+  `s_squelch_muted = false`, so an add-on exit could unmute loudly), and only
+  uses the squelch mirror when the hardware state was never seen.
+  `radio_restore_mute()` mirrors `s_squelch_muted` and restores the chip
+  through `radio_set_mute()`. `radio_apply()` no longer unmutes past an active
+  squelch mute after a band/mode change (rsq_poll is paused during add-ons,
+  so nothing would have re-muted it).
+* **`fox_websdr.lua` updated (`-- @hold` live HOLD counter + [REFRESH]/[EXIT]
+  buttons + `WebSDR Closed` overlay)** — long press no longer exits: it shows
+  `HOLD #n received! (stays open)`; turn the knob to pick `[REFRESH]` or
+  `[EXIT]`, click to run it. The page checks `/addon/data` and shows a
+  `WebSDR Closed` overlay when the add-on has exited.
+* **`-- @hold` opt-in header + `"long"` input event**
   long press still exits the add-on immediately (100% legacy behaviour). When
   the header block declares `-- @hold` (same rule as `-- @wifi`), long press no
   longer sets the exit flag; it only pushes `"long"` into the add-on's input
@@ -65,12 +116,16 @@ and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
   string, `mr.audio_active()`, `mr.i2s_setup()` (root only). Add-on exit
   releases I²S back to `"off"`. **Hardware playback has not been verified on
   a stock ATS-Mini.**
-* **Build stats** — build `270101150009`; `foxclover.bin` 2,779,824 B
-  (+7,440 B vs 2.2.11), merged 2,845,360 B; app0 free 890,192 B (`0xD9550`);
-  `.dram0.bss` 119,320 B (+112 B), `.dram0.data` 24,232 B (+16 B),
-  `.rtc_noinit` 4 B (±0 B); host suite `test_v2212.py` added (hold header
-  apply/legacy harness, addon web buffer cap/clear harness, I²S pin config +
-  state/API checks, `fox_websdr.lua` syntax under lua_host).
+* **Build stats** — build `270101153230` (hotfix); `foxclover.bin` 2,780,480 B
+  (+8,096 B vs 2.2.11, +656 B vs the first 2.2.12 RC build), merged
+  2,846,016 B; app0 free 889,536 B (`0xD92C0`); `sdkconfig` unchanged
+  (`bdfe37a0…`); host suite `test_v2212.py` covers the hotfix with a real-C
+  SI4732 concurrency harness (two threads, recursive mutex: 0 protocol
+  violations with the fix, control run with the mutex stubbed out shows the
+  corruption), a mute-restore harness and an 18-case `wifi_restore_plan`
+  harness. (First 2.2.12 RC build `270101150009` was 2,779,824 B / merged
+  2,845,360 B / app0 free 890,192 B; its `.dram0.bss` 119,320 B,
+  `.dram0.data` 24,232 B.)
 
 ## FoxClover 2.2.11 changes (previous)
 

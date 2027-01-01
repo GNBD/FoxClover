@@ -125,13 +125,13 @@ def test_addon_exit_safety():
     check("radio_mute_is_muted()" in gm, "l_get_mute() reads real RX_HARD_MUTE state")
     check("!s_squelch_muted" not in gm,
           "polarity bug removed: l_get_mute no longer returns !s_squelch_muted")
-    check("si4732_set_mute(&s_radio, on);" in sm, "l_set_mute(true) engages hard mute")
+    check("radio_set_mute(on);" in sm, "l_set_mute(true) engages hard mute")
     check("!s_squelch_muted" not in strip_comments(lua),
           "no inverted mute polarity left in lua_mr.c")
     check("si4732_get_property(&s_radio, SI4732_PROP_RX_HARD_MUTE" in radio,
           "radio_mute_is_muted() reads chip RX_HARD_MUTE property")
     rr = fn_body(radio, "void radio_restore_mute(bool muted)")
-    check("s_squelch_muted = muted;" in rr and "si4732_set_mute(&s_radio, muted);" in rr,
+    check("s_squelch_muted = muted;" in rr and "radio_set_mute(muted);" in rr,
           "radio_restore_mute() restores hardware mute state")
 
     ent = fn_body(addons, "static void addons_enter_exclusive(bool allow_wifi)")

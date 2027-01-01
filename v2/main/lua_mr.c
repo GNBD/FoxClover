@@ -566,7 +566,7 @@ static int l_set_mute(lua_State *L)
 {
     bool on = lua_toboolean(L, 1) != 0;
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, on);
+        radio_set_mute(on);
     }
     lua_pushboolean(L, on);
     return 1;
@@ -1074,7 +1074,7 @@ static int l_power_off(lua_State *L)
         return deny_root(L, "power_off");
     }
     board_amp(false);
-    si4732_set_mute(&s_radio, true);
+    radio_set_mute(true);
     display_set_backlight(false);
     s_screen_off = true;
     lua_pushboolean(L, true);

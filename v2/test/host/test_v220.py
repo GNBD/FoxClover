@@ -110,9 +110,10 @@ def test_addon_exit_launch():
     i = addons_c.find("bool addons_run_path")
     j = addons_c.find("input_reset();", i)
     check(j > 0, "addons_run_path calls input_reset() before launch")
-    k = addons_c.find("void addons_restore_system(void)")
+    k = addons_c.find("static void wifi_restore_after_addon(void)")
     blk = addons_c[k:k + 3000] if k >= 0 else ""
-    check("s_prev_wifi == 3" in blk and "wifi_start_apsta()" in blk,
+    check("wifi_restore_plan(" in blk and "WIFI_RESTORE_APSTA:" in blk and
+          "wifi_start_apsta();" in blk,
           "addons_restore_system restores AP+STA (mode 3) cleanly")
 
 

@@ -7,6 +7,7 @@
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
@@ -22,9 +23,50 @@ static const char *TAG = "si4732";
 #define TUNE_SETTLE_MS         20   /* 튜닝 후 안정화 대기 */
 #define POWERUP_SETTLE_MS      500   /* 파워업 안정화 */
 
+/* ------------------------------------- I²C 직렬화 (2.2.12 hotfix)
+ * SI4732 는 "명령 → CTS 대기 → 응답 읽기" 한 쌍이 끝까지 이어져야 하는
+ * 상태 기계다. 지금은 메인 루프(웹 /api/cmd → set_band/radio_tune, rsq_poll,
+ * tune_commit, 버스 리셋 복구)와 Lua 애드온 태스크(mr.get_rssi/read_rsq 등)가
+ * 같은 칩을 동시에 만질 수 있는데, 잠금이 없어서
+ *   - 한쪽의 응답을 다른 쪽이 읽어 버리거나(CTS/ERR 뒤바뀜),
+ *   - 진행 중인 전송 사이에 si4732_bus_reset() 의 클럭 펄스가 끼어들거나,
+ *   - 파워업 직후 기본값(볼륨 63 등)으로 돌아간 칩에 radio_set_volume()
+ *     명령이 실패해 소리가 커지고,
+ * 최악의 경우 칩이 CTS 를 영영 올리지 않아 재부팅 전까지 주파수/밴드/소리가
+ * 모두 죽는다(실기 보고 2027-01-01, fox_websdr.lua).
+ * 재귀 뮤텍스 하나로 드라이버 공개 API 전체를 직렬화한다. */
+static SemaphoreHandle_t s_bus_lock;
+
+void si4732_bus_lock(void)
+{
+    if (s_bus_lock) {
+        xSemaphoreTakeRecursive(s_bus_lock, portMAX_DELAY);
+    }
+}
+
+void si4732_bus_unlock(void)
+{
+    if (s_bus_lock) {
+        xSemaphoreGiveRecursive(s_bus_lock);
+    }
+}
+
+void si4732_lock(si4732_t *dev)
+{
+    (void)dev;
+    si4732_bus_lock();
+}
+
+void si4732_unlock(si4732_t *dev)
+{
+    (void)dev;
+    si4732_bus_unlock();
+}
+
 /* ---------------------------------------------------------------- init */
 
-esp_err_t si4732_init(si4732_t *dev, i2c_master_bus_handle_t bus, const si4732_config_t *cfg)
+static esp_err_t si4732_init_locked(si4732_t *dev, i2c_master_bus_handle_t bus,
+                                    const si4732_config_t *cfg)
 {
     ESP_RETURN_ON_FALSE(dev && bus && cfg, ESP_ERR_INVALID_ARG, TAG, "invalid args");
     memset(dev, 0, sizeof(*dev));
@@ -76,19 +118,38 @@ esp_err_t si4732_init(si4732_t *dev, i2c_master_bus_handle_t bus, const si4732_c
     return ESP_OK;
 }
 
+esp_err_t si4732_init(si4732_t *dev, i2c_master_bus_handle_t bus, const si4732_config_t *cfg)
+{
+    ESP_RETURN_ON_FALSE(dev && bus && cfg, ESP_ERR_INVALID_ARG, TAG, "invalid args");
+    if (!s_bus_lock) {
+        s_bus_lock = xSemaphoreCreateRecursiveMutex();
+    }
+    if (!s_bus_lock) {
+        ESP_LOGE(TAG, "bus lock alloc failed");
+        return ESP_ERR_NO_MEM;
+    }
+    si4732_bus_lock();
+    esp_err_t err = si4732_init_locked(dev, bus, cfg);
+    si4732_bus_unlock();
+    return err;
+}
+
 esp_err_t si4732_deinit(si4732_t *dev)
 {
     ESP_RETURN_ON_FALSE(dev, ESP_ERR_INVALID_ARG, TAG, "null dev");
+    si4732_bus_lock();
     if (dev->i2c) {
         i2c_master_bus_rm_device(dev->i2c);
         dev->i2c = NULL;
     }
+    si4732_bus_unlock();
     return ESP_OK;
 }
 
 esp_err_t si4732_bus_reset(si4732_t *dev)
 {
     ESP_RETURN_ON_FALSE(dev && dev->bus, ESP_ERR_INVALID_ARG, TAG, "null dev/bus");
+    si4732_bus_lock();
     ESP_LOGW(TAG, "I2C bus reset");
     if (dev->i2c) {
         i2c_master_bus_rm_device(dev->i2c);
@@ -103,9 +164,15 @@ esp_err_t si4732_bus_reset(si4732_t *dev)
         .device_address  = dev->addr ? dev->addr : SI4732_I2C_ADDR_DEFAULT,
         .scl_speed_hz    = 100000,
     };
-    ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(dev->bus, &dev_cfg, &dev->i2c),
-                        TAG, "re-add device failed");
-    return ESP_OK;
+    /* 재등록 실패 시 dev->i2c 는 NULL 로 남는다: 아래 모든 전송 함수가 NULL 을
+       확인하고 ESP_ERR_INVALID_STATE 를 돌려주므로 다른 태스크가 NULL 핸들로
+       드라이버를 부르는 일은 없다. */
+    err = i2c_master_bus_add_device(dev->bus, &dev_cfg, &dev->i2c);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "re-add device failed: %s", esp_err_to_name(err));
+    }
+    si4732_bus_unlock();
+    return err;
 }
 
 /* ------------------------------------------------------- 내부 유틸 */
@@ -113,6 +180,9 @@ esp_err_t si4732_bus_reset(si4732_t *dev)
 static esp_err_t si4732_wait_cts_checked(si4732_t *dev, bool check_err)
 {
     uint8_t status = 0;
+    if (!dev || !dev->i2c) {
+        return ESP_ERR_INVALID_STATE;
+    }
     /* CTS 폴링은 짧게 끊고 두 번까지 다시 본다: 무응답 칩 하나 때문에
        UI 태스크가 1초씩 멈추지 않도록 (60 ms x 2). */
     for (int attempt = 0; attempt < 2; ++attempt) {
@@ -145,12 +215,18 @@ esp_err_t si4732_wait_cts(si4732_t *dev)
 
 esp_err_t si4732_write(si4732_t *dev, const uint8_t *buf, size_t len)
 {
+    if (!dev || !dev->i2c) {
+        return ESP_ERR_INVALID_STATE;
+    }
     return i2c_master_transmit(dev->i2c, buf, len, dev->timeout_ms);
 }
 
+/* 잠금은 바깥 호출(명령/응답 쌍 전체)에서 잡는 것이 원칙이고, 여기서는
+   재귀 잠금으로 단일 명령만으로도 안전하게 만든다. */
 esp_err_t si4732_command(si4732_t *dev, uint8_t cmd, const uint8_t *args, size_t args_len)
 {
     uint8_t buf[16];
+    ESP_RETURN_ON_FALSE(dev, ESP_ERR_INVALID_ARG, TAG, "null dev");
     ESP_RETURN_ON_FALSE(args_len + 1 <= sizeof(buf), ESP_ERR_INVALID_SIZE,
                         TAG, "args too long (%u)", (unsigned)args_len);
     buf[0] = cmd;
@@ -158,23 +234,25 @@ esp_err_t si4732_command(si4732_t *dev, uint8_t cmd, const uint8_t *args, size_t
         memcpy(&buf[1], args, args_len);
     }
 
+    si4732_bus_lock();
     esp_err_t err = si4732_wait_cts(dev);
-    if (err != ESP_OK) {
-        return err;
+    if (err == ESP_OK) {
+        err = si4732_write(dev, buf, args_len + 1);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "cmd 0x%02X write failed: %s (%d)", cmd,
+                     esp_err_to_name(err), (int)err);
+        } else {
+            /* ERR status is fatal. */
+            esp_err_t we = si4732_wait_cts_checked(dev, true);
+            if (we != ESP_OK) {
+                ESP_LOGE(TAG, "cmd 0x%02X status err: %s (%d)", cmd,
+                         esp_err_to_name(we), (int)we);
+            }
+            err = we;
+        }
     }
-    err = si4732_write(dev, buf, args_len + 1);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "cmd 0x%02X write failed: %s (%d)", cmd,
-                 esp_err_to_name(err), (int)err);
-        return err;
-    }
-    /* ERR status is fatal. */
-    esp_err_t we = si4732_wait_cts_checked(dev, true);
-    if (we != ESP_OK) {
-        ESP_LOGE(TAG, "cmd 0x%02X status err: %s (%d)", cmd,
-                 esp_err_to_name(we), (int)we);
-    }
-    return we;
+    si4732_bus_unlock();
+    return err;
 }
 
 esp_err_t si4732_read_response(si4732_t *dev, uint8_t *payload, size_t payload_len)
@@ -182,31 +260,37 @@ esp_err_t si4732_read_response(si4732_t *dev, uint8_t *payload, size_t payload_l
     uint8_t buf[20];
     ESP_RETURN_ON_FALSE(1 + payload_len <= sizeof(buf), ESP_ERR_INVALID_SIZE,
                         TAG, "payload too long (%u)", (unsigned)payload_len);
+    ESP_RETURN_ON_FALSE(dev && dev->i2c, ESP_ERR_INVALID_STATE, TAG, "no i2c device");
 
-    ESP_RETURN_ON_ERROR(i2c_master_receive(dev->i2c, buf, 1 + payload_len, dev->timeout_ms),
-                        TAG, "i2c response read failed");
-    if (!(buf[0] & SI4732_STATUS_CTS)) {
-        return ESP_ERR_TIMEOUT;
-    }
-    if (buf[0] & SI4732_STATUS_ERR) {
+    si4732_bus_lock();
+    esp_err_t err = i2c_master_receive(dev->i2c, buf, 1 + payload_len, dev->timeout_ms);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "i2c response read failed: %s", esp_err_to_name(err));
+    } else if (!(buf[0] & SI4732_STATUS_CTS)) {
+        err = ESP_ERR_TIMEOUT;
+    } else if (buf[0] & SI4732_STATUS_ERR) {
         ESP_LOGD(TAG, "response ERR (status=0x%02X)", buf[0]);
-        return ESP_ERR_INVALID_RESPONSE;
-    }
-    if (payload_len) {
+        err = ESP_ERR_INVALID_RESPONSE;
+    } else if (payload_len) {
         memcpy(payload, &buf[1], payload_len);
     }
-    return ESP_OK;
+    si4732_bus_unlock();
+    return err;
 }
 
 esp_err_t si4732_command_read(si4732_t *dev, uint8_t cmd,
                               const uint8_t *args, size_t args_len,
                               uint8_t *payload, size_t payload_len)
 {
+    /* 명령 전송과 응답 읽기 사이에 다른 태스크가 끼어들면 응답이 뒤바뀐다:
+       이 쌍 전체를 하나의 임계 구역으로 잡는다. */
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, cmd, args, args_len);
-    if (err != ESP_OK) {
-        return err;
+    if (err == ESP_OK) {
+        err = si4732_read_response(dev, payload, payload_len);
     }
-    return si4732_read_response(dev, payload, payload_len);
+    si4732_bus_unlock();
+    return err;
 }
 
 /* ------------------------------------------------------------- 부팅 */
@@ -290,21 +374,31 @@ esp_err_t si4732_get_property(si4732_t *dev, uint16_t prop, uint16_t *value)
 esp_err_t si4732_get_int_status(si4732_t *dev, si4732_int_status_t *out)
 {
     ESP_RETURN_ON_FALSE(out, ESP_ERR_INVALID_ARG, TAG, "null out");
-    ESP_RETURN_ON_ERROR(si4732_wait_cts(dev), TAG, "cts");
+    si4732_bus_lock();
+    esp_err_t err = si4732_wait_cts(dev);
     uint8_t cmd = SI4732_CMD_GET_INT_STATUS;
-    ESP_RETURN_ON_ERROR(si4732_write(dev, &cmd, 1), TAG, "int status write");
-    ESP_RETURN_ON_ERROR(si4732_wait_cts(dev), TAG, "cts");
-
     uint8_t st = 0;
-    ESP_RETURN_ON_ERROR(i2c_master_receive(dev->i2c, &st, 1, dev->timeout_ms),
-                        TAG, "int status read");
-    out->raw = st;
-    out->cts = (st & SI4732_STATUS_CTS) != 0;
-    out->err = (st & SI4732_STATUS_ERR) != 0;
-    out->rsq = (st & SI4732_STATUS_RSQINT) != 0;
-    out->rds = (st & SI4732_STATUS_RDSINT) != 0;
-    out->stc = (st & SI4732_STATUS_STCINT) != 0;
-    return ESP_OK;
+    if (err == ESP_OK) {
+        err = si4732_write(dev, &cmd, 1);
+    }
+    if (err == ESP_OK) {
+        err = si4732_wait_cts(dev);
+    }
+    if (err == ESP_OK) {
+        err = i2c_master_receive(dev->i2c, &st, 1, dev->timeout_ms);
+    }
+    if (err == ESP_OK) {
+        out->raw = st;
+        out->cts = (st & SI4732_STATUS_CTS) != 0;
+        out->err = (st & SI4732_STATUS_ERR) != 0;
+        out->rsq = (st & SI4732_STATUS_RSQINT) != 0;
+        out->rds = (st & SI4732_STATUS_RDSINT) != 0;
+        out->stc = (st & SI4732_STATUS_STCINT) != 0;
+    } else {
+        ESP_LOGE(TAG, "int status failed: %s", esp_err_to_name(err));
+    }
+    si4732_bus_unlock();
+    return err;
 }
 
 /* AGC_STATUS는 STATUS + RESP1(AGCDIS) + RESP2(AGCIDX) 3바이트 응답 */
@@ -347,12 +441,18 @@ esp_err_t si4732_fm_tune(si4732_t *dev, uint32_t freq_hz)
         (uint8_t)(units & 0xFF),
         0x00,                    /* ANTCAP auto */
     };
+    /* 명령과 dev->func 갱신이 한 임계 구역이어야 다른 태스크의 RSQ 읽기가
+       구 함수(FM/AM)로 칩에 질의하지 않는다. */
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_FM_TUNE_FREQ, args, sizeof(args));
+    if (err == ESP_OK) {
+        dev->func = SI4732_FUNC_FM;
+        dev->ssb = SI4732_SSB_OFF;
+    }
+    si4732_bus_unlock();
     if (err != ESP_OK) {
         return err;
     }
-    dev->func = SI4732_FUNC_FM;
-    dev->ssb = SI4732_SSB_OFF;
     vTaskDelay(pdMS_TO_TICKS(TUNE_SETTLE_MS));
     return ESP_OK;
 }
@@ -376,12 +476,16 @@ esp_err_t si4732_am_tune(si4732_t *dev, uint32_t freq_hz, si4732_sideband_t sb)
            MW/LW keep automatic capacitor tuning (0 = auto). */
         (uint8_t)(units > 1800u ? 1u : 0u)
     };
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_AM_TUNE_FREQ, args, sizeof(args));
+    if (err == ESP_OK) {
+        dev->func = SI4732_FUNC_AM;
+        dev->ssb = sb;
+    }
+    si4732_bus_unlock();
     if (err != ESP_OK) {
         return err;
     }
-    dev->func = SI4732_FUNC_AM;
-    dev->ssb = sb;
     vTaskDelay(pdMS_TO_TICKS(TUNE_SETTLE_MS));
     return ESP_OK;
 }
@@ -397,12 +501,14 @@ esp_err_t si4732_fm_tune_fast(si4732_t *dev, uint32_t freq_hz)
         (uint8_t)(units & 0xFF),
         0x00,
     };
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_FM_TUNE_FREQ, args,
                                    sizeof(args));
     if (err == ESP_OK) {
         dev->func = SI4732_FUNC_FM;
         dev->ssb = SI4732_SSB_OFF;
     }
+    si4732_bus_unlock();
     return err;
 }
 
@@ -420,12 +526,14 @@ esp_err_t si4732_am_tune_fast(si4732_t *dev, uint32_t freq_hz,
         0x00,                    /* ANTCAPH */
         (uint8_t)(units > 1800u ? 1u : 0u)   /* ANTCAPL: SW = 1 */
     };
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_AM_TUNE_FREQ, args,
                                    sizeof(args));
     if (err == ESP_OK) {
         dev->func = SI4732_FUNC_AM;
         dev->ssb = sb;
     }
+    si4732_bus_unlock();
     return err;
 }
 
@@ -528,20 +636,23 @@ esp_err_t si4732_tune_status(si4732_t *dev, bool intack, bool cancel,
                                                 : SI4732_CMD_AM_TUNE_STATUS;
     uint8_t arg = (uint8_t)((intack ? 0x01 : 0x00) | (cancel ? 0x02 : 0x00));
 
+    /* 명령 + 8바이트 응답 수신이 한 쌍이다 (다른 태스크가 끼어들면 응답이
+       뒤바뀎다). */
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, cmd, &arg, 1);
-    if (err != ESP_OK) {
-        return err;
-    }
     uint8_t buf[8];
-    err = i2c_master_receive(dev->i2c, buf, sizeof(buf), dev->timeout_ms);
+    if (err == ESP_OK) {
+        err = i2c_master_receive(dev->i2c, buf, sizeof(buf), dev->timeout_ms);
+    }
+    if (err == ESP_OK && !(buf[0] & SI4732_STATUS_CTS)) {
+        err = ESP_ERR_TIMEOUT;
+    }
+    if (err == ESP_OK && (buf[0] & SI4732_STATUS_ERR)) {
+        err = ESP_ERR_INVALID_RESPONSE;
+    }
     if (err != ESP_OK) {
+        si4732_bus_unlock();
         return err;
-    }
-    if (!(buf[0] & SI4732_STATUS_CTS)) {
-        return ESP_ERR_TIMEOUT;
-    }
-    if (buf[0] & SI4732_STATUS_ERR) {
-        return ESP_ERR_INVALID_RESPONSE;
     }
     if (stc) {
         *stc = (buf[0] & 0x01) != 0;   /* STCINT */
@@ -559,6 +670,7 @@ esp_err_t si4732_tune_status(si4732_t *dev, bool intack, bool cancel,
         uint32_t units = ((uint32_t)buf[2] << 8) | buf[3];   /* READFREQ */
         *freq_hz = (dev->func == SI4732_FUNC_FM) ? units * 10000u : units * 1000u;
     }
+    si4732_bus_unlock();
     return ESP_OK;
 }
 
@@ -845,11 +957,13 @@ esp_err_t si4732_set_gpo1(si4732_t *dev, bool level)
        GPIO_CTL bit1 = GPO1OEN, GPIO_SET bit1 = GPO1LEVEL. */
     uint8_t ctl = 0x02;
     uint8_t lvl = level ? 0x02 : 0x00;
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_GPIO_CTL, &ctl, 1);
-    if (err != ESP_OK) {
-        return err;
+    if (err == ESP_OK) {
+        err = si4732_command(dev, SI4732_CMD_GPIO_SET, &lvl, 1);
     }
-    return si4732_command(dev, SI4732_CMD_GPIO_SET, &lvl, 1);
+    si4732_bus_unlock();
+    return err;
 }
 
 esp_err_t si4732_set_fm_soft_mute(si4732_t *dev, uint8_t atten_db)

@@ -924,7 +924,7 @@ void opt_apply(int page, int item, int idx)
             }
             s_squelch_muted = false;
             if (s_radio_ok) {
-                si4732_set_mute(&s_radio, false);
+                radio_set_mute(false);
             }
             s_freq_dirty = true;
             mark_change();

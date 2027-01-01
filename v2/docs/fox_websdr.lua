@@ -12,8 +12,9 @@
 --     current frequency (?f=<kHz><mode>)
 -- On the radio screen: the crisp http://<ip>/addon URL + live RSSI / freq.
 --
--- Controls: Long press = exit (-- @hold: this script calls mr.exit() itself)
---           Click      = refresh the URL and re-register the page
+-- Controls: Turn dial  = switch between [REFRESH] and [EXIT]
+--           Click      = run highlighted button ([EXIT] closes add-on)
+--           Long press = DOES NOT EXIT (-- @hold test: shows HOLD count!)
 --
 -- KiwiSDR host: any KiwiSDR address (http://host:8073). It can also be
 -- changed right in the page (saved in the browser's localStorage).
@@ -83,6 +84,9 @@ button.on{background:rgba(102,201,115,.16);border-color:#66C973;color:#66C973}
 </div>
 <p class="hint" id="khint">KiwiSDR host can be edited above.</p>
 </div>
+<div id="closed" style="display:none;position:fixed;inset:0;background:rgba(11,18,28,.94);color:#E8EDF5;align-items:center;justify-content:center;text-align:center;padding:24px">
+<div><div style="font-size:22px;font-weight:800;color:#BAACF0;margin-bottom:8px">WebSDR Closed</div>
+<div style="color:#8A97AB;font-size:14px">The add-on exited on the radio. Start WebSDR again to resume.</div></div></div>
 <script>
 'use strict';
 var $=function(id){return document.getElementById(id);};
@@ -143,7 +147,20 @@ function kiwiLink(st){
   $('kiwi').href=host+'/?f='+khz+m;
   hint.textContent='Opens KiwiSDR at '+khz+' kHz ('+m.toUpperCase()+'). Edit the host above if it is offline.';
 }
+var alive=true;
+function checkAlive(){
+  if(!alive) return;
+  J('/addon/data').then(function(d){
+    if(d&&d.ok===false){
+      alive=false;
+      $('closed').style.display='flex';
+      $('st').textContent='closed';
+      $('st').className='chip bad';
+    }
+  }).catch(function(){});
+}
 function poll(){
+  if(!alive) return;
   return J('/api/status').then(function(st){
     s=st; rssi=st.rssi||0; snr=st.snr||0;
     $('freq').textContent=st.freq||'--';
@@ -173,7 +190,7 @@ $('kh').addEventListener('change',function(){
 });
 document.querySelectorAll('#modes button').forEach(function(b){b.onclick=function(){setMode(b.dataset.m);};});
 $('fin').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();setFreq();}});
-poll(); setInterval(poll,250);
+poll(); checkAlive(); setInterval(poll,250); setInterval(checkAlive,1500);
 </script></body></html>]==]
 
 local W = 320
@@ -208,68 +225,98 @@ local function bar(x, y, w, pct)
   if fw > 0 then mr.rect(x, y, fw, 8, CLOVER, 4) end
 end
 
-local function right_text(y, str, color, size)
+local function right_text(y, str, color, size, bg)
   local tw = mr.text_w(str, size)
-  mr.text(W - 10 - tw, y, str, color, size)
+  mr.text(W - 10 - tw, y, str, color, size, bg)
 end
 
-local function draw(url)
+local function btn(x, y, w, h, label, active, accent)
+  mr.rect(x, y, w, h, active and accent or TRACK, 4)
+  local tw = mr.text_w(label, 8)
+  local fg = active and BG or MUTED
+  mr.text(x + (w - tw) // 2, y + 4, label, fg, 8, active and accent or TRACK)
+end
+
+local function draw(url, sel, holds, hold_until)
   local hz = mr.get_freq()
   local _, mode = mr.get_mode()
   local band = mr.get_band_name() or "?"
   local rssi = mr.get_rssi() or 0
   local snr  = mr.get_snr() or 0
+  local now  = mr.millis()
 
   mr.clear(BG)
   mr.rect(0, 0, W, 20, CARD)
-  mr.text(8, 5, "FOXCLOVER WEBSDR", FOX, 8)
-  right_text(5, url and "LIVE" or "NO WIFI", url and CLOVER or GOLD, 8)
+  mr.text(8, 5, "FOXCLOVER WEBSDR", FOX, 8, CARD)
+  right_text(5, url and "LIVE" or "NO WIFI", url and CLOVER or GOLD, 8, CARD)
 
   if url then
-    mr.text(10, 28, url, CLOVER, 15)
-    mr.text(10, 48, "Open this on your phone or PC browser", MUTED, 8)
+    mr.text(10, 26, url, CLOVER, 15, BG)
+    mr.text(10, 44, "Phone/PC browser: /addon  |  @hold ON", MUTED, 8, BG)
   else
-    mr.text(10, 28, "Wi-Fi connecting...", GOLD, 15)
-    mr.text(10, 48, "http://<radio-ip>/addon appears when ready", MUTED, 8)
+    mr.text(10, 26, "Wi-Fi connecting...", GOLD, 15, BG)
+    mr.text(10, 44, "http://<radio-ip>/addon appears when ready", MUTED, 8, BG)
   end
-  mr.rect(10, 62, 300, 1, LINE)
+  mr.rect(10, 58, 300, 1, LINE)
 
-  mr.text(10, 68, fmt_hz(hz, mode), TEXT, 26)
-  mr.text(10, 104, band .. "  |  " .. mode, FOX, 15)
+  mr.text(10, 64, fmt_hz(hz, mode), TEXT, 26, BG)
+  mr.text(10, 96, band .. "  |  " .. mode, FOX, 15, BG)
 
-  mr.text(10, 128, "RSSI " .. tostring(rssi) .. " dBuV", MUTED, 8)
-  bar(118, 129, 90, rssi * 100 / 63)
-  mr.text(218, 128, "SNR " .. tostring(snr) .. " dB", MUTED, 8)
-  bar(270, 129, 40, snr * 100 / 63)
+  mr.text(10, 118, "RSSI " .. tostring(rssi) .. " dBuV", MUTED, 8, BG)
+  bar(118, 119, 90, rssi * 100 / 63)
+  mr.text(218, 118, "SNR " .. tostring(snr) .. " dB", MUTED, 8, BG)
+  bar(270, 119, 40, snr * 100 / 63)
 
-  mr.text(10, 150, "Phone/PC: /addon  |  60 fps waterfall", MUTED, 8)
-  right_text(150, "LONG = EXIT", MUTED, 8)
+  if now < hold_until then
+    mr.text(10, 132, "HOLD #" .. tostring(holds) .. " received! (stays open)", GOLD, 8, BG)
+  else
+    mr.text(10, 132, "Turn: select  Click: OK  Hold: test", MUTED, 8, BG)
+  end
+  btn(10,  147, 145, 18, "REFRESH", sel == 0, CLOVER)
+  btn(165, 147, 145, 18, "EXIT",    sel == 1, mr.rgb(255, 110, 110))
 end
 
-function main()
+local function register_web()
   local ok, why = mr.web_html(build_html())
   if not ok then
     mr.toast("WEB ERR: " .. tostring(why))
-    mr.sleep(1500)
+    mr.sleep(1200)
   end
+  if mr.web_json then
+    mr.web_json({ active = true, name = "WebSDR" })
+  end
+end
+
+function main()
+  register_web()
   local url = mr.web_url()
+  local sel = 0           -- 0 = REFRESH, 1 = EXIT
+  local holds = 0
+  local hold_until = 0
 
   while true do
-    draw(url)
+    draw(url, sel, holds, hold_until)
     mr.flush()
 
     while true do
       local ev = mr.poll_input()
       if not ev then break end
-      if ev == "long" then
-        mr.exit()                     -- -- @hold: manual exit is required
+      if ev == "left" or ev == "right" then
+        sel = 1 - sel
+      elseif ev == "long" then
+        holds = holds + 1
+        hold_until = mr.millis() + 2500   -- -- @hold proves it does NOT exit!
       elseif ev == "click" then
-        mr.web_html(build_html())     -- re-register and refresh the URL
-        url = mr.web_url()
+        if sel == 1 then
+          mr.exit()                       -- manual exit button
+        else
+          register_web()
+          url = mr.web_url()
+        end
       end
     end
 
-    mr.sleep(250)
+    mr.sleep(120)
     url = mr.web_url()
   end
 end

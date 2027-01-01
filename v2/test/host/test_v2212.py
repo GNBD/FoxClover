@@ -756,6 +756,13 @@ def test_fox_websdr_sample():
           "header declares -- @name, -- @wifi and -- @hold")
     check("mr.web_html(" in src and "mr.web_url()" in src and "mr.exit()" in src,
           "uses mr.web_html / mr.web_url and exits manually with mr.exit()")
+    check("mr.web_json(" in src and "/addon/data" in src and "WebSDR Closed" in src,
+          "2.2.12 update: mr.web_json + /addon/data check + 'WebSDR Closed' overlay")
+    check("holds = holds + 1" in src and 'ev == "long"' in src and
+          '"HOLD #"' in src,
+          "2.2.12 update: long press shows the HOLD counter (-- @hold proof, no exit)")
+    check('"REFRESH"' in src and '"EXIT"' in src and "sel == 1" in src,
+          "2.2.12 update: knob picks [REFRESH]/[EXIT], click on EXIT calls mr.exit()")
     check("/api/status" in src and "/api/cmd" in src,
           "page uses the existing /api/status and /api/cmd endpoints")
     check("Listen on KiwiSDR" in src and "?f=" in src,
@@ -781,46 +788,61 @@ def test_fox_websdr_sample():
                            capture_output=True, text=True, timeout=30)
         check(r.returncode == 0 and "LUA SYNTAX OK" in r.stdout,
               "fox_websdr.lua compiles under lua_host (Lua 5.4.7): %s" % (r.stdout.strip() or r.stderr[:120]))
-        # stub mr: run main() for 2 frames, long press -> mr.exit()
+        # stub mr: run main() for 2 frames, long -> HOLD #1, right -> EXIT, click -> mr.exit()
         harness = r'''
 mr = {}
-local n_sleep, n_text, n_rect, html = 0, 0, 0, nil
+local n_sleep, n_text, n_rect, n_json, html = 0, 0, 0, 0, nil
+local now_ms = 0
+local ev_i = 0
+local events = { "long", false, "right", false, "click" }
+local texts = {}
 mr.rgb = function(r,g,b) return r*65536+g*256+b end
 mr.clear = function(c) end
 mr.rect = function(x,y,w,h,c,r) n_rect = n_rect + 1 end
-mr.text = function(x,y,s,c,sz) n_text = n_text + 1 end
+mr.text = function(x,y,s,c,sz) n_text = n_text + 1; texts[#texts+1] = tostring(s) end
 mr.line = function(x,y,x2,y2,c) end
 mr.text_w = function(s,sz) return #tostring(s)*(sz<=8 and 4 or 8) end
 mr.flush = function() return true end
 mr.toast = function(m) end
+mr.millis = function() return now_ms end
+mr.sleep = function(ms) n_sleep = n_sleep + 1; now_ms = now_ms + ms end
 mr.get_freq = function() return 9750000 end
 mr.get_mode = function() return 1, "AM" end
 mr.get_band_name = function() return "SW" end
 mr.get_rssi = function() return 42 end
 mr.get_snr = function() return 18 end
 mr.web_html = function(h) html = h; return true end
+mr.web_json = function(t) n_json = n_json + 1; return true end
 mr.web_url = function() return "http://192.168.4.1/addon" end
-mr.sleep = function(ms) n_sleep = n_sleep + 1 end
-mr.poll_input = function() if n_sleep >= 2 then return "long", 0 end return nil end
+mr.poll_input = function()
+  ev_i = ev_i + 1
+  if events[ev_i] then return events[ev_i], 0 end
+  return nil
+end
 mr.exit = function() error("E_EXIT") end
 dofile("__FILE__")
 local ok, err = pcall(main)
-assert(not ok and tostring(err):find("E_EXIT"), "long press must call mr.exit()")
-assert(n_sleep == 2, "two frames drawn before exit")
+assert(not ok and tostring(err):find("E_EXIT"), "EXIT button must call mr.exit()")
+assert(n_sleep == 2, "two frames before exit, got " .. tostring(n_sleep))
+assert(n_json >= 1, "mr.web_json registered")
+local hold_seen = false
+for _, t in ipairs(texts) do if t:find("HOLD #1", 1, true) then hold_seen = true end end
+assert(hold_seen, "long press shows HOLD #1 without exiting")
 assert(html and #html < 65536 and #html > 4000, "html size")
 assert(html:find("__KIWI_DEFAULT__", 1, true) == nil, "placeholder replaced")
 assert(html:find("http://gnss.proxy.kiwisdr.com:8073", 1, true), "KiwiSDR host injected")
 assert(html:find("/api/status", 1, true) and html:find("/api/cmd", 1, true), "endpoints in page")
+assert(html:find("/addon/data", 1, true) and html:find("WebSDR Closed", 1, true), "closed overlay")
 assert(html:find("Listen on KiwiSDR", 1, true), "KiwiSDR button label")
 assert(html:find("requestAnimationFrame", 1, true) and html:find("?f=", 1, true), "waterfall + ?f=")
-print("STUB OK sleeps=" .. n_sleep .. " texts=" .. n_text .. " rects=" .. n_rect .. " bytes=" .. #html)
+print("STUB OK sleeps=" .. n_sleep .. " texts=" .. n_text .. " rects=" .. n_rect .. " bytes=" .. #html .. " json=" .. n_json)
 '''.replace("__FILE__", p)
         with tempfile.TemporaryDirectory() as td:
             hp = os.path.join(td, "stub_websdr.lua")
             open(hp, "w").write(harness)
             r = subprocess.run([lh, hp], capture_output=True, text=True, timeout=30)
             check(r.returncode == 0 and "STUB OK" in r.stdout,
-                  "stub mr run: 2 frames drawn, long press -> mr.exit(), page %s" %
+                  "stub mr run: HOLD #1 on long, [EXIT]+click -> mr.exit(), page %s" %
                   (r.stdout.strip() or r.stderr[:200]))
             m = re.search(r"bytes=(\d+)", r.stdout)
             check(m is not None and int(m.group(1)) < 65536,
@@ -837,6 +859,649 @@ print("STUB OK sleeps=" .. n_sleep .. " texts=" .. n_text .. " rects=" .. n_rect
             open(jp, "w").write(js)
             r = subprocess.run([node, "--check", jp], capture_output=True, text=True, timeout=30)
             check(r.returncode == 0, "embedded page JavaScript passes node --check: %s" % r.stderr[:200])
+
+
+# ------------------------------------------- D2. I2C serialization hotfix
+SI4732_HARNESS_STUBS = {
+    "esp_err.h": r'''
+#pragma once
+#include <stdint.h>
+typedef int esp_err_t;
+#define ESP_OK 0
+#define ESP_FAIL -1
+#define ESP_ERR_NO_MEM 0x101
+#define ESP_ERR_INVALID_ARG 0x102
+#define ESP_ERR_INVALID_STATE 0x103
+#define ESP_ERR_INVALID_SIZE 0x104
+#define ESP_ERR_NOT_FOUND 0x105
+#define ESP_ERR_NOT_SUPPORTED 0x106
+#define ESP_ERR_TIMEOUT 0x107
+#define ESP_ERR_INVALID_RESPONSE 0x108
+''',
+    "esp_check.h": r'''
+#pragma once
+#include "esp_err.h"
+#define ESP_RETURN_ON_FALSE(a, err, tag, fmt, ...) do { if (!(a)) { return (err); } } while (0)
+#define ESP_RETURN_ON_ERROR(x, tag, fmt, ...) do { esp_err_t _e = (x); if (_e != ESP_OK) { return _e; } } while (0)
+''',
+    "esp_log.h": r'''
+#pragma once
+#define ESP_LOGI(tag, fmt, ...) ((void)0)
+#define ESP_LOGW(tag, fmt, ...) ((void)0)
+#define ESP_LOGE(tag, fmt, ...) ((void)0)
+#define ESP_LOGD(tag, fmt, ...) ((void)0)
+''',
+    "freertos/FreeRTOS.h": r'''
+#pragma once
+#include <stdint.h>
+#define pdMS_TO_TICKS(x) ((uint32_t)(x))
+#define portMAX_DELAY 0xFFFFFFFFu
+''',
+    "freertos/task.h": r'''
+#pragma once
+#include <stdint.h>
+void vTaskDelay(uint32_t ticks);
+''',
+    "freertos/semphr.h": r'''
+#pragma once
+#include <stdint.h>
+typedef void *SemaphoreHandle_t;
+SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void);
+int xSemaphoreTakeRecursive(SemaphoreHandle_t s, uint32_t ticks);
+int xSemaphoreGiveRecursive(SemaphoreHandle_t s);
+''',
+    "driver/gpio.h": r'''
+#pragma once
+#include <stdint.h>
+typedef int gpio_num_t;
+typedef struct {
+    uint64_t pin_bit_mask;
+    int mode;
+    int pull_up_en;
+    int pull_down_en;
+    int intr_type;
+} gpio_config_t;
+#define GPIO_MODE_OUTPUT 2
+#define GPIO_PULLUP_DISABLE 0
+#define GPIO_PULLDOWN_DISABLE 0
+#define GPIO_INTR_DISABLE 0
+int gpio_config(const gpio_config_t *c);
+int gpio_set_level(gpio_num_t g, uint32_t level);
+''',
+    "driver/i2c_master.h": r'''
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+#include "esp_err.h"
+typedef struct i2c_dev_s *i2c_master_dev_handle_t;
+typedef struct i2c_bus_s *i2c_master_bus_handle_t;
+#define I2C_ADDR_BIT_LEN_7 0
+typedef struct {
+    int dev_addr_length;
+    uint16_t device_address;
+    uint32_t scl_speed_hz;
+} i2c_device_config_t;
+esp_err_t i2c_master_probe(i2c_master_bus_handle_t bus, uint16_t addr, int timeout_ms);
+esp_err_t i2c_master_bus_add_device(i2c_master_bus_handle_t bus,
+                                    const i2c_device_config_t *cfg,
+                                    i2c_master_dev_handle_t *ret);
+esp_err_t i2c_master_bus_rm_device(i2c_master_dev_handle_t dev);
+esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t bus);
+esp_err_t i2c_master_transmit(i2c_master_dev_handle_t dev, const uint8_t *buf,
+                              size_t len, int timeout_ms);
+esp_err_t i2c_master_receive(i2c_master_dev_handle_t dev, uint8_t *buf,
+                             size_t len, int timeout_ms);
+''',
+}
+
+SI4732_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <sched.h>
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "si4732.h"
+#include "si4732_cmd.h"
+
+const char *esp_err_to_name(esp_err_t e) { (void)e; return "err"; }
+void vTaskDelay(uint32_t ticks) { (void)ticks; }
+int gpio_config(const gpio_config_t *c) { (void)c; return 0; }
+int gpio_set_level(gpio_num_t g, uint32_t l) { (void)g; (void)l; return 0; }
+
+static int g_takes, g_gives;
+#ifdef STUB_NO_LOCK
+/* Old behaviour: no serialization at all (the bug). */
+SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void) { static int x; return &x; }
+int xSemaphoreTakeRecursive(SemaphoreHandle_t s, uint32_t t) { (void)s; (void)t; g_takes++; return 1; }
+int xSemaphoreGiveRecursive(SemaphoreHandle_t s) { (void)s; g_gives++; return 1; }
+#else
+static pthread_mutex_t g_mtx;
+static int g_mtx_ready;
+SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void)
+{
+    if (!g_mtx_ready) {
+        pthread_mutexattr_t a;
+        pthread_mutexattr_init(&a);
+        pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
+        pthread_mutex_init(&g_mtx, &a);
+        pthread_mutexattr_destroy(&a);
+        g_mtx_ready = 1;
+    }
+    return &g_mtx;
+}
+int xSemaphoreTakeRecursive(SemaphoreHandle_t s, uint32_t t)
+{
+    (void)s; (void)t;
+    if (!g_mtx_ready) xSemaphoreCreateRecursiveMutex();
+    pthread_mutex_lock(&g_mtx);
+    g_takes++;
+    return 1;
+}
+int xSemaphoreGiveRecursive(SemaphoreHandle_t s)
+{
+    (void)s;
+    pthread_mutex_unlock(&g_mtx);
+    g_gives++;
+    return 1;
+}
+#endif
+
+/* Fake SI4732: a command that carries a response must be drained before the
+   next command is written (AN332 CTS/RESP protocol). Any write while a
+   response is pending, or a response read with nothing pending, is a
+   protocol violation - exactly what the unlocked driver produced. */
+static int g_pending_resp;
+static volatile int g_violations;
+static int g_tune_ok, g_rsq_ok, g_tune_fail, g_rsq_fail;
+struct i2c_dev_s { int addr; };
+struct i2c_bus_s { int dummy; };
+static struct i2c_dev_s g_dev = { 0 };
+static struct i2c_bus_s g_bus = { 0 };
+
+static int cmd_has_response(uint8_t c)
+{
+    switch (c) {
+    case 0x10: case 0x13: case 0x14: case 0x22: case 0x23: case 0x24:
+    case 0x27: case 0x42: case 0x43: case 0x47:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+esp_err_t i2c_master_probe(i2c_master_bus_handle_t bus, uint16_t addr, int t)
+{ (void)bus; (void)addr; (void)t; return ESP_OK; }
+esp_err_t i2c_master_bus_add_device(i2c_master_bus_handle_t bus,
+                                    const i2c_device_config_t *cfg,
+                                    i2c_master_dev_handle_t *ret)
+{ (void)bus; g_dev.addr = cfg->device_address; *ret = &g_dev; return ESP_OK; }
+esp_err_t i2c_master_bus_rm_device(i2c_master_dev_handle_t dev) { (void)dev; return ESP_OK; }
+esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t bus) { (void)bus; return ESP_OK; }
+
+esp_err_t i2c_master_transmit(i2c_master_dev_handle_t dev, const uint8_t *buf,
+                              size_t len, int timeout_ms)
+{
+    (void)dev; (void)timeout_ms;
+    sched_yield();
+    if (len == 0) return ESP_OK;
+    if (g_pending_resp) {
+        g_violations++;            /* previous command's response was stolen */
+        g_pending_resp = 0;
+    }
+    g_pending_resp = cmd_has_response(buf[0]);
+    return ESP_OK;
+}
+
+esp_err_t i2c_master_receive(i2c_master_dev_handle_t dev, uint8_t *buf,
+                             size_t len, int timeout_ms)
+{
+    (void)dev; (void)timeout_ms;
+    sched_yield();
+    if (len == 1) {
+        buf[0] = 0x80;             /* CTS=1 status poll */
+        return ESP_OK;
+    }
+    if (!g_pending_resp) {
+        g_violations++;            /* response read with no command pending */
+    }
+    g_pending_resp = 0;
+    memset(buf, 0, len);
+    buf[0] = 0x80;                 /* STATUS CTS */
+    if (len > 5) {
+        buf[1] = 0x01;             /* raw[1] VALID */
+        buf[4] = 42;               /* raw[3] RSSI */
+        buf[5] = 17;               /* raw[4] SNR */
+    }
+    return ESP_OK;
+}
+
+static si4732_t dev;
+static si4732_config_t cfg = SI4732_CONFIG_DEFAULT();
+
+static void *rsq_thread(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < 400; ++i) {
+        si4732_rsq_t r;
+        if (si4732_am_rsq(&dev, &r) == ESP_OK && r.rssi == 42 && r.snr == 17) g_rsq_ok++;
+        else g_rsq_fail++;
+    }
+    return NULL;
+}
+
+static void *tune_thread(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < 400; ++i) {
+        if (si4732_am_tune(&dev, 7200000u + (uint32_t)i * 1000u, SI4732_SSB_OFF) == ESP_OK) g_tune_ok++;
+        else g_tune_fail++;
+    }
+    return NULL;
+}
+
+static int fails;
+static void expect(int cond, const char *name)
+{
+    printf("%s %s\n", name, cond ? "OK" : "FAIL");
+    if (!cond) fails++;
+}
+
+int main(void)
+{
+    expect(si4732_init(&dev, &g_bus, &cfg) == ESP_OK, "INIT");
+    si4732_rsq_t r;
+    expect(si4732_am_tune(&dev, 7200000u, SI4732_SSB_OFF) == ESP_OK, "TUNE_SEQ");
+    expect(si4732_am_rsq(&dev, &r) == ESP_OK && r.rssi == 42 && r.snr == 17, "RSQ_SEQ");
+    expect(si4732_set_mute(&dev, true) == ESP_OK, "MUTE_SEQ");
+    expect(si4732_get_property(&dev, 0x4001, NULL) == ESP_ERR_INVALID_ARG, "NULL_OUT");
+    uint16_t v = 0;
+    expect(si4732_get_property(&dev, 0x4001, &v) == ESP_OK, "GETPROP_SEQ");
+    expect(si4732_bus_reset(&dev) == ESP_OK, "BUSRESET_SEQ");
+    expect(si4732_am_tune(&dev, 7100000u, SI4732_SSB_OFF) == ESP_OK, "TUNE_AFTER_RESET");
+    expect(g_violations == 0, "SEQ_NO_VIOLATION");
+
+    /* main loop (tune/band via web /api/cmd) vs Lua add-on task (mr.get_rssi) */
+    pthread_t a, b;
+    pthread_create(&a, NULL, rsq_thread, NULL);
+    pthread_create(&b, NULL, tune_thread, NULL);
+    pthread_join(a, NULL);
+    pthread_join(b, NULL);
+#ifdef STUB_NO_LOCK
+    expect(g_violations > 0, "UNLOCKED_RACES");
+#else
+    expect(g_violations == 0, "LOCKED_NO_VIOLATION");
+    expect(g_rsq_ok == 400 && g_tune_ok == 400, "LOCKED_ALL_OK");
+    expect(g_takes == g_gives && g_takes > 0, "LOCK_BALANCED");
+#endif
+    printf("fails=%d\n", fails);
+    return fails ? 1 : 0;
+}
+'''
+
+
+def test_si4732_bus_serialization():
+    print("[9] SI4732 I2C serialization across tasks (recursive bus mutex)")
+    sc = read(os.path.join(V2, "components", "si4732", "si4732.c"))
+    sp = read(os.path.join(V2, "components", "si4732", "si4732_patch.c"))
+    sh = read(os.path.join(V2, "components", "si4732", "include", "si4732.h"))
+    sph = read(os.path.join(V2, "components", "si4732", "si4732_priv.h"))
+
+    check("static SemaphoreHandle_t s_bus_lock;" in sc and
+          "s_bus_lock = xSemaphoreCreateRecursiveMutex();" in sc and
+          "xSemaphoreTakeRecursive(s_bus_lock, portMAX_DELAY)" in sc and
+          "xSemaphoreGiveRecursive(s_bus_lock)" in sc,
+          "si4732.c: one recursive mutex serializes every bus transaction")
+    check("void si4732_bus_lock(void)" in sc and "void si4732_bus_unlock(void)" in sc and
+          "void si4732_bus_lock(void);" in sph,
+          "si4732_priv.h exposes the internal bus lock to si4732_patch.c")
+    check("void si4732_lock(si4732_t *dev);" in sh and "void si4732_unlock(si4732_t *dev);" in sh,
+          "si4732.h exposes the recursive lock to callers")
+
+    for sig, label in (
+            ("esp_err_t si4732_command(si4732_t *dev, uint8_t cmd, const uint8_t *args, size_t args_len)",
+             "si4732_command: wait_cts + write + wait_cts inside one lock"),
+            ("esp_err_t si4732_read_response(si4732_t *dev, uint8_t *payload, size_t payload_len)",
+             "si4732_read_response: receive inside the lock"),
+            ("esp_err_t si4732_command_read(si4732_t *dev, uint8_t cmd,",
+             "si4732_command_read: command+response pair is atomic"),
+            ("esp_err_t si4732_get_int_status(si4732_t *dev, si4732_int_status_t *out)",
+             "si4732_get_int_status: locked"),
+            ("esp_err_t si4732_tune_status(si4732_t *dev, bool intack, bool cancel,",
+             "si4732_tune_status: command + 8-byte receive locked"),
+            ("esp_err_t si4732_fm_tune(si4732_t *dev, uint32_t freq_hz)",
+             "si4732_fm_tune: command + dev->func update locked"),
+            ("esp_err_t si4732_am_tune(si4732_t *dev, uint32_t freq_hz, si4732_sideband_t sb)",
+             "si4732_am_tune: command + dev->func update locked"),
+            ("esp_err_t si4732_bus_reset(si4732_t *dev)",
+             "si4732_bus_reset: remove/reset/re-add locked (no bit-bang mid-transfer)")):
+        i = sc.find(sig)
+        j = sc.find("\n}\n", i) if i >= 0 else -1
+        body = sc[i:j] if i >= 0 and j > 0 else ""
+        check("si4732_bus_lock();" in body and "si4732_bus_unlock();" in body, label)
+    for sig, label in (
+            ("esp_err_t si4732_load_ssb_patch(si4732_t *dev, const uint8_t *data, size_t size)",
+             "patch upload loop locked as one unit"),
+            ("esp_err_t si4732_ssb_prepare(si4732_t *dev, si4732_ssb_bandwidth_t bw)",
+             "SSB prepare sequence locked as one unit")):
+        i = sp.find(sig)
+        j = sp.find("\n}\n", i) if i >= 0 else -1
+        body = sp[i:j] if i >= 0 and j > 0 else ""
+        check("si4732_bus_lock();" in body and "si4732_bus_unlock();" in body, label)
+    check("si4732_bus_lock();" in sp and sp.count("si4732_bus_lock();") == 4 and
+          sp.count("si4732_bus_unlock();") >= 4,
+          "si4732_patch.c: all 4 locked sequences have unlock on every return path")
+    check(sc.count("si4732_bus_lock();") >= 14 and
+          sc.count("si4732_bus_unlock();") >= 14,
+          "si4732.c: lock/unlock pairs present (%d take / %d give sites)" %
+          (sc.count("si4732_bus_lock();"), sc.count("si4732_bus_unlock();")))
+
+    # Concurrency proof on the real driver + fake SI4732
+    rc = read(os.path.join(MAIN, "radio.c"))
+    addons_c = read(os.path.join(MAIN, "addons.c"))
+    main_c = read(os.path.join(MAIN, "main.c"))
+    check("web_poll();" in main_c and "rsq_poll(now);" in main_c,
+          "main loop runs web_poll() (queued /api/cmd) alongside the addon task")
+    check("web_cmd_push(&c)" in read(os.path.join(MAIN, "web.c")) and
+          "web_poll" in read(os.path.join(MAIN, "webcmd.c")),
+          "web.c only queues /api/cmd; webcmd.c executes it from the main loop")
+    check("si4732_" not in fn_body(read(os.path.join(MAIN, "web.c")),
+                                  "esp_err_t http_status_handler(httpd_req_t *req)"),
+          "/api/status handler never touches I2C (reads cached s_ui only)")
+    check("s_ui.have_rsq ? s_ui.rsq.rssi : 0" in read(os.path.join(MAIN, "web.c")),
+          "/api/status reports the cached s_ui RSQ values")
+
+    zig = zig_path()
+    check(zig is not None, "zig cc available for the SI4732 concurrency harness")
+    if not zig:
+        return
+    si = os.path.join(V2, "components", "si4732")
+    results = {}
+    for mode in ("lock", "nolock"):
+        with tempfile.TemporaryDirectory() as td:
+            for name, body in SI4732_HARNESS_STUBS.items():
+                pp = os.path.join(td, name)
+                os.makedirs(os.path.dirname(pp), exist_ok=True)
+                open(pp, "w").write(body)
+            hp = os.path.join(td, "harness.c")
+            open(hp, "w").write(SI4732_HARNESS)
+            exe = os.path.join(td, "si4732_host")
+            cmd = [zig, "cc", "-D_GNU_SOURCE", "-std=c11", "-O1", "-w", "-pthread",
+                   "-I", td, "-I", os.path.join(si, "include"), "-I", si]
+            if mode == "nolock":
+                cmd.append("-DSTUB_NO_LOCK")
+            cmd += [os.path.join(si, "si4732.c"), hp, "-o", exe]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            check(r.returncode == 0, "SI4732 %s harness compiles %s" % (mode, r.stderr[:200]))
+            if r.returncode != 0:
+                continue
+            o = subprocess.run([exe], capture_output=True, text=True, timeout=60)
+            results[mode] = o
+            lines = o.stdout.splitlines()
+            if mode == "lock":
+                for tag, label in (
+                        ("INIT", "si4732_init creates the recursive lock and probes"),
+                        ("TUNE_SEQ", "single-thread AM tune ok"),
+                        ("RSQ_SEQ", "single-thread AM RSQ read ok (rssi 42 / snr 17)"),
+                        ("MUTE_SEQ", "SET_PROPERTY (mute) ok"),
+                        ("NULL_OUT", "si4732_get_property(NULL) -> ESP_ERR_INVALID_ARG"),
+                        ("GETPROP_SEQ", "GET_PROPERTY command+response pair ok"),
+                        ("BUSRESET_SEQ", "si4732_bus_reset ok"),
+                        ("TUNE_AFTER_RESET", "tune works after bus reset (device re-added)"),
+                        ("SEQ_NO_VIOLATION", "no protocol violation in the sequential run"),
+                        ("LOCKED_NO_VIOLATION", "two threads (tune + RSQ) -> ZERO protocol violations"),
+                        ("LOCKED_ALL_OK", "every tune and RSQ call returned the right data"),
+                        ("LOCK_BALANCED", "recursive lock takes == gives (no leak)")):
+                    check(tag + " OK" in lines, "locked: " + label)
+            else:
+                # sanity that the harness would have caught the old unlocked bug
+                check("UNLOCKED_RACES OK" in lines and "LOCKED_NO_VIOLATION" not in lines,
+                      "control (mutex stubbed out): the same two threads corrupt the protocol -> "
+                      "the harness proves the bug and the fix")
+
+
+MUTE_HARNESS_HEAD = r'''
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+typedef int esp_err_t;
+#define ESP_OK 0
+#define ESP_ERR_INVALID_STATE 1
+#define ESP_ERR_TIMEOUT 2
+static bool s_radio_ok = true;
+static bool s_squelch_muted = false;
+typedef struct { int dummy; } si4732_t;
+static si4732_t s_radio;
+#define SI4732_PROP_RX_HARD_MUTE 0x4001
+static int g_prop_fail, g_prop_val, g_set_fail, g_set_calls, g_last_set = -1;
+static esp_err_t si4732_get_property(si4732_t *d, uint16_t p, uint16_t *v)
+{ (void)d; (void)p; if (g_prop_fail) return ESP_ERR_TIMEOUT; *v = (uint16_t)g_prop_val; return ESP_OK; }
+static esp_err_t si4732_set_mute(si4732_t *d, bool m)
+{ (void)d; g_set_calls++; if (g_set_fail) return ESP_ERR_TIMEOUT;
+  g_last_set = m ? 1 : 0; g_prop_val = m ? 3 : 0; return ESP_OK; }
+'''
+
+MUTE_HARNESS_TAIL = r'''
+static int fails;
+static void expect(int cond, const char *name)
+{ printf("%s %s\n", name, cond ? "OK" : "FAIL"); if (!cond) fails++; }
+int main(void)
+{
+    s_radio_ok = true; s_squelch_muted = false; g_prop_fail = 0; g_prop_val = 0;
+    expect(radio_mute_is_muted() == false, "READ_UNMUTED");
+    g_prop_val = 3;
+    expect(radio_mute_is_muted() == true, "READ_MUTED");
+    /* I2C read fails: must fall back to the last known hw state (true), not squelch(false) */
+    g_prop_fail = 1; s_squelch_muted = false;
+    expect(radio_mute_is_muted() == true, "FAIL_FALLBACK_LAST_MUTED");
+    s_hw_muted = false;
+    expect(radio_mute_is_muted() == false, "FAIL_FALLBACK_LAST_UNMUTED");
+    /* never known -> squelch state */
+    s_hw_mute_known = false; s_squelch_muted = true; g_prop_fail = 1;
+    expect(radio_mute_is_muted() == true, "UNKNOWN_SQUELCH_TRUE");
+    s_squelch_muted = false;
+    expect(radio_mute_is_muted() == false, "UNKNOWN_SQUELCH_FALSE");
+    /* radio_set_mute tracks accepted writes */
+    g_prop_fail = 0; g_set_calls = 0; g_last_set = -1;
+    expect(radio_set_mute(true) == ESP_OK && g_last_set == 1 && g_set_calls == 1, "SET_MUTE_TRUE");
+    g_prop_fail = 1; s_squelch_muted = false;
+    expect(radio_mute_is_muted() == true, "SET_MUTE_TRACKED");
+    g_set_fail = 1;
+    expect(radio_set_mute(false) == ESP_ERR_TIMEOUT && g_last_set == 1, "SET_MUTE_FAIL_KEEPS");
+    expect(radio_mute_is_muted() == true, "SET_MUTE_FAIL_STILL_MUTED");
+    g_set_fail = 0;
+    /* restore mute updates squelch mirror and writes the chip */
+    g_prop_fail = 0; g_set_calls = 0;
+    radio_restore_mute(true);
+    expect(g_last_set == 1 && s_squelch_muted == true && g_set_calls == 1, "RESTORE_TRUE");
+    radio_restore_mute(false);
+    expect(g_last_set == 0 && s_squelch_muted == false && g_set_calls == 2, "RESTORE_FALSE");
+    /* radio missing: no chip write, tracked state kept */
+    s_radio_ok = false; g_set_calls = 0;
+    expect(radio_set_mute(true) == ESP_ERR_INVALID_STATE && g_set_calls == 0, "NO_RADIO_SET");
+    s_radio_ok = true;
+    printf("fails=%d\n", fails);
+    return fails ? 1 : 0;
+}
+'''
+
+
+def test_mute_restore_safety():
+    print("[10] mute restore safety (no loud burst when the chip read fails)")
+    rc = read(os.path.join(MAIN, "radio.c"))
+    lua = read(os.path.join(MAIN, "lua_mr.c"))
+    menu = read(os.path.join(MAIN, "menu.c"))
+    check("static bool s_hw_muted;" in rc and "static bool s_hw_mute_known;" in rc,
+          "radio.c keeps the last accepted hard-mute state (s_hw_muted / s_hw_mute_known)")
+    check("esp_err_t radio_set_mute(bool muted)" in rc and
+          "esp_err_t radio_set_mute(bool muted);" in read(os.path.join(MAIN, "app.h")),
+          "app.h declares the tracked radio_set_mute()")
+    check("if (s_hw_mute_known) {\n        return s_hw_muted;\n    }" in rc,
+          "radio_mute_is_muted(): I2C failure falls back to the last known state, not false")
+    rm = fn_body(rc, "void radio_restore_mute(bool muted)")
+    check("s_squelch_muted = muted;" in rm and "radio_set_mute(muted);" in rm,
+          "radio_restore_mute() mirrors squelch state and restores the chip mute")
+    ra = fn_body(rc, "esp_err_t radio_apply(void)")
+    check("radio_set_mute(s_squelch_muted);" in ra,
+          "radio_apply() unmute after band/mode change respects an active squelch mute")
+    check(rc.count("si4732_set_mute(&s_radio") == 1 and
+          "si4732_set_mute(&s_radio" not in lua and "si4732_set_mute(&s_radio" not in menu,
+          "only radio_set_mute() calls si4732_set_mute (radio.c/1, lua_mr.c/0, menu.c/0)")
+
+    zig = zig_path()
+    check(zig is not None, "zig cc available for the mute harness")
+    if not zig:
+        return
+    i = rc.index("static bool s_hw_muted;")
+    j = rc.index("void rds_poll(uint32_t now)")
+    block = rc[i:j]
+    with tempfile.TemporaryDirectory() as td:
+        cp = os.path.join(td, "mute.c")
+        open(cp, "w").write(MUTE_HARNESS_HEAD + block + MUTE_HARNESS_TAIL)
+        exe = os.path.join(td, "mute")
+        r = subprocess.run([zig, "cc", "-std=c11", "-O1", "-w", cp, "-o", exe],
+                           capture_output=True, text=True, timeout=120)
+        check(r.returncode == 0, "mute harness compiles %s" % r.stderr[:200])
+        if r.returncode == 0:
+            o = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+            lines = o.stdout.splitlines()
+            check(o.returncode == 0 and " FAIL" not in o.stdout,
+                  "mute harness: all behaviour checks pass")
+            for tag, label in (
+                    ("READ_UNMUTED", "chip RX_HARD_MUTE=0 -> not muted"),
+                    ("READ_MUTED", "chip RX_HARD_MUTE!=0 -> muted"),
+                    ("FAIL_FALLBACK_LAST_MUTED", "I2C read fails while last known muted -> stays muted"),
+                    ("FAIL_FALLBACK_LAST_UNMUTED", "I2C read fails while last known unmuted -> unmuted"),
+                    ("UNKNOWN_SQUELCH_TRUE", "never known + read fails -> squelch state (true)"),
+                    ("UNKNOWN_SQUELCH_FALSE", "never known + read fails -> squelch state (false)"),
+                    ("SET_MUTE_TRUE", "radio_set_mute(true) writes the chip and records it"),
+                    ("SET_MUTE_TRACKED", "after radio_set_mute(true) a failed read still reports muted"),
+                    ("SET_MUTE_FAIL_KEEPS", "failed chip write does not change the recorded state"),
+                    ("SET_MUTE_FAIL_STILL_MUTED", "failed write keeps reporting muted"),
+                    ("RESTORE_TRUE", "radio_restore_mute(true) mutes the chip + squelch mirror"),
+                    ("RESTORE_FALSE", "radio_restore_mute(false) unmutes the chip + squelch mirror"),
+                    ("NO_RADIO_SET", "no radio: radio_set_mute returns INVALID_STATE, no I2C")):
+                check(tag + " OK" in lines, label)
+
+
+WIFI_RESTORE_HARNESS = r'''
+#include <stdio.h>
+#include "wifi_restore_plan.h"
+static int fails;
+static void expect(int cond, const char *name)
+{ printf("%s %s\n", name, cond ? "OK" : "FAIL"); if (!cond) fails++; }
+int main(void)
+{
+    /* the reported bug: -- @wifi add-on already connected STA, prev was STA */
+    expect(wifi_restore_plan(2, 2, true, true, true) == WIFI_RESTORE_NOOP,
+           "STA_CONNECTED_NOOP");
+    expect(wifi_restore_plan(2, 2, true, false, true) == WIFI_RESTORE_STA,
+           "STA_NOT_CONNECTED_RECONNECT");
+    expect(wifi_restore_plan(2, 2, true, true, false) == WIFI_RESTORE_STA,
+           "STA_SSID_CHANGED_RECONNECT");
+    expect(wifi_restore_plan(2, 1, true, false, true) == WIFI_RESTORE_STA,
+           "ADDON_AP_FALLBACK_RESTORES_STA");
+    expect(wifi_restore_plan(2, 0, false, false, true) == WIFI_RESTORE_STA,
+           "ADDON_NO_WIFI_RESTORES_STA");
+    expect(wifi_restore_plan(2, 3, true, true, true) == WIFI_RESTORE_STA,
+           "ADDON_APSTA_RESTORES_STA");
+    expect(wifi_restore_plan(3, 3, true, true, true) == WIFI_RESTORE_NOOP,
+           "APSTA_CONNECTED_NOOP");
+    expect(wifi_restore_plan(3, 2, true, true, true) == WIFI_RESTORE_APSTA,
+           "APSTA_ADDON_STA_RESTORES_APSTA");
+    expect(wifi_restore_plan(3, 0, false, false, true) == WIFI_RESTORE_APSTA,
+           "APSTA_ADDON_OFF_RESTORES_APSTA");
+    expect(wifi_restore_plan(3, 3, true, false, true) == WIFI_RESTORE_APSTA,
+           "APSTA_DISCONNECTED_RESTARTS");
+    expect(wifi_restore_plan(1, 1, true, false, true) == WIFI_RESTORE_NOOP,
+           "AP_ALREADY_UP_NOOP");
+    expect(wifi_restore_plan(1, 2, true, true, true) == WIFI_RESTORE_AP,
+           "AP_ADDON_STA_RESTORES_AP");
+    expect(wifi_restore_plan(1, 0, false, false, true) == WIFI_RESTORE_AP,
+           "AP_ADDON_OFF_RESTORES_AP");
+    expect(wifi_restore_plan(0, 0, false, false, true) == WIFI_RESTORE_NOOP,
+           "OFF_STAYS_OFF");
+    expect(wifi_restore_plan(0, 2, true, true, true) == WIFI_RESTORE_OFF,
+           "OFF_ADDON_STA_TURNS_OFF");
+    expect(wifi_restore_plan(0, 1, true, false, true) == WIFI_RESTORE_OFF,
+           "OFF_ADDON_AP_TURNS_OFF");
+    expect(wifi_restore_plan(0, 2, false, false, true) == WIFI_RESTORE_NOOP,
+           "OFF_NOT_STARTED_NOOP");
+    expect(wifi_restore_plan(9, 2, true, true, true) == WIFI_RESTORE_NOOP,
+           "UNKNOWN_MODE_NOOP");
+    printf("fails=%d\n", fails);
+    return fails ? 1 : 0;
+}
+'''
+
+
+def test_wifi_restore_plan():
+    print("[11] Wi-Fi restore after add-on exit (no double connect when already connected)")
+    hdr = read(os.path.join(MAIN, "wifi_restore_plan.h"))
+    ac = read(os.path.join(MAIN, "addons.c"))
+    check("#include <stdbool.h>" in hdr and 'esp_' not in
+          ''.join(l for l in hdr.splitlines() if l.strip().startswith('#')),
+          "wifi_restore_plan.h is pure C (no ESP-IDF includes, host-testable)")
+    wr = fn_body(ac, "static void wifi_restore_after_addon(void)")
+    check("wifi_restore_plan(s_prev_wifi, s_wifi_mode," in wr and
+          "s_wifi_started, s_sta_connected," in wr,
+          "addons.c decides with the pure wifi_restore_plan() rule")
+    check("if (op == WIFI_RESTORE_NOOP) {\n        return;\n    }" in wr and
+          wr.find("return;") < wr.find("wifi_sta_connect();"),
+          "already-connected STA -> early return before any wifi_*_connect() call")
+    check("wifi_start_apsta();" in wr and "wifi_start_ap();" in wr and
+          "wifi_off();" in wr,
+          "restore covers AP+STA, AP and OFF (add-on Wi-Fi shut down when it was off)")
+    check("else if (s_prev_wifi == 2) {\n        wifi_sta_connect();\n    }" not in ac,
+          "old unconditional wifi_sta_connect() on exit removed")
+    ent = fn_body(ac, "static void addons_enter_exclusive(bool allow_wifi)")
+    check("snprintf(s_prev_wifi_ssid, sizeof(s_prev_wifi_ssid), \"%s\", s_wifi_ssid);" in ent and
+          "snprintf(s_prev_wifi_pass, sizeof(s_prev_wifi_pass), \"%s\", s_wifi_pass);" in ent,
+          "previous STA SSID/password recorded before the add-on can change them")
+    res = fn_body(ac, "void addons_restore_system(void)")
+    check("wifi_restore_after_addon();" in res,
+          "addons_restore_system() uses the guarded restore helper")
+
+    zig = zig_path()
+    check(zig is not None, "zig cc available for the Wi-Fi restore harness")
+    if not zig:
+        return
+    with tempfile.TemporaryDirectory() as td:
+        cp = os.path.join(td, "wifi_restore.c")
+        open(cp, "w").write(WIFI_RESTORE_HARNESS)
+        exe = os.path.join(td, "wifi_restore")
+        r = subprocess.run([zig, "cc", "-std=c11", "-O1", "-w", "-I", MAIN,
+                            cp, "-o", exe], capture_output=True, text=True, timeout=120)
+        check(r.returncode == 0, "wifi_restore_plan harness compiles %s" % r.stderr[:200])
+        if r.returncode == 0:
+            o = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+            lines = o.stdout.splitlines()
+            check(o.returncode == 0 and " FAIL" not in o.stdout,
+                  "wifi_restore_plan: all 18 decision cases pass")
+            for tag, label in (
+                    ("STA_CONNECTED_NOOP", "prev STA + add-on connected STA + same SSID -> NOOP (no re-connect)"),
+                    ("STA_NOT_CONNECTED_RECONNECT", "prev STA + not connected -> wifi_sta_connect"),
+                    ("STA_SSID_CHANGED_RECONNECT", "prev STA + SSID changed -> wifi_sta_connect"),
+                    ("ADDON_AP_FALLBACK_RESTORES_STA", "add-on fell back to AP -> restore STA"),
+                    ("ADDON_NO_WIFI_RESTORES_STA", "prev STA + add-on left Wi-Fi off -> restore STA"),
+                    ("ADDON_APSTA_RESTORES_STA", "prev STA + add-on APSTA -> restore STA"),
+                    ("APSTA_CONNECTED_NOOP", "prev APSTA + connected APSTA -> NOOP"),
+                    ("APSTA_ADDON_STA_RESTORES_APSTA", "prev APSTA + add-on STA -> restore APSTA"),
+                    ("APSTA_ADDON_OFF_RESTORES_APSTA", "prev APSTA + add-on off -> restore APSTA"),
+                    ("APSTA_DISCONNECTED_RESTARTS", "prev APSTA + STA down -> restart APSTA"),
+                    ("AP_ALREADY_UP_NOOP", "prev AP + AP up -> NOOP"),
+                    ("AP_ADDON_STA_RESTORES_AP", "prev AP + add-on STA -> restore AP"),
+                    ("AP_ADDON_OFF_RESTORES_AP", "prev AP + add-on off -> restore AP"),
+                    ("OFF_STAYS_OFF", "prev off + off -> NOOP"),
+                    ("OFF_ADDON_STA_TURNS_OFF", "prev off + add-on STA -> wifi_off"),
+                    ("OFF_ADDON_AP_TURNS_OFF", "prev off + add-on AP -> wifi_off"),
+                    ("OFF_NOT_STARTED_NOOP", "prev off + driver not started -> NOOP"),
+                    ("UNKNOWN_MODE_NOOP", "unknown prev mode -> NOOP")):
+                check(tag + " OK" in lines, label)
 
 
 # --------------------------------------------------------------- E. build
@@ -893,21 +1558,21 @@ def test_build_docs_hygiene():
     bno = "27%02d%02d%s" % (mon.get(m.group(1), 0) if m else 0,
                             int(m.group(2)) if m else 0, tstr.replace(":", ""))
     check(len(bno) == 12 and bno.isdigit(), "descriptor build number %s" % bno)
-    check(len(pb) == 2779824, "prebuilt foxclover.bin size 2,779,824 B (%d)" % len(pb))
+    check(len(pb) == 2780480, "prebuilt foxclover.bin size 2,780,480 B (%d)" % len(pb))
     merged = open(os.path.join(PRE, "foxclover-merged.bin"), "rb").read()
-    check(len(merged) == 2845360 and len(merged) == 0x10000 + len(pb),
-          "prebuilt foxclover-merged.bin size 2,845,360 B = 0x10000 + app")
+    check(len(merged) == 2846016 and len(merged) == 0x10000 + len(pb),
+          "prebuilt foxclover-merged.bin size 2,846,016 B = 0x10000 + app")
     bl = open(os.path.join(PRE, "bootloader.bin"), "rb").read()
     pt = open(os.path.join(PRE, "partition-table.bin"), "rb").read()
     check(merged[:len(bl)] == bl and merged[0x8000:0x8000 + len(pt)] == pt and
           merged[0x10000:] == pb,
           "merged = bootloader@0 + partition-table@0x8000 + app@0x10000")
     check(hashlib.sha256(pb).hexdigest() ==
-          "69ea06342c6e33f2cd306033f3e195f8907efa28648d86d707d77433ebeb16c6",
-          "foxclover.bin sha256 69ea0634…")
+          "35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902",
+          "foxclover.bin sha256 35f12aee…")
     check(hashlib.sha256(merged).hexdigest() ==
-          "66feefe2bcbfd79470419ad658aede367153958275815fdacf0b156ca278f6fc",
-          "foxclover-merged.bin sha256 66feefe2…")
+          "780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812",
+          "foxclover-merged.bin sha256 780034e5…")
     sums = {}
     for ln in read(os.path.join(PRE, "SHA256SUMS.txt")).splitlines():
         if ln.strip():
@@ -922,21 +1587,22 @@ def test_build_docs_hygiene():
     pre_rd = read(os.path.join(PRE, "README.md"))
     check("FoxClover 2.2.12 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd and
-          "890,192" in pre_rd and "not been verified" in pre_rd,
+          "889,536" in pre_rd and "not been verified" in pre_rd,
           "prebuilt/README.md records 2.2.12, build %s, hashes, app0 free, I2S unverified" % bno)
     check("2.2.12 changes" in pre_rd and "-- @hold" in pre_rd and "mr.web_html" in pre_rd and
           "mr.audio_state" in pre_rd and "UNVERIFIED" in pre_rd,
           "prebuilt/README.md 2.2.12 section covers @hold, /addon, I2S unverified")
 
     # app0 free space from partition table (3,670,016 - app size)
-    check(0x380000 - len(pb) == 890192, "app0 free space 890,192 B (0xD9550)")
+    check(0x380000 - len(pb) == 889536, "app0 free space 889,536 B (0xD92C0)")
 
     # hygiene on the new / changed files
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude", "ChatGPT",
                  "Gemini", "Copilot", "BSOD"]
     files = [os.path.join(MAIN, f) for f in ("addon_web.c", "addon_web.h", "audio_i2s_config.h",
                                              "audio_stream.c", "audio_stream.h", "addons.c",
-                                             "addons.h", "lua_mr.c", "web.c", "web_ui.h")]
+                                             "addons.h", "lua_mr.c", "web.c", "web_ui.h",
+                                             "wifi_restore_plan.h")]
     files += [os.path.join(DOCS, "lua-api.md"), os.path.join(DOCS, "fox_websdr.lua"),
               os.path.join(PRE, "README.md"), os.path.join(V2, "main", "CMakeLists.txt")]
     hits = []
@@ -964,6 +1630,9 @@ def main():
     test_i2s_default_off_and_state_api()
     test_settings_api_and_storage()
     test_fox_websdr_sample()
+    test_si4732_bus_serialization()
+    test_mute_restore_safety()
+    test_wifi_restore_plan()
     test_build_docs_hygiene()
     print()
     if FAILS:

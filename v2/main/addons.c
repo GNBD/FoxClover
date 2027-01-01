@@ -41,6 +41,7 @@
 #include "ui_queue.h"
 #include "audio_stream.h"
 #include "addon_web.h"
+#include "wifi_restore_plan.h"
 #include "ble.h"
 #include "wifi.h"
 
@@ -106,6 +107,10 @@ static int s_input_tail;
 static uint8_t s_prev_wifi;
 static bool    s_prev_ble;
 static bool    s_prev_muted;   /* 2.2.1: 진입 직전의 실제 하드 뮤트 상태 */
+/* 2.2.12 hotfix: 애드온이 -- @wifi 로 다른 네트워크를 고르더라도 종료 때
+   원래 선택해 둔 STA 네트워크로 되돌릴 수 있게 함께 기억한다. */
+static char    s_prev_wifi_ssid[33];
+static char    s_prev_wifi_pass[65];
 /* 2.2.1: 애드온 종료 직후 입력 잠금(ms). 종료 버튼이 라디오 화면에서
    다시 발동(이중 실행)하지 않도록 잠깐 무시한다. */
 #define ADDON_EXIT_COOLDOWN_MS 250u
@@ -2894,6 +2899,8 @@ static void addons_enter_exclusive(bool allow_wifi)
 {
     s_prev_wifi = s_wifi_mode;
     s_prev_ble = s_ble_on;
+    snprintf(s_prev_wifi_ssid, sizeof(s_prev_wifi_ssid), "%s", s_wifi_ssid);
+    snprintf(s_prev_wifi_pass, sizeof(s_prev_wifi_pass), "%s", s_wifi_pass);
     /* 2.2.1: 뮤트는 종료 때 이 값으로만 되돌린다 (주파수/볼륨은 유지) */
     s_prev_muted = radio_mute_is_muted();
 
@@ -2941,18 +2948,53 @@ static void addons_enter_exclusive(bool allow_wifi)
        여기서 Wi-Fi 를 꺼도 httpd 자기정지 데드락이 없다. */
 }
 
+/* 애드온 종료 뒤 Wi-Fi 를 들어가기 전 상태로 되돌린다 (2.2.12 hotfix).
+ * 판단은 wifi_restore_plan.h 의 순수 규칙에 맡긴다:
+ *   - -- @wifi 애드온이 이미 STA 에 붙어 있으면 아무것도 하지 않는다
+ *     (예전에는 살아 있는 연결 위에 wifi_sta_connect() 를 또 걸어
+ *      esp_wifi_stop → http_stop → set_config → connect 를 다시 태워
+ *      브라우저/웹 세션을 끊고 재연결을 반복했다).
+ *   - 모드가 다르거나 SSID 가 바뀌었을 때만 깨끗하게 다시 올린다.
+ *   - 들어가기 전 Wi-Fi 가 꺼져 있었다면 애드온이 올린 Wi-Fi 도 끈다. */
+static void wifi_restore_after_addon(void)
+{
+    bool same_ssid = (strcmp(s_wifi_ssid, s_prev_wifi_ssid) == 0);
+    wifi_restore_op_t op = wifi_restore_plan(s_prev_wifi, s_wifi_mode,
+                                             s_wifi_started, s_sta_connected,
+                                             same_ssid);
+    if (op == WIFI_RESTORE_NOOP) {
+        return;
+    }
+    if (!same_ssid) {
+        /* 애드온이 골라 둔 SSID/비밀번호를 원래 선택으로 되돌린다. */
+        snprintf(s_wifi_ssid, sizeof(s_wifi_ssid), "%s", s_prev_wifi_ssid);
+        snprintf(s_wifi_pass, sizeof(s_wifi_pass), "%s", s_prev_wifi_pass);
+    }
+    switch (op) {
+    case WIFI_RESTORE_OFF:
+        wifi_off();
+        break;
+    case WIFI_RESTORE_AP:
+        wifi_start_ap();
+        break;
+    case WIFI_RESTORE_STA:
+        wifi_sta_connect();
+        break;
+    case WIFI_RESTORE_APSTA:
+        wifi_start_apsta();     /* AP+STA 로 깨끗이 복원 (AP-only 로 남기지 않음) */
+        break;
+    case WIFI_RESTORE_NOOP:
+    default:
+        break;
+    }
+}
+
 void addons_restore_system(void)
 {
     if (s_prev_ble) {
         ble_set_enabled(true);
     }
-    if (s_prev_wifi == 3) {
-        wifi_start_apsta();     /* AP+STA 로 깨끗이 복원 (AP-only 로 남기지 않음) */
-    } else if (s_prev_wifi == 1) {
-        wifi_start_ap();
-    } else if (s_prev_wifi == 2) {
-        wifi_sta_connect();
-    }
+    wifi_restore_after_addon();
     /* 2.2.1: 복원은 뮤트만. 애드온이 바꾼 주파수/볼륨은 그대로 둔다. */
     radio_restore_mute(s_prev_muted);
     /* 종료 입력 쿨다운 + 남은 입력 비우기 (종료 직후 이중 발동 방지) */

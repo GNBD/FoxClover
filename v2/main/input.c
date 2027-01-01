@@ -42,6 +42,7 @@
 #include "band.h"
 #include "display.h"
 #include "ui.h"
+#include "ui_hidden.h"
 #include "splash.h"
 #include "encoder.h"
 #include "audio.h"
@@ -436,6 +437,10 @@ void on_encoder(int d)
         s_nav_ms = now;
         about_page_move(d);
         break;
+    case HMI_HIDDEN:
+        s_nav_ms = now;
+        hidden_move(d);
+        break;
     case HMI_EIBI_CONFIRM:
         s_nav_ms = now;
         s_eibi_yes = !s_eibi_yes;
@@ -624,7 +629,16 @@ void on_button(bool long_press)
         return;
     }
     if (s_hmi == HMI_ABOUT) {
-        page_set();
+        if (long_press) {
+            page_set();
+        } else if (!about_press()) {
+            /* 2.2.10: short press counts toward the 7-click hidden menu;
+               hold (long press) still goes back. */
+        }
+        return;
+    }
+    if (s_hmi == HMI_HIDDEN) {
+        hidden_press(long_press);
         return;
     }
     if (s_hmi == HMI_FILES) {
@@ -779,6 +793,9 @@ void on_button(bool long_press)
     case HMI_BRT:
         s_nav_ms = now;
         shell_return();
+        break;
+    case HMI_HIDDEN:
+        hidden_press(long_press);
         break;
     case HMI_CLOCK:
         app_back();

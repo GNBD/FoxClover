@@ -39,6 +39,13 @@ int  shell_level(void);                /* 0=그리드, 1=카테고리 */
 /* --- 레벨 슬라이더 (상단 가로 알약) --- */
 void slider_volume_draw(const ui_state_t *s);
 void slider_bright_draw(void);
+/* 2.2.10: non-modal top pill overlay for remote volume / brightness changes:
+   draws on top of any normal screen (excluded: boot splash, HMI_ERROR,
+   HMI_LUA, HMI_VOL/HMI_BRT) and restores the covered strip after 1.8 s. */
+void ui_pill_show_volume(int level);
+void ui_pill_show_bright(int level, bool auto_mode);
+void ui_pill_tick(uint32_t now);
+bool ui_pill_active(void);
 
 /* --- 애니메이션 엔진: 메인 루프에서 매 틱 호출 --- */
 void anim_begin(int kind);

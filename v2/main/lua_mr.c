@@ -37,6 +37,7 @@
 #include "band.h"
 #include "display.h"
 #include "ui.h"
+#include "ui_tokens.h"
 #include "app.h"
 #include "audio.h"
 #include "hmi.h"
@@ -58,7 +59,7 @@
 #define LUA_MAX_INSTRUCTIONS 8000000
 /* Lua VM 힙 상한 (PSRAM). 넘으면 Lua 메모리 오류로 pcall 이 잡고 라디오로 복귀.
    내부 RAM 으로의 폴백은 하지 않는다 — 라디오 코어 메모리를 지키기 위해. */
-#define LUA_MEM_LIMIT (1024u * 1024u)
+#define LUA_MEM_LIMIT (2048u * 1024u)
 static size_t s_lua_mem_used;
 
 typedef struct {
@@ -1294,14 +1295,22 @@ static int l_fs_read(lua_State *L)
     if (!path_ok(L, p, full, sizeof(full))) {
         return 2;
     }
-    char *buf = heap_caps_malloc(ADDON_SCRIPT_MAX, MALLOC_CAP_SPIRAM);
+    /* 2.2.10: allocate the actual file size (+1 NUL) from PSRAM, not the
+       512 KiB cap, so small reads stay tiny. */
+    int fsz = flashfs_size(p);
+    if (fsz < 0 || fsz > ADDON_SCRIPT_MAX) {
+        lua_pushnil(L);
+        lua_pushstring(L, fsz < 0 ? "read failed" : "file too large");
+        return 2;
+    }
+    char *buf = heap_caps_malloc((size_t)fsz + 1, MALLOC_CAP_SPIRAM);
     if (!buf) {
         lua_pushnil(L);
         lua_pushstring(L, "no memory");
         return 2;
     }
     size_t len = 0;
-    bool ok = flashfs_read_file(p, buf, ADDON_SCRIPT_MAX, &len);
+    bool ok = flashfs_read_file(p, buf, (size_t)fsz + 1, &len);
     if (ok) {
         lua_pushlstring(L, buf, len);
         heap_caps_free(buf);
@@ -1658,11 +1667,11 @@ static int l_http_get(lua_State *L)
     }
     esp_http_client_cleanup(cl);
     if (exited) {
+        /* 2.2.10: long-press exit during a fetch ends the add-on cleanly
+           (E_EXIT) instead of handing back an empty body that could raise a
+           spurious E_RUNTIME error screen. */
         heap_caps_free(buf);
-        lua_pushlstring(L, "", 0);
-        lua_pushinteger(L, status);
-        lua_pushstring(L, "exit");
-        return 3;
+        return luaL_error(L, "E_EXIT");
     }
     buf[got] = '\0';
     lua_pushlstring(L, buf, (size_t)got);
@@ -2102,6 +2111,483 @@ static int l_store_set(lua_State *L)
     return 1;
 }
 
+
+/* ------------------------------------------------- 2.2.10 new APIs */
+
+/* mr.get_palette() -> { bg=, panel=, cell=, hl=, hsel=, line=, track=, fg=,
+   muted=, accent=, accent_hi=, gold=, ok=, warn=, red=, blue=, alt=,
+   on_accent= } — active theme RGB565 colours. */
+static int l_get_palette(lua_State *L)
+{
+    lua_newtable(L);
+    lua_pushinteger(L, UI_BG);         lua_setfield(L, -2, "bg");
+    lua_pushinteger(L, UI_PANEL);      lua_setfield(L, -2, "panel");
+    lua_pushinteger(L, UI_CELL);       lua_setfield(L, -2, "cell");
+    lua_pushinteger(L, UI_HL);         lua_setfield(L, -2, "hl");
+    lua_pushinteger(L, UI_HSEL);       lua_setfield(L, -2, "hsel");
+    lua_pushinteger(L, UI_LINE);       lua_setfield(L, -2, "line");
+    lua_pushinteger(L, UI_TRACK);      lua_setfield(L, -2, "track");
+    lua_pushinteger(L, UI_FG);         lua_setfield(L, -2, "fg");
+    lua_pushinteger(L, UI_MUTED);      lua_setfield(L, -2, "muted");
+    lua_pushinteger(L, UI_ACC);        lua_setfield(L, -2, "accent");
+    lua_pushinteger(L, UI_ACC_HI);     lua_setfield(L, -2, "accent_hi");
+    lua_pushinteger(L, UI_GOLD);       lua_setfield(L, -2, "gold");
+    lua_pushinteger(L, UI_OK);         lua_setfield(L, -2, "ok");
+    lua_pushinteger(L, UI_WARN);       lua_setfield(L, -2, "warn");
+    lua_pushinteger(L, UI_RED);        lua_setfield(L, -2, "red");
+    lua_pushinteger(L, UI_BLUE);       lua_setfield(L, -2, "blue");
+    lua_pushinteger(L, UI_ACCENT_ALT); lua_setfield(L, -2, "alt");
+    lua_pushinteger(L, UI_ON_ACC);     lua_setfield(L, -2, "on_accent");
+    return 1;
+}
+
+/* mr.json_decode(str) -> value | nil, err.  Tiny recursive-descent parser:
+   input capped at 16 KiB, nesting capped at 16 levels; every value is built
+   directly in Lua memory (PSRAM pool, 2 MiB cap) and errors are returned as
+   nil, "json: ..." so pcall never sees a C error. */
+#define JSON_LITE_MAX_INPUT 16384
+#define JSON_LITE_MAX_DEPTH 16
+
+typedef struct {
+    const char *p;
+    const char *end;
+    lua_State  *L;
+    char        err[32];
+} jlite_t;
+
+static void jl_err(jlite_t *j, const char *why)
+{
+    snprintf(j->err, sizeof(j->err), "json: %s", why);
+}
+
+static void jl_skip(jlite_t *j)
+{
+    while (j->p < j->end && (*j->p == ' ' || *j->p == '\t' ||
+                             *j->p == '\n' || *j->p == '\r')) {
+        ++j->p;
+    }
+}
+
+static int jl_hex4(const char *p, const char *end, unsigned *out)
+{
+    if (end - p < 4) {
+        return 0;
+    }
+    unsigned v = 0;
+    for (int i = 0; i < 4; ++i) {
+        char c = p[i];
+        unsigned d;
+        if (c >= '0' && c <= '9') d = (unsigned)(c - '0');
+        else if (c >= 'a' && c <= 'f') d = (unsigned)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') d = (unsigned)(c - 'A' + 10);
+        else return 0;
+        v = (v << 4) | d;
+    }
+    *out = v;
+    return 1;
+}
+
+static void jl_utf8(luaL_Buffer *b, unsigned cp)
+{
+    if (cp < 0x80) {
+        luaL_addchar(b, (char)cp);
+    } else if (cp < 0x800) {
+        luaL_addchar(b, (char)(0xC0 | (cp >> 6)));
+        luaL_addchar(b, (char)(0x80 | (cp & 0x3F)));
+    } else if (cp < 0x10000) {
+        luaL_addchar(b, (char)(0xE0 | (cp >> 12)));
+        luaL_addchar(b, (char)(0x80 | ((cp >> 6) & 0x3F)));
+        luaL_addchar(b, (char)(0x80 | (cp & 0x3F)));
+    } else {
+        luaL_addchar(b, (char)(0xF0 | (cp >> 18)));
+        luaL_addchar(b, (char)(0x80 | ((cp >> 12) & 0x3F)));
+        luaL_addchar(b, (char)(0x80 | ((cp >> 6) & 0x3F)));
+        luaL_addchar(b, (char)(0x80 | (cp & 0x3F)));
+    }
+}
+
+static int jl_string(jlite_t *j)
+{
+    lua_State *L = j->L;
+    luaL_Buffer b;
+    luaL_buffinit(L, &b);
+    ++j->p;                         /* opening quote */
+    while (j->p < j->end) {
+        unsigned char c = (unsigned char)*j->p++;
+        if (c == '"') {
+            luaL_pushresult(&b);
+            return 1;
+        }
+        if (c != '\\') {
+            if (c < 0x20) {
+                jl_err(j, "control char in string");
+                return 0;
+            }
+            luaL_addchar(&b, (char)c);
+            continue;
+        }
+        if (j->p >= j->end) {
+            break;
+        }
+        char e = *j->p++;
+        switch (e) {
+        case '"': case '\\': case '/': luaL_addchar(&b, e); break;
+        case 'b': luaL_addchar(&b, '\b'); break;
+        case 'f': luaL_addchar(&b, '\f'); break;
+        case 'n': luaL_addchar(&b, '\n'); break;
+        case 'r': luaL_addchar(&b, '\r'); break;
+        case 't': luaL_addchar(&b, '\t'); break;
+        case 'u': {
+            unsigned cp = 0;
+            if (!jl_hex4(j->p, j->end, &cp)) {
+                jl_err(j, "bad \\u escape");
+                return 0;
+            }
+            j->p += 4;
+            if (cp >= 0xD800 && cp <= 0xDBFF) {
+                unsigned lo = 0;
+                if (j->end - j->p >= 6 && j->p[0] == '\\' && j->p[1] == 'u' &&
+                    jl_hex4(j->p + 2, j->end, &lo) &&
+                    lo >= 0xDC00 && lo <= 0xDFFF) {
+                    j->p += 6;
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                }
+            }
+            jl_utf8(&b, cp);
+            break;
+        }
+        default:
+            jl_err(j, "bad escape");
+            return 0;
+        }
+    }
+    jl_err(j, "unterminated string");
+    return 0;
+}
+
+static int jl_value(jlite_t *j, int depth);
+
+static int jl_number(jlite_t *j)
+{
+    const char *s = j->p;
+    char *end = NULL;
+    double v = strtod(s, &end);
+    if (end == s || end > j->end) {
+        jl_err(j, "bad number");
+        return 0;
+    }
+    j->p = end;
+    lua_pushnumber(j->L, (lua_Number)v);
+    return 1;
+}
+
+static int jl_array(jlite_t *j, int depth)
+{
+    lua_State *L = j->L;
+    ++j->p;                         /* [ */
+    lua_createtable(L, 8, 0);
+    lua_Integer idx = 1;
+    jl_skip(j);
+    if (j->p < j->end && *j->p == ']') {
+        ++j->p;
+        return 1;
+    }
+    for (;;) {
+        if (!jl_value(j, depth + 1)) {
+            return 0;
+        }
+        lua_rawseti(L, -2, idx++);
+        jl_skip(j);
+        if (j->p >= j->end) {
+            jl_err(j, "unterminated array");
+            return 0;
+        }
+        if (*j->p == ',') {
+            ++j->p;
+            continue;
+        }
+        if (*j->p == ']') {
+            ++j->p;
+            return 1;
+        }
+        jl_err(j, "expected , or ]");
+        return 0;
+    }
+}
+
+static int jl_object(jlite_t *j, int depth)
+{
+    lua_State *L = j->L;
+    ++j->p;                         /* { */
+    lua_createtable(L, 0, 8);
+    jl_skip(j);
+    if (j->p < j->end && *j->p == '}') {
+        ++j->p;
+        return 1;
+    }
+    for (;;) {
+        jl_skip(j);
+        if (j->p >= j->end || *j->p != '"') {
+            jl_err(j, "expected key");
+            return 0;
+        }
+        if (!jl_string(j)) {
+            return 0;
+        }
+        jl_skip(j);
+        if (j->p >= j->end || *j->p != ':') {
+            jl_err(j, "expected :");
+            return 0;
+        }
+        ++j->p;
+        if (!jl_value(j, depth + 1)) {
+            return 0;
+        }
+        lua_settable(L, -3);        /* pops key + value, table remains */
+        jl_skip(j);
+        if (j->p >= j->end) {
+            jl_err(j, "unterminated object");
+            return 0;
+        }
+        if (*j->p == ',') {
+            ++j->p;
+            continue;
+        }
+        if (*j->p == '}') {
+            ++j->p;
+            return 1;
+        }
+        jl_err(j, "expected , or }");
+        return 0;
+    }
+}
+
+static int jl_value(jlite_t *j, int depth)
+{
+    if (depth > JSON_LITE_MAX_DEPTH) {
+        jl_err(j, "depth limit");
+        return 0;
+    }
+    jl_skip(j);
+    if (j->p >= j->end) {
+        jl_err(j, "unexpected end");
+        return 0;
+    }
+    char c = *j->p;
+    if (c == '{') {
+        return jl_object(j, depth);
+    }
+    if (c == '[') {
+        return jl_array(j, depth);
+    }
+    if (c == '"') {
+        return jl_string(j);
+    }
+    if (c == '-' || (c >= '0' && c <= '9')) {
+        return jl_number(j);
+    }
+    if (j->end - j->p >= 4 && memcmp(j->p, "true", 4) == 0) {
+        j->p += 4;
+        lua_pushboolean(j->L, 1);
+        return 1;
+    }
+    if (j->end - j->p >= 5 && memcmp(j->p, "false", 5) == 0) {
+        j->p += 5;
+        lua_pushboolean(j->L, 0);
+        return 1;
+    }
+    if (j->end - j->p >= 4 && memcmp(j->p, "null", 4) == 0) {
+        j->p += 4;
+        lua_pushnil(j->L);
+        return 1;
+    }
+    jl_err(j, "unexpected token");
+    return 0;
+}
+
+static int l_json_decode(lua_State *L)
+{
+    size_t len = 0;
+    const char *s = luaL_checklstring(L, 1, &len);
+    if (len > JSON_LITE_MAX_INPUT) {
+        lua_pushnil(L);
+        lua_pushstring(L, "json: input too large");
+        return 2;
+    }
+    jlite_t j = { s, s + len, L, "" };
+    if (!jl_value(&j, 0)) {
+        lua_pushnil(L);
+        lua_pushstring(L, j.err[0] ? j.err : "json: parse error");
+        return 2;
+    }
+    jl_skip(&j);
+    if (j.p != j.end) {
+        lua_pushnil(L);
+        lua_pushstring(L, "json: trailing data");
+        return 2;
+    }
+    return 1;
+}
+
+/* mr.http_post(url, body[, content_type]) -> body, status, err(nil on ok).
+   Same guards as mr.http_get(): needs -- @wifi / STA; body capped at 8 KiB;
+   10 s timeout; at most 3 redirects (307/308 keep POST, 301/302/303 switch
+   to GET); aborts at once with E_EXIT when the user leaves the add-on. */
+static int l_http_post(lua_State *L)
+{
+    const char *url = luaL_checkstring(L, 1);
+    size_t blen = 0;
+    const char *body = luaL_checklstring(L, 2, &blen);
+    const char *ctype = lua_isstring(L, 3) ? lua_tostring(L, 3)
+                                           : "application/json";
+    if (blen > 8192) {
+        lua_pushnil(L);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "body too large (max 8192)");
+        return 3;
+    }
+    if (s_wifi_mode == 0) {
+        lua_pushnil(L);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "Wi-Fi is off");
+        return 3;
+    }
+    if (s_wifi_mode == 1 && !url_is_local_host(url)) {
+        lua_pushnil(L);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "AP only (no STA)");
+        return 3;
+    }
+    int cap = 4096;
+    char *buf = heap_caps_malloc((size_t)cap + 1, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        lua_pushnil(L);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "no memory");
+        return 3;
+    }
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .timeout_ms = 10000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .buffer_size = 1024,
+        .user_agent = "FoxClover/2.2",
+    };
+    esp_http_client_handle_t cl = esp_http_client_init(&cfg);
+    if (!cl) {
+        heap_caps_free(buf);
+        lua_pushnil(L);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "bad URL");
+        return 3;
+    }
+    esp_http_client_set_method(cl, HTTP_METHOD_POST);
+    esp_http_client_set_header(cl, "Content-Type", ctype);
+    bool posting = true;
+    int got = 0;
+    int status = 0;
+    char why[32] = "";
+    bool exited = false;
+    for (int hop = 0; hop <= 3; ++hop) {
+        if (addons_exit_requested()) {
+            exited = true;
+            break;
+        }
+        got = 0;
+        why[0] = '\0';
+        esp_err_t err;
+        if (posting) {
+            esp_http_client_set_post_field(cl, body, (int)blen);
+            err = esp_http_client_open(cl, (int)blen);
+        } else {
+            err = esp_http_client_open(cl, 0);
+        }
+        if (err != ESP_OK) {
+            snprintf(why, sizeof(why), "open failed (%d)", (int)err);
+            status = 0;
+            break;
+        }
+        if (posting) {
+            (void)esp_http_client_write(cl, body, (int)blen);
+        }
+        esp_http_client_fetch_headers(cl);
+        int r;
+        while (got < cap && (r = esp_http_client_read(cl, buf + got,
+                                                      cap - got)) > 0) {
+            got += r;
+            if (addons_exit_requested()) {
+                exited = true;
+                break;
+            }
+        }
+        esp_http_client_close(cl);
+        status = esp_http_client_get_status_code(cl);
+        if (exited) {
+            break;
+        }
+        bool redirect = (status == 301 || status == 302 || status == 303 ||
+                         status == 307 || status == 308);
+        if (!redirect || hop == 3) {
+            break;
+        }
+        if (esp_http_client_set_redirection(cl) != ESP_OK) {
+            snprintf(why, sizeof(why), "bad redirect");
+            break;
+        }
+        if (status == 301 || status == 302 || status == 303) {
+            esp_http_client_set_method(cl, HTTP_METHOD_GET);
+            posting = false;
+        }
+    }
+    esp_http_client_cleanup(cl);
+    if (exited) {
+        heap_caps_free(buf);
+        return luaL_error(L, "E_EXIT");
+    }
+    buf[got] = '\0';
+    lua_pushlstring(L, buf, (size_t)got);
+    lua_pushinteger(L, status);
+    if (status >= 200 && status < 300 && got > 0) {
+        lua_pushnil(L);
+    } else if (why[0]) {
+        lua_pushstring(L, why);
+    } else if (status < 200 || status >= 300) {
+        lua_pushfstring(L, "http %d", status);
+    } else {
+        lua_pushstring(L, "empty body");
+    }
+    heap_caps_free(buf);
+    return 3;
+}
+
+/* mr.bitmap(x, y, w, h, data[, fg[, bg]]) — 1-bit sprite in ONE display
+   command (MSB-first bits, rows padded to whole bytes). */
+static int l_bitmap(lua_State *L)
+{
+    if (!ctx(L)->app) {
+        return deny_app(L);
+    }
+    int x = (int)luaL_checkinteger(L, 1);
+    int y = (int)luaL_checkinteger(L, 2);
+    int w = (int)luaL_checkinteger(L, 3);
+    int h = (int)luaL_checkinteger(L, 4);
+    size_t len = 0;
+    const char *data = luaL_checklstring(L, 5, &len);
+    uint16_t fg = (uint16_t)color_arg(L, 6, UI_FG);
+    uint16_t bg = (uint16_t)color_arg(L, 7, UI_BG);
+    if (w <= 0 || h <= 0 || w > 320 || h > 170) {
+        return luaL_error(L, "bitmap: size out of range");
+    }
+    size_t need = (((size_t)w + 7u) / 8u) * (size_t)h;
+    if (len < need) {
+        return luaL_error(L, "bitmap: data too short (%u < %u)",
+                          (unsigned)len, (unsigned)need);
+    }
+    display_draw_bitmap_1bpp((int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h,
+                             (const uint8_t *)data, fg, bg);
+    return 0;
+}
+
 /* ------------------------------------------------------------- 등록 */
 
 static const luaL_Reg s_radio_funcs[] = {
@@ -2145,6 +2631,7 @@ static const luaL_Reg s_radio_funcs[] = {
     {"audio_stop", l_audio_stop}, {"audio_volume", l_audio_volume},
     {"audio_active", l_audio_active},
     {"wifi_status", l_wifi_status}, {"http_get", l_http_get},
+    {"http_post", l_http_post},
     {"wifi_on", l_wifi_on}, {"wifi_off", l_wifi_off},
     {"clear", l_clear}, {"rect", l_rect}, {"text", l_text},
     {"line", l_line}, {"pixel", l_pixel}, {"circle", l_circle},
@@ -2154,6 +2641,8 @@ static const luaL_Reg s_radio_funcs[] = {
     {"scroll_rect", l_scroll_rect}, {"text_w", l_text_w},
     {"get_lang", l_get_lang}, {"get_band_range", l_get_band_range},
     {"get_location", l_get_location}, {"get_solar", l_get_solar},
+    {"get_palette", l_get_palette}, {"json_decode", l_json_decode},
+    {"bitmap", l_bitmap},
     {"adc_sample", l_adc_sample},
     {NULL, NULL}
 };

@@ -31,8 +31,9 @@ extern "C" {
 #endif
 
 /* 스크립트는 PSRAM 에 올리므로 크게 잡아도 내부 RAM 을 쓰지 않는다.
-   FoxClover 2.2.2: raised 64 KiB -> 128 KiB. */
-#define ADDON_SCRIPT_MAX (128 * 1024)
+   FoxClover 2.2.2: raised 64 KiB -> 128 KiB.
+   FoxClover 2.2.10: raised 128 KiB -> 512 KiB (allocated by actual file size). */
+#define ADDON_SCRIPT_MAX (512 * 1024)
 
 /* input codes shared with the Lua poll_input() */
 enum {

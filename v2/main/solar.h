@@ -35,6 +35,16 @@ float solar_kp(void);
 bool  solar_have_pm(void);
 float solar_pm10(void);
 float solar_pm25(void);
+/* FoxClover 2.2.10: US AQI from the same Open-Meteo air-quality response */
+bool  solar_have_aqi(void);
+float solar_us_aqi(void);
+/* FoxClover 2.2.10: NOAA solar wind summary (speed / Bt / Bz) */
+bool  solar_have_wind(void);
+float solar_wind_km_s(void);
+bool  solar_have_bt(void);
+float solar_bt(void);
+bool  solar_have_bz(void);
+float solar_bz(void);
 
 /* NOAA R / S / G scales (noaa-scales.json, current "0" object) */
 bool solar_have_r(void);

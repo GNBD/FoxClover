@@ -120,6 +120,14 @@ esp_err_t display_fill_rect(int16_t x, int16_t y, uint16_t w, uint16_t h,
 esp_err_t display_draw_rgb565(int16_t x, int16_t y, uint16_t w, uint16_t h,
                               const uint16_t *data);
 
+/** @brief FoxClover 2.2.10: 1-bit sprite blit (MSB-first, rows padded to whole
+ *  bytes: rowbytes = (w + 7) / 8). Bit 1 -> fg, bit 0 -> bg. One deferred
+ *  display command when called from a non-owner task; data is copied into the
+ *  PSRAM command buffer so the caller may free it immediately. */
+esp_err_t display_draw_bitmap_1bpp(int16_t x, int16_t y, uint16_t w, uint16_t h,
+                                   const uint8_t *data, uint16_t fg,
+                                   uint16_t bg);
+
 /** @brief 4bpp alpha mask (rows padded to whole bytes), blended fg onto bg */
 esp_err_t display_draw_aa_mask(int16_t x, int16_t y, uint16_t w, uint16_t h,
                                const uint8_t *mask, uint16_t fg, uint16_t bg);
@@ -181,6 +189,13 @@ uint16_t *display_sprite_words(void);
 uint16_t display_draw_text(int16_t x, int16_t y, const char *text,
                            display_font_t font, uint16_t fg, uint16_t bg,
                            display_datum_t datum);
+
+/** @brief FoxClover 2.2.10: alpha-only text (no background fill; alpha is
+ *  blended over whatever pixels are already in the sprite). Used for text on
+ *  top of the animated weather sky gradient. Owner task only. */
+uint16_t display_draw_text_alpha(int16_t x, int16_t y, const char *text,
+                                 display_font_t font, uint16_t fg,
+                                 display_datum_t datum);
 
 /** @brief 텍스트 폭(px) (현재 폰트 메트릭 기준) */
 uint16_t display_text_width(const char *text, display_font_t font);

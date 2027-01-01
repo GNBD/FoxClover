@@ -395,64 +395,75 @@ static void check_weather_nav(int cities)
     int total = 2 + cities;
     weather_nav_t n = { 0, 0, 0 };
 
-    /* forward: 0 -> 1 -> 2 -> 3[0..total-1] -> 0 */
+    /* forward: 0 -> 1 -> 2 -> 3 -> 4 -> 5[0..total-1] -> 0 */
     weather_nav_move(&n, 1, total);
     CK(n.page == 1);
     weather_nav_move(&n, 1, total);
     CK(n.page == 2);
     weather_nav_move(&n, 1, total);
-    CK(n.page == 3 && n.loc_cur == 0 && n.loc_top == 0);
+    CK(n.page == 3);
+    weather_nav_move(&n, 1, total);
+    CK(n.page == 4);
+    weather_nav_move(&n, 1, total);
+    CK(n.page == WEATHER_NAV_LOC_PAGE && n.loc_cur == 0 && n.loc_top == 0);
     for (int i = 1; i < total; ++i) {
         weather_nav_move(&n, 1, total);
-        CK(n.page == 3 && n.loc_cur == i);
+        CK(n.page == WEATHER_NAV_LOC_PAGE && n.loc_cur == i);
         CK(n.loc_cur >= n.loc_top && n.loc_cur < n.loc_top + WEATHER_NAV_LOC_ROWS);
         CK(n.loc_top >= 0 && n.loc_top <= weather_nav_max_top(total));
     }
     weather_nav_move(&n, 1, total);
     CK(n.page == 0);                       /* escapes the last row to NOW */
 
-    /* reverse: 0 -> 3[last row visible] -> ... -> 3[0] -> 2 -> 1 -> 0 */
+    /* reverse: 0 -> 5[last row visible] -> ... -> 5[0] -> 4 -> 3 -> 2 -> 1 -> 0 */
     weather_nav_move(&n, -1, total);
-    CK(n.page == 3 && n.loc_cur == total - 1);
+    CK(n.page == WEATHER_NAV_LOC_PAGE && n.loc_cur == total - 1);
     CK(n.loc_top == weather_nav_max_top(total));
     CK(n.loc_cur >= n.loc_top && n.loc_cur < n.loc_top + WEATHER_NAV_LOC_ROWS);
     for (int i = total - 2; i >= 0; --i) {
         weather_nav_move(&n, -1, total);
-        CK(n.page == 3 && n.loc_cur == i);
+        CK(n.page == WEATHER_NAV_LOC_PAGE && n.loc_cur == i);
         CK(n.loc_cur >= n.loc_top && n.loc_cur < n.loc_top + WEATHER_NAV_LOC_ROWS);
     }
     weather_nav_move(&n, -1, total);
-    CK(n.page == 2);                       /* escapes the top row to SPACE / DX */
+    CK(n.page == 4);                       /* escapes the top row to HF BANDS NOW */
+    weather_nav_move(&n, -1, total);
+    CK(n.page == 3);
+    weather_nav_move(&n, -1, total);
+    CK(n.page == 2);
     weather_nav_move(&n, -1, total);
     CK(n.page == 1);
     weather_nav_move(&n, -1, total);
     CK(n.page == 0);
 
-    /* random walk: goes both ways inside page 3, never traps or overflows */
+    /* random walk: goes both ways inside page 5, never traps or overflows */
     unsigned int lcg = 12345u + (unsigned)cities;
-    int pages_seen[4] = { 0, 0, 0, 0 };
+    int pages_seen[WEATHER_NAV_PAGES];
+    for (int i = 0; i < WEATHER_NAV_PAGES; ++i) pages_seen[i] = 0;
     n.page = 0; n.loc_cur = 0; n.loc_top = 0;
-    for (int step = 0; step < 800; ++step) {
+    for (int step = 0; step < 1200; ++step) {
         lcg = lcg * 1103515245u + 12345u;
         int d = ((lcg >> 16) & 1) ? 1 : -1;
         weather_nav_move(&n, d, total);
         CK(n.page >= 0 && n.page < WEATHER_NAV_PAGES);
         CK(n.loc_cur >= 0 && n.loc_cur < total);
         CK(n.loc_top >= 0 && n.loc_top <= weather_nav_max_top(total));
-        if (n.page == 3) {
+        if (n.page == WEATHER_NAV_LOC_PAGE) {
             CK(n.loc_cur >= n.loc_top && n.loc_cur < n.loc_top + WEATHER_NAV_LOC_ROWS);
         }
         pages_seen[n.page]++;
     }
-    CK(pages_seen[0] > 20 && pages_seen[1] > 20 && pages_seen[2] > 20 && pages_seen[3] > 20);
+    for (int i = 0; i < WEATHER_NAV_PAGES; ++i) {
+        CK(pages_seen[i] > 10);
+    }
 
     /* single-direction sweep from every page back to itself (no dead ends) */
-    for (int start = 0; start < 4; ++start) {
+    for (int start = 0; start < WEATHER_NAV_PAGES; ++start) {
         for (int dir = -1; dir <= 1; dir += 2) {
             n.page = start; n.loc_cur = 0; n.loc_top = 0;
             int saw_escape = 0;
             int prev_page = start;
-            for (int step = 0; step < 60; ++step) {
+            for (int step = 0; step < 80; ++step) {
                 weather_nav_move(&n, dir, total);
                 if (n.page != prev_page) saw_escape++;
                 prev_page = n.page;
@@ -579,18 +590,18 @@ def test_weather_wiring():
     check("s_page = nav.page;" in body and "s_loc_cur = nav.loc_cur;" in body and
           "s_loc_top = nav.loc_top;" in body,
           "page / cursor / top written back from the helper")
-    check("if (s_page == 2)" in body and "solar_kick();" in body,
-          "landing on page 2 (SPACE / DX) still kicks the solar refresh")
+    check("if (s_page == 3)" in body and "solar_kick();" in body,
+          "landing on page 3 (SUN & SPACE) still kicks the solar refresh")
     check("weather_redraw();" in body, "redraws after every move")
     check("wrap(s_loc_cur" not in body,
           "old wrap-around trap on LOCATIONS removed")
     check("total = 2 + (l ? (int)l->count : 0);" in body,
           "total rows = 2 fixed rows + saved cities")
     nav = read(os.path.join(MAIN, "weather_nav.h"))
-    check("n->page = 2;" in nav and "n->page = 0;" in nav,
-          "LOCATIONS escapes to page 2 (back) and page 0 (forward)")
+    check("n->page = WEATHER_NAV_LOC_PAGE - 1;" in nav and "n->page = 0;" in nav,
+          "LOCATIONS escapes to page 4 (back) and page 0 (forward)")
     check("n->loc_cur = 0;\n            n->loc_top = 0;" in nav,
-          "entering LOCATIONS from SPACE/DX starts at row 0")
+          "entering LOCATIONS from HF BANDS NOW starts at row 0")
     check("n->loc_cur = total - 1;" in nav and "weather_nav_max_top(total)" in nav,
           "entering LOCATIONS from NOW starts at the last row, scrolled into view")
 
@@ -625,16 +636,16 @@ def test_web_login_hint():
 def test_build_and_hygiene():
     print("[5] version, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "CMakeLists version 2.2.9")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "CMakeLists version 2.2.10")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('#define WEB_UI_VERSION "2.2.9"' in wc, "web.c WEB_UI_VERSION 2.2.9")
+    check('#define WEB_UI_VERSION "2.2.10"' in wc, "web.c WEB_UI_VERSION 2.2.10")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.9</span>" in wu and "<span class='v'>2.2.9</span>" in wu,
-          "web_ui.h shows 2.2.9")
+    check("<span class='fver'>2.2.10</span>" in wu and "<span class='v'>2.2.10</span>" in wu,
+          "web_ui.h shows 2.2.10")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.9" in uw, "ui_web.c shows 2.2.9")
-    check("FoxClover 2.2.9 &middot; UI layouts" in wc, "web.c notice banner 2.2.9")
+    check("UI Editor &middot; 2.2.10" in uw, "ui_web.c shows 2.2.10")
+    check("FoxClover 2.2.10 &middot; UI layouts" in wc, "web.c notice banner 2.2.10")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -677,8 +688,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.9" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.9 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.10 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
@@ -689,23 +700,23 @@ def test_build_and_hygiene():
     check(len(appb) > 2000000 and len(appb) < 0x380000,
           "foxclover.bin size %d B fits app0 (free %d B)" % (len(appb), 0x380000 - len(appb)))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.9 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.10 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.9, build number and both hashes")
+          "prebuilt/README.md records 2.2.10, build number and both hashes")
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.9" in txt, "%s version badge 2.2.9" % label)
+        check("Version-2.2.10" in txt, "%s version badge 2.2.10" % label)
         check("Build-" + bno in txt, "%s build badge %s" % (label, bno))
-        check("2.2.9" in txt, "%s what's-new section for 2.2.9" % label)
+        check("2.2.10" in txt, "%s what's-new section for 2.2.10" % label)
     check("foxclover-splash" not in rd and "0.88" not in rd,
           "README has no preview asset references")
     # docs stay at their 2.2.5 edition (lua-api/guides unchanged this release)
-    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.5"),
-          "lua-api.md unchanged (2.2.5 edition)")
+    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.10"),
+          "lua-api.md updated to the 2.2.10 edition")
     idx = os.path.join(EX, "index.json")
     idx_rd = read(idx)
-    check("2.2.9" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
+    check("2.2.10" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
           "example-addons/index.json untouched shape")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
@@ -759,7 +770,7 @@ def test_build_and_hygiene():
 
 
 def main():
-    print("FoxClover 2.2.6 host checks (2.2.9 baseline)\n")
+    print("FoxClover 2.2.6 host checks (2.2.10 baseline)\n")
     test_pure_harness()
     test_splash_wiring()
     test_weather_wiring()

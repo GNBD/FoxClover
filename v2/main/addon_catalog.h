@@ -26,7 +26,7 @@
     "https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/"
 #define ADDON_CATALOG_URL ADDON_RAW_BASE "index.json"
 #define ADDON_CATALOG_MAX (32u * 1024u)        /* catalog JSON cap (PSRAM) */
-#define ADDON_SCRIPT_BYTES_MAX (128u * 1024u)  /* same as ADDON_SCRIPT_MAX */
+#define ADDON_SCRIPT_BYTES_MAX (512u * 1024u)  /* same as ADDON_SCRIPT_MAX (2.2.10) */
 #define ADDON_CATALOG_MAX_ITEMS 16
 
 typedef struct {

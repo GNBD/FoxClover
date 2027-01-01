@@ -203,6 +203,19 @@ static void cfox_play(void)
 }
 
 
+void splash_replay_cfox(void)
+{
+    if (!display_has_sprite()) {
+        return;
+    }
+    s_cfox_active = true;
+    s_cfox_used_ms = 0;
+    cfox_play();
+    s_cfox_active = false;
+    s_sp_target = 0;
+    s_sp_shown = 0;
+}
+
 void splash_mark_skip_next_boot(void)
 {
     s_splash_skip_magic = SPLASH_SKIP_MAGIC;

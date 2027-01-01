@@ -3,22 +3,23 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * FoxClover 2.2.6: Weather 4-page navigation helper (pure, host-testable).
+ * FoxClover 2.2.10: Weather 6-page navigation helper (pure, host-testable).
  *
- * Pages: 0 NOW -> 1 7-DAY -> 2 SPACE / DX -> 3 LOCATIONS -> 0 NOW
- * (and the reverse direction).
+ * Pages: 0 NOW -> 1 7-DAY -> 2 DETAILS -> 3 SUN & SPACE -> 4 HF BANDS NOW
+ *        -> 5 LOCATIONS -> 0 NOW   (and the reverse direction).
  *
- * Page 3 (LOCATIONS) is a scrolling list of `total` rows (2 fixed rows:
+ * Page 5 (LOCATIONS) is a scrolling list of `total` rows (2 fixed rows:
  * Current Location (IP) and + Add City, plus 0..10 saved cities). Passing the
- * top row while turning back leaves to page 2 (SPACE / DX); passing the last
- * row while turning forward wraps to page 0 (NOW). Turning within the list
- * just moves the cursor (no wrap-around) and scrolls the window cleanly.
+ * top row while turning back leaves to page 4 (HF BANDS NOW); passing the
+ * last row while turning forward wraps to page 0 (NOW). Turning within the
+ * list just moves the cursor (no wrap-around) and scrolls the window cleanly.
  */
 #pragma once
 
 #include <stdbool.h>
 
-#define WEATHER_NAV_PAGES    4
+#define WEATHER_NAV_PAGES    6
+#define WEATHER_NAV_LOC_PAGE 5
 #define WEATHER_NAV_LOC_ROWS 6
 
 typedef struct {
@@ -62,7 +63,7 @@ static inline void weather_nav_fix_top(weather_nav_t *n, int total)
     }
 }
 
-/* One encoder step (d > 0 forward, d < 0 backward) on the 4 Weather pages.
+/* One encoder step (d > 0 forward, d < 0 backward) on the 6 Weather pages.
  * `total` is 2 + saved city count (>= 2). */
 static inline void weather_nav_move(weather_nav_t *n, int d, int total)
 {
@@ -72,10 +73,10 @@ static inline void weather_nav_move(weather_nav_t *n, int d, int total)
     if (total < 1) {
         total = 1;
     }
-    if (n->page == 3) {
+    if (n->page == WEATHER_NAV_LOC_PAGE) {
         if (d < 0 && n->loc_cur <= 0) {
-            /* top row, turning back: escape to SPACE / DX */
-            n->page = 2;
+            /* top row, turning back: escape to HF BANDS NOW */
+            n->page = WEATHER_NAV_LOC_PAGE - 1;
             return;
         }
         if (d > 0 && n->loc_cur >= total - 1) {
@@ -89,9 +90,9 @@ static inline void weather_nav_move(weather_nav_t *n, int d, int total)
     }
     int np = (n->page + (d > 0 ? 1 : -1) + WEATHER_NAV_PAGES) % WEATHER_NAV_PAGES;
     n->page = np;
-    if (np == 3) {
+    if (np == WEATHER_NAV_LOC_PAGE) {
         if (d > 0) {
-            /* entering from SPACE / DX: start at the top */
+            /* entering from HF BANDS NOW: start at the top */
             n->loc_cur = 0;
             n->loc_top = 0;
         } else {

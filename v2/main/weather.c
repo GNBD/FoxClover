@@ -40,8 +40,8 @@
 static const char *WX_TAG = "weather";
 
 #define WX_STALE_MS  (10u * 60u * 1000u)
-#define WX_BUF      16384
-#define WX_PAGES    4
+#define WX_BUF      24576
+#define WX_PAGES    6
 #define WX_LOC_MAX  STORAGE_WX_LOC_MAX
 #define WX_GEO_BUF  2048
 #define WX_GEO_RETRY_MS 60000u
@@ -74,7 +74,104 @@ static wx_day_t s_days[7];
 static int       s_nd;
 static int       s_frame;
 static uint32_t  s_anim_ms;
+static uint32_t  s_clock_ms;
 static int       s_page;
+/* 2.2.10: hidden menu instant shooting star request */
+static bool      s_shoot_fire;
+static uint32_t  s_shoot_ms;
+
+/* ---- 2.2.10: extended forecast data (6-page weather) ---- */
+static wx_view_t s_view;
+static char  s_dew[16], s_vis[16], s_cloud[16], s_precip[16], s_uv[16], s_gust[16];
+static bool  s_has_feels, s_has_hum, s_has_wind, s_has_deg, s_has_gust;
+static bool  s_has_press, s_has_dew, s_has_vis, s_has_cloud, s_has_precip;
+static bool  s_has_uv, s_has_temp;
+static float s_temp_c, s_feels_c, s_hum_pct, s_wind_ms, s_gust_ms, s_press_hpa;
+static float s_dew_c, s_vis_km, s_cloud_pct, s_precip_mm, s_uv_val;
+static int   s_wind_deg, s_is_day = -1, s_press_trend;
+static int   s_rise_min = -1, s_set_min = -1;
+static wx_hour_t s_hours[WX_HOURS_VIEW];
+static int   s_nh;
+static float s_uv_max;
+static bool  s_has_uv_max;
+
+static int hm_to_min(const char *s)
+{
+    if (!s) {
+        return -1;
+    }
+    const char *t = strchr(s, 'T');
+    if (t) {
+        s = t + 1;
+    }
+    int h = 0, m = 0;
+    if (sscanf(s, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) {
+        return h * 60 + m;
+    }
+    return -1;
+}
+
+static void view_build(void)
+{
+    memset(&s_view, 0, sizeof(s_view));
+    snprintf(s_view.temp, sizeof(s_view.temp), "%s", s_temp);
+    snprintf(s_view.feels, sizeof(s_view.feels), "%s", s_feels);
+    snprintf(s_view.cond, sizeof(s_view.cond), "%s", s_cond);
+    snprintf(s_view.hum, sizeof(s_view.hum), "%s", s_hum);
+    snprintf(s_view.wind, sizeof(s_view.wind), "%s", s_wind);
+    snprintf(s_view.press, sizeof(s_view.press), "%s", s_press);
+    snprintf(s_view.dew, sizeof(s_view.dew), "%s", s_dew);
+    snprintf(s_view.vis, sizeof(s_view.vis), "%s", s_vis);
+    snprintf(s_view.cloud, sizeof(s_view.cloud), "%s", s_cloud);
+    snprintf(s_view.precip, sizeof(s_view.precip), "%s", s_precip);
+    snprintf(s_view.uv, sizeof(s_view.uv), "%s", s_uv);
+    snprintf(s_view.gust, sizeof(s_view.gust), "%s", s_gust);
+    s_view.temp_c = s_temp_c;
+    s_view.feels_c = s_feels_c;
+    s_view.hum_pct = s_hum_pct;
+    s_view.wind_ms = s_wind_ms;
+    s_view.gust_ms = s_gust_ms;
+    s_view.press_hpa = s_press_hpa;
+    s_view.dew_c = s_dew_c;
+    s_view.vis_km = s_vis_km;
+    s_view.cloud_pct = s_cloud_pct;
+    s_view.precip_mm = s_precip_mm;
+    s_view.uv_val = s_uv_val;
+    s_view.has_temp = s_has_temp;
+    s_view.has_feels = s_has_feels;
+    s_view.has_hum = s_has_hum;
+    s_view.has_wind = s_has_wind;
+    s_view.has_deg = s_has_deg;
+    s_view.has_gust = s_has_gust;
+    s_view.has_press = s_has_press;
+    s_view.has_dew = s_has_dew;
+    s_view.has_vis = s_has_vis;
+    s_view.has_cloud = s_has_cloud;
+    s_view.has_precip = s_has_precip;
+    s_view.has_uv = s_has_uv;
+    s_view.wind_deg = s_wind_deg;
+    s_view.press_trend = s_press_trend;
+    s_view.code = s_code;
+    s_view.is_day = s_is_day;
+    s_view.nd = s_nd;
+    for (int i = 0; i < s_nd && i < WX_DAYS_VIEW; ++i) {
+        s_view.days[i] = s_days[i];
+    }
+    s_view.nh = s_nh;
+    for (int i = 0; i < s_nh && i < WX_HOURS_VIEW; ++i) {
+        s_view.hours[i] = s_hours[i];
+    }
+    s_view.rise_min = s_rise_min;
+    s_view.set_min = s_set_min;
+    s_view.has_sun = (s_rise_min >= 0 && s_set_min >= 0 && s_set_min > s_rise_min);
+    s_view.uv_max = s_uv_max;
+    s_view.has_uv_max = s_has_uv_max;
+}
+
+const wx_view_t *weather_view(void)
+{
+    return &s_view;
+}
 
 /* "Country, City" line for Weather header / Where? / Lua */
 static char  s_place_line[72];
@@ -431,29 +528,86 @@ static void parse_forecast(char *json)
     s_hum[0] = '\0';
     s_wind[0] = '\0';
     s_press[0] = '\0';
+    s_dew[0] = s_vis[0] = s_cloud[0] = s_precip[0] = s_uv[0] = s_gust[0] = '\0';
+    s_has_feels = s_has_hum = s_has_wind = s_has_deg = s_has_gust = false;
+    s_has_press = s_has_dew = s_has_vis = s_has_cloud = s_has_precip = false;
+    s_has_uv = s_has_temp = s_has_uv_max = false;
     s_code = 0;
     s_nd = 0;
+    s_nh = 0;
+    s_is_day = -1;
+    s_press_trend = 0;
+    s_rise_min = s_set_min = -1;
+    s_uv_max = 0;
+    s_wind_deg = 0;
     const char *cur = find_key(json, "current");
     const char *daily = find_key(json, "daily");
 
     if (!cur || !daily || !json_num(cur, "temperature_2m", &v)) {
         return;
     }
+    s_temp_c = v;
+    s_has_temp = true;
     snprintf(s_temp, sizeof(s_temp), "%dC", (int)lroundf(v));
     if (json_num(cur, "apparent_temperature", &v)) {
+        s_feels_c = v;
+        s_has_feels = true;
         snprintf(s_feels, sizeof(s_feels), "%dC", (int)lroundf(v));
     }
     if (json_num(cur, "relative_humidity_2m", &v)) {
+        s_hum_pct = v;
+        s_has_hum = true;
         snprintf(s_hum, sizeof(s_hum), "%d%%", (int)lroundf(v));
     }
     if (json_num(cur, "wind_speed_10m", &v)) {
+        s_wind_ms = v;
+        s_has_wind = true;
         snprintf(s_wind, sizeof(s_wind), "%.1f m/s", (double)v);
     }
+    if (json_num(cur, "wind_direction_10m", &v)) {
+        s_wind_deg = (int)lroundf(v);
+        s_has_deg = true;
+    }
+    if (json_num(cur, "wind_gusts_10m", &v)) {
+        s_gust_ms = v;
+        s_has_gust = true;
+        snprintf(s_gust, sizeof(s_gust), "%d", (int)lroundf(v * 3.6f));
+    }
     if (json_num(cur, "pressure_msl", &v)) {
+        s_press_hpa = v;
+        s_has_press = true;
         snprintf(s_press, sizeof(s_press), "%d", (int)lroundf(v));
+    }
+    if (json_num(cur, "dew_point_2m", &v)) {
+        s_dew_c = v;
+        s_has_dew = true;
+        snprintf(s_dew, sizeof(s_dew), "%d°", (int)lroundf(v));
+    }
+    if (json_num(cur, "visibility", &v)) {
+        s_vis_km = v / 1000.0f;
+        s_has_vis = true;
+        snprintf(s_vis, sizeof(s_vis), "%.1f km", (double)s_vis_km);
+    }
+    if (json_num(cur, "cloud_cover", &v)) {
+        s_cloud_pct = v;
+        s_has_cloud = true;
+        snprintf(s_cloud, sizeof(s_cloud), "%d%%", (int)lroundf(v));
+    }
+    if (json_num(cur, "precipitation", &v)) {
+        s_precip_mm = v;
+        s_has_precip = true;
+        snprintf(s_precip, sizeof(s_precip), "%.1f mm", (double)v);
+    }
+    if (json_num(cur, "uv_index", &v)) {
+        s_uv_val = v;
+        s_has_uv = true;
+        snprintf(s_uv, sizeof(s_uv), "%.0f", (double)v);
     }
     if (json_num(cur, "weather_code", &v)) {
         s_code = (int)lroundf(v);
+    }
+    if (json_num(cur, "is_day", &v)) {
+        s_is_day = ((int)lroundf(v) != 0) ? 1 : 0;
     }
     snprintf(s_cond, sizeof(s_cond), "%s", wmo_text(s_code));
 
@@ -493,6 +647,67 @@ static void parse_forecast(char *json)
         s_days[s_nd].rain = pr;
         ++s_nd;
     }
+
+    /* ---- 2.2.10: sunrise / sunset / UV max / hourly ---- */
+    char rise[8][20], set_[8][20];
+    int nr = json_str_array(daily, "sunrise", rise, 7);
+    int ns = json_str_array(daily, "sunset", set_, 7);
+    if (nr > 0) {
+        s_rise_min = hm_to_min(rise[0]);
+    }
+    if (ns > 0) {
+        s_set_min = hm_to_min(set_[0]);
+    }
+    float uvm[8];
+    int nuvm = json_array(daily, "uv_index_max", uvm, 7);
+    if (nuvm > 0) {
+        s_uv_max = uvm[0];
+        s_has_uv_max = true;
+        if (!s_has_uv) {
+            s_uv_val = uvm[0];
+            s_has_uv = true;
+            snprintf(s_uv, sizeof(s_uv), "%.0f", (double)uvm[0]);
+        }
+    }
+    const char *hl = find_key(json, "hourly");
+    if (hl) {
+        char htimes[12][20];
+        float ht[12], hp[12], hpr[12];
+        int nht = json_str_array(hl, "time", htimes, 12);
+        int nt = json_array(hl, "temperature_2m", ht, 12);
+        int np = json_array(hl, "precipitation_probability", hp, 12);
+        int nprs = json_array(hl, "pressure_msl", hpr, 12);
+        int n = nht;
+        if (nt < n) { n = nt; }
+        if (n > WX_HOURS_VIEW) { n = WX_HOURS_VIEW; }
+        s_nh = 0;
+        for (int i = 0; i < n; ++i) {
+            int hm = hm_to_min(htimes[i]);
+            if (hm < 0) {
+                continue;
+            }
+            wx_hour_t *h = &s_hours[s_nh++];
+            h->valid = true;
+            snprintf(h->hm, sizeof(h->hm), "%02d", hm / 60);
+            h->temp_c = ht[i];
+            int pr = -1;
+            if (i < np) {
+                pr = (int)lroundf(hp[i]);
+                if (pr < 0) { pr = 0; }
+                if (pr > 100) { pr = 100; }
+            }
+            h->precip_pct = pr;
+        }
+        if (nprs >= 4) {
+            float d = hpr[3] - hpr[0];
+            if (d > 0.7f) {
+                s_press_trend = 1;
+            } else if (d < -0.7f) {
+                s_press_trend = -1;
+            }
+        }
+    }
+    view_build();
     clean_ascii(s_place);
     clean_ascii(s_country);
     clean_ascii(s_temp);
@@ -585,9 +800,13 @@ static void weather_task(void *arg)
     snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,apparent_temperature,"
-             "relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl"
+             "relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl,"
+             "wind_direction_10m,wind_gusts_10m,cloud_cover,visibility,"
+             "dew_point_2m,precipitation,uv_index,is_day"
+             "&hourly=temperature_2m,precipitation_probability,pressure_msl"
+             "&forecast_hours=12"
              "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
-             "precipitation_probability_max"
+             "precipitation_probability_max,sunrise,sunset,uv_index_max"
              "&wind_speed_unit=ms&timezone=auto&forecast_days=7",
              (double)s_lat, (double)s_lon);
 
@@ -961,6 +1180,16 @@ static void loc_delete(int idx)
     }
 }
 
+bool weather_list_delete(int i)
+{
+    storage_wxlist_t *l = wxlist();
+    if (!l || i < 0 || i >= (int)l->count) {
+        return false;
+    }
+    loc_delete(i);
+    return true;
+}
+
 /* 선택한 위치를 weather_location 에 반영 (Weather/Where?/Lua 즉시) */
 static void loc_select(const char *loc)
 {
@@ -977,6 +1206,16 @@ static void loc_select(const char *loc)
 }
 
 /* ------------------------------------------------------------ 공개 API */
+
+bool weather_list_select(int i)
+{
+    const wx_loc_t *it = weather_loc_at(i);
+    if (!it) {
+        return false;
+    }
+    loc_select(it->loc);
+    return true;
+}
 
 const char *weather_city(void)
 {
@@ -1001,9 +1240,8 @@ const char *weather_place(void)
 
 void weather_redraw(void)
 {
-    ui_draw_weather(&s_ui, s_wx_state, s_page, weather_place(), s_temp,
-                    s_cond, s_feels, s_hum, s_wind, s_press, s_code,
-                    s_days, s_nd, s_frame, s_wx_cached, s_wx_why);
+    ui_draw_weather(&s_ui, s_wx_state, s_page, &s_view, weather_place(),
+                    s_frame, s_wx_cached, s_wx_why);
 }
 
 void weather_open(void)
@@ -1011,6 +1249,7 @@ void weather_open(void)
     s_hmi = HMI_WEATHER;
     s_nav_ms = now_ms();
     s_anim_ms = now_ms();
+    s_clock_ms = now_ms();
     geo_poll();
     weather_start(false);
     solar_kick();
@@ -1034,8 +1273,8 @@ void weather_page_move(int d)
     s_page = nav.page;
     s_loc_cur = nav.loc_cur;
     s_loc_top = nav.loc_top;
-    if (s_page == 2) {
-        solar_kick();               /* SPACE/DX 페이지: 우주날씨 갱신 요청 */
+    if (s_page == 3) {
+        solar_kick();               /* SUN & SPACE 페이지: 우주날씨 갱신 요청 */
     }
     weather_redraw();
 }
@@ -1044,7 +1283,7 @@ void weather_page_move(int d)
 void weather_press(void)
 {
     s_nav_ms = now_ms();
-    if (s_page == 3) {
+    if (s_page == 5) {
         if (s_loc_cur == 0) {
             /* Current Location (IP): AUTO 로 두고 IP 재감지 */
             snprintf(s_weather_location, sizeof(s_weather_location), "AUTO");
@@ -1072,7 +1311,7 @@ void weather_press(void)
         }
         return;
     }
-    if (s_page == 2) {
+    if (s_page == 3) {
         solar_kick();
         toast("REFRESH");
         weather_redraw();
@@ -1084,7 +1323,7 @@ void weather_press(void)
 void weather_long_press(void)
 {
     s_nav_ms = now_ms();
-    if (s_page == 3 && s_loc_cur >= 2) {
+    if (s_page == 5 && s_loc_cur >= 2) {
         storage_wxlist_t *l = wxlist();
         int idx = s_loc_cur - 2;
         if (l && idx < (int)l->count) {
@@ -1109,6 +1348,7 @@ void weather_location_changed(void)
     s_wx_state = 0;
     s_wx_ms = 0;
     ++s_wx_gen;
+    s_wx_dirty = true;
 }
 
 float weather_lat(void) { return s_lat; }
@@ -1134,9 +1374,23 @@ bool weather_now_line(char *out, size_t n)
     return true;
 }
 
+void weather_shoot_now(void)
+{
+    s_shoot_ms = now_ms();
+    s_shoot_fire = true;
+}
+
 void weather_poll(void)
 {
     geo_poll();
+    if (s_shoot_fire) {
+        s_shoot_fire = false;
+        s_view.shoot_frame = s_frame + 1;
+        s_view.shoot_valid = true;
+    }
+    if (s_view.shoot_valid && s_frame > s_view.shoot_frame + 20) {
+        s_view.shoot_valid = false;
+    }
     if (s_wx_pending && !s_wx_running) {
         s_wx_pending = false;
         weather_start(true);
@@ -1146,11 +1400,23 @@ void weather_poll(void)
         weather_start(false);
     }
     if (s_hmi == HMI_WEATHER) {
-        if (s_anim_on && (now_ms() - s_anim_ms) >= 120u) {
-            s_anim_ms = now_ms();
-            ++s_frame;
-            if (s_page == 0 && (s_wx_state == 0 || s_wx_state == 1)) {
-                /* NOW 페이지 아이콘 영역만 부분 갱신 */
+        uint32_t nm = now_ms();
+        if (s_page == 0 && s_wx_state == 1 && s_anim_on) {
+            /* 2.2.10: NOW sky strip (y 18..80) at ~60 fps dirty-rect only */
+            if ((uint32_t)(nm - s_anim_ms) >= 16u) {
+                s_anim_ms = nm;
+                ++s_frame;
+                ui_weather_sky_redraw(&s_view, s_frame);
+            }
+            /* one full redraw per second for the top-bar clock */
+            if ((uint32_t)(nm - s_clock_ms) >= 1000u) {
+                s_clock_ms = nm;
+                weather_redraw();
+            }
+        } else if (s_page == 0 && s_wx_state != 1 && s_anim_on) {
+            if ((uint32_t)(nm - s_anim_ms) >= 120u) {
+                s_anim_ms = nm;
+                ++s_frame;
                 ui_weather_icon_redraw(s_wx_state, s_page, s_code, s_frame);
             }
         }

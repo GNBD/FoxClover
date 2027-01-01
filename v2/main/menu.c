@@ -51,7 +51,6 @@
 #include "menu_data.h"
 #include "mod_runtime.h"
 #include "ui_runtime.h"
-#include "ui_exlu_app.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ble.h"
@@ -103,54 +102,12 @@ void rmenu_build(void)
 {
     /* 표시 순서/이름은 menu_data.c 의 테이블을 따른다 */
     static const char *labels[RMENU_MAX];
-    static char app_labels[8][24];
     int n = 0;
     /* 1) BACK 은 항상 최상단 고정 */
     labels[n] = "< BACK";
     s_menu_ids[n] = RM_BACK;
     ++n;
-    /* 2) EXLU 앱: 부팅에서 선택한 앱만 BACK 바로 아래에 노출.
-          (None/미선택이면 메뉴에 아무것도 추가하지 않는다) */
-    exlu_manifest_t apps[1];
-    int na = 0;
-#if EXLU_ENABLE
-    {
-        const char *boot = exlu_get_boot_id();
-        if (boot && boot[0]) {
-            exlu_t be;
-            if (exlu_load(boot, &be) == EXLU_OK) {
-                if (be.manifest.kind == EXLU_KIND_APP) {
-                    apps[0] = be.manifest;
-                    na = 1;
-                }
-                exlu_free(&be);
-            }
-        }
-    }
-#endif
-    for (int i = 0; i < na && n < RMENU_MAX; ++i) {
-        /* 기기 폰트는 ASCII 만 표시 가능: 비ASCII/제어문자는 '_' 로 */
-        size_t j = 0;
-        for (const unsigned char *q = (const unsigned char *)apps[i].name;
-             *q && j + 1 < sizeof(app_labels[0]); ++q) {
-            if (*q >= 0x20 && *q < 0x7F) {
-                app_labels[i][j++] = (char)*q;
-            } else if (*q >= 0x80) {
-                while (q[1] && (q[1] & 0xC0) == 0x80) {
-                    ++q;
-                }
-                app_labels[i][j++] = '_';
-            }
-        }
-        app_labels[i][j] = '\0';
-        if (j == 0) {
-            snprintf(app_labels[i], sizeof(app_labels[i]), "%s", apps[i].id);
-        }
-        labels[n] = app_labels[i];
-        s_menu_ids[n] = EXLU_MENU_BASE + i;
-        ++n;
-    }
-    /* 3) 일반 메뉴 (BACK 중복 제외) */
+    /* 2) 일반 메뉴 (BACK 중복 제외) */
     for (int i = 0; i < g_menu_count && n < RMENU_MAX; ++i) {
         if (g_menu_items[i].id == RM_BACK) {
             continue;
@@ -280,8 +237,7 @@ void rmenu_build(void)
 
     /* 값 버퍼를 표시 순서로 매핑 */
     for (int i = 0; i < s_rmenu.count; ++i) {
-        s_rv[i] = (s_menu_ids[i] >= EXLU_MENU_BASE)
-                   ? "RUN" : s_rbuf[s_menu_ids[i]];
+        s_rv[i] = s_rbuf[s_menu_ids[i]];
     }
 }
 
@@ -1160,9 +1116,6 @@ int menu_id_at(int cursor)
 bool menu_item_is_action(int item)
 {
     int id = menu_id_at(item);
-    if (id >= EXLU_MENU_BASE) {
-        return true;
-    }
     return (id == RM_BACK || id == RM_SEEK || id == RM_SCAN ||
             id == RM_FAV || id == RM_SETTINGS || id == RM_VOLUME ||
             (id >= RM_MOD_A && id <= RM_MOD_H));
@@ -1204,20 +1157,6 @@ void menu_action(int item)
 {
     int id = menu_id_at(item);
     bool mod_hit = false;
-    if (id >= EXLU_MENU_BASE) {
-#if EXLU_ENABLE
-        const char *boot = exlu_get_boot_id();
-        if (boot && boot[0]) {
-            const char *err = exlu_app_launch(boot);
-            if (err) {
-                toast(err);
-            } else {
-                page_radio();
-            }
-        }
-#endif
-        return;
-    }
     if (id >= RM_MOD_A && id <= RM_MOD_H) {
         mod_hit = mod_runtime_ui_event(id);
     }

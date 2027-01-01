@@ -497,7 +497,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           UI_MUTED, UI_PANEL, DISPLAY_DATUM_TL);
 
         display_draw_text(UI_W / 2, UI_H - 10,
-                          "turn: pages   press: back", DISPLAY_FONT_TINY,
+                          "turn: pages   hold: back", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 1) {
         about_mark(UI_W / 2, 46);
@@ -543,7 +543,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
            여유를 둔다 (이 행에 묶인 버튼 핸들러는 없다 — About 은 페이지 넘김뿐). */
 
         display_draw_text(UI_W / 2, UI_H - 10,
-                          "turn: pages   press: back", DISPLAY_FONT_TINY,
+                          "turn: pages   hold: back", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else if (page == 3) {
         char buf[64];
@@ -619,7 +619,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           DISPLAY_DATUM_TL);
 
         display_draw_text(UI_W / 2, UI_H - 10,
-                          "turn: pages   press: back", DISPLAY_FONT_TINY,
+                          "turn: pages   hold: back", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     } else {
         display_fill_round_rect(20, 31, 3, 9, 1, UI_ACC);
@@ -651,7 +651,7 @@ void ui_draw_about(const char *version, const char *idf, const char *build,
                           DISPLAY_FONT_TINY, UI_MUTED, UI_PANEL,
                           DISPLAY_DATUM_TC);
         display_draw_text(UI_W / 2, UI_H - 10,
-                          "turn: pages   press: back", DISPLAY_FONT_TINY,
+                          "turn: pages   hold: back", DISPLAY_FONT_TINY,
                           UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     }
 }

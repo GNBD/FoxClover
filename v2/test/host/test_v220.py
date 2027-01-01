@@ -94,8 +94,9 @@ def test_addon_wifi_http_get():
           "l_http_get sends User-Agent FoxClover/2.2")
     check("esp_http_client_set_redirection" in hg and "hop == 3" in hg,
           "l_http_get follows up to 3 redirects")
-    check("addons_exit_requested()" in hg and '"exit"' in hg,
-          "l_http_get checks exit in read loop and returns exit reason")
+    check("addons_exit_requested()" in hg and 'E_EXIT' in hg and
+          'luaL_error(L, "E_EXIT")' in hg,
+          "l_http_get aborts a fetch with E_EXIT when the user leaves (2.2.10)")
 
 
 # ------------------------------------------------------------------ 2
@@ -335,9 +336,13 @@ def test_editor_diet():
           "/ui/ serves lightweight notice pointing to web editor")
     check("ui_editor_asset_count" not in uw,
           "ui_web.c no longer iterates editor assets")
-    for fn in ("ui_runtime.c", "ui_custom.c", "ui_exlu.c"):
+    for fn in ("ui_runtime.c", "ui_custom.c"):
         check(os.path.exists(os.path.join(MAIN, "ui", fn)),
               "%s kept alive" % fn)
+    # 2.2.10: dead .exlu legacy removed (ui_runtime / ui_custom / ui_lua stay)
+    for fn in ("ui_exlu.c", "ui_exlu.h", "ui_exlu_app.c", "ui_exlu_app.h"):
+        check(not os.path.exists(os.path.join(MAIN, "ui", fn)),
+              "%s removed (dead .exlu legacy)" % fn)
     check('"/api/ui/layout"' in uw and '"/api/ui/activate"' in uw,
           "/api/ui/* layout endpoints kept")
 
@@ -384,8 +389,8 @@ def test_web_ui():
     check('Mini Radio Hub' not in wc and 'MINI-radio' not in wc and
           'Mini Radio' not in wc and 'Mini-radio' not in wc,
           "no legacy branding strings left in web.c")
-    check("WEB_UI_VERSION \"2.2.9\"" in wc or 'WEB_UI_VERSION "2.2.9"' in wc,
-          "web brand version chip is 2.2.9")
+    check("WEB_UI_VERSION \"2.2.10\"" in wc or 'WEB_UI_VERSION "2.2.10"' in wc,
+          "web brand version chip is 2.2.10")
     check("WEB_ROOT_MAIN" not in wc and "WEB_ROOT_JS" not in wc,
           "legacy light radio page removed (/radio serves the SPA)")
     for p in ("Setup - FoxClover", "Licenses - FoxClover", "Docs - FoxClover"):
@@ -447,9 +452,9 @@ def test_lua_32bits():
 def test_version_and_safety():
     print("[build] version, prebuilt, safety")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and
-          "project(foxclover VERSION 2.2.9)" in cm,
-          "CMakeLists version 2.2.9 / project foxclover")
+    check('set(PROJECT_VER "2.2.10")' in cm and
+          "project(foxclover VERSION 2.2.10)" in cm,
+          "CMakeLists version 2.2.10 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("# CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -468,8 +473,8 @@ def test_version_and_safety():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.9" and proj == "foxclover",
-              "prebuilt foxclover.bin app descriptor: 2.2.9 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
+              "prebuilt foxclover.bin app descriptor: 2.2.10 / foxclover")
         check(len(d) > 0 and os.path.getsize(p) < 0x380000,
               "app fits app0 with %d B remaining" %
               (0x380000 - os.path.getsize(p)))

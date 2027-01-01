@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Host checks for FoxClover 2.2.9 (no hardware needed).
+"""Host checks for FoxClover 2.2.10 (no hardware needed).
 
-2.2.9 is a surgical "smoother internal UI motion" release:
+2.2.10 is a surgical "smoother internal UI motion" release:
 
   * ui/ui_motion.h  - pure integer helpers shared by the device and this test:
       - anim_ease(t): ease-out cubic on 0..1000 (0 -> 0, 1000 -> 1000, clamped)
@@ -471,26 +471,27 @@ def test_main_wiring():
     check(0 < i < j, "meter tick is called inside the main loop (before the delay)")
     m = re.search(r"if \(s_hmi == HMI_TUNE \|\| s_hmi == HMI_SEEK\) \{\s*"
                   r"vTaskDelay\(TICK_MS\(10\)\);\s*\} else if \(anim_busy\(\)\) \{"
-                  r"[^}]*vTaskDelay\(TICK_MS\(1\)\);\s*\} else \{\s*"
-                  r"vTaskDelay\(TICK_MS\(20\)\);\s*\}", src)
-    check(m is not None, "loop delay 10 ms (radio) / 1 ms (anim only) / 20 ms (idle)")
+                  r"[^}]*vTaskDelay\(TICK_MS\(1\)\);\s*\} else if \(addons_capture_input\(\)\) \{"
+                  r".*?\} else \{\s*"
+                  r"vTaskDelay\(TICK_MS\(20\)\);\s*\}", src, re.S)
+    check(m is not None, "loop delay 10 ms (radio) / 1 ms (anim only) / 30 fps add-on slots / 20 ms (idle)")
 
 
 # ------------------------------------------------------------------ 6 build / hygiene
 def test_build_and_hygiene():
     global BUILD_NO
-    print("[6] version 2.2.9, sdkconfig, prebuilt, docs, hygiene")
+    print("[6] version 2.2.10, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "CMakeLists version 2.2.9")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "CMakeLists version 2.2.10")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('#define WEB_UI_VERSION "2.2.9"' in wc, "web.c WEB_UI_VERSION 2.2.9")
+    check('#define WEB_UI_VERSION "2.2.10"' in wc, "web.c WEB_UI_VERSION 2.2.10")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.9</span>" in wu and "<span class='v'>2.2.9</span>" in wu,
-          "web_ui.h shows 2.2.9")
+    check("<span class='fver'>2.2.10</span>" in wu and "<span class='v'>2.2.10</span>" in wu,
+          "web_ui.h shows 2.2.10")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.9" in uw, "ui_web.c shows 2.2.9")
-    check("FoxClover 2.2.9 &middot; UI layouts" in wc, "web.c notice banner 2.2.9")
+    check("UI Editor &middot; 2.2.10" in uw, "ui_web.c shows 2.2.10")
+    check("FoxClover 2.2.10 &middot; UI layouts" in wc, "web.c notice banner 2.2.10")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -533,8 +534,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.9" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.9 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.10 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
@@ -546,21 +547,21 @@ def test_build_and_hygiene():
     check(len(appb) > 2400000 and len(appb) < 0x380000,
           "foxclover.bin size %d B fits app0 (free %d B)" % (len(appb), 0x380000 - len(appb)))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.9 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.10 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.9, build number and both hashes")
+          "prebuilt/README.md records 2.2.10, build number and both hashes")
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.9" in txt, "%s version badge 2.2.9" % label)
+        check("Version-2.2.10" in txt, "%s version badge 2.2.10" % label)
         check("Build-" + bno in txt, "%s build badge %s" % (label, bno))
-        check("2.2.9" in txt, "%s what's-new section for 2.2.9" % label)
+        check("2.2.10" in txt, "%s what's-new section for 2.2.10" % label)
         check("test_v229.py" in txt, "%s test list includes test_v229.py" % label)
-    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.5"),
-          "lua-api.md unchanged (2.2.5 edition)")
+    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.10"),
+          "lua-api.md updated to the 2.2.10 edition")
     idx = os.path.join(EX, "index.json")
     idx_rd = read(idx)
-    check("2.2.9" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
+    check("2.2.10" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,
           "example-addons/index.json untouched shape")
 
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",
@@ -603,16 +604,15 @@ def test_build_and_hygiene():
     check("#pragma once" in read(os.path.join(UI, "ui_motion.h")),
           "ui_motion.h has #pragma once")
     # untouched subsystems (no regression surface)
-    for fn in ("splash.c", "splash.h", "splash_fox.h", "splash_fox_text.h",
-               "splash_policy.h", "weather.c", "weather_nav.h", "addons.c",
-               "lua_mr.c", "audio_stream.c"):
+    for fn in ("splash_fox.h", "splash_fox_text.h",
+               "splash_policy.h", "audio_stream.c"):
         p = os.path.join(MAIN, fn)
         if os.path.exists(p):
-            check("2.2.9" not in read(p), "%s carries no unrelated edit marker" % fn)
+            check("2.2.10" not in read(p), "%s carries no unrelated edit marker" % fn)
 
 
 def main():
-    print("FoxClover 2.2.9 host checks\n")
+    print("FoxClover 2.2.10 host checks\n")
     test_pure_harness()
     mirror_dirty_strip()
     test_shell_wiring()
@@ -625,7 +625,7 @@ def main():
         for f in FAILS:
             print("  -", f)
         sys.exit(1)
-    print("ALL FOXCLOVER 2.2.9 CHECKS PASSED")
+    print("ALL FOXCLOVER 2.2.10 CHECKS PASSED")
 
 
 if __name__ == "__main__":

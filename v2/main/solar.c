@@ -46,6 +46,14 @@ static float s_sol_pm10;
 static float s_sol_pm25;
 static bool  s_sol_have_r, s_sol_have_s, s_sol_have_g;
 static int   s_sol_r, s_sol_s, s_sol_g;
+static bool  s_sol_have_aqi;
+static float s_sol_aqi;
+static bool  s_sol_have_wind;
+static float s_sol_wind;
+static bool  s_sol_have_bt;
+static float s_sol_bt;
+static bool  s_sol_have_bz;
+static float s_sol_bz;
 
 static const char *URL_SFI =
     "https://services.swpc.noaa.gov/products/summary/10cm-flux.json";
@@ -53,6 +61,10 @@ static const char *URL_KP =
     "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
 static const char *URL_SCALES =
     "https://services.swpc.noaa.gov/products/noaa-scales.json";
+static const char *URL_WIND =
+    "https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json";
+static const char *URL_MAG =
+    "https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json";
 
 /* ------------------------------------------------------------- 파싱 */
 
@@ -127,8 +139,69 @@ static bool parse_pm(const char *json)
             }
         }
     }
+    const char *ka = strstr(scope, "\"us_aqi\"");
+    if (ka) {
+        const char *c = strchr(ka, ':');
+        if (c) {
+            float v = strtof(c + 1, NULL);
+            if (v >= 0 && v < 1000) {
+                s_sol_aqi = v;
+                s_sol_have_aqi = true;
+                ok = true;
+            }
+        }
+    }
     if (ok) {
         s_sol_have_pm = true;
+    }
+    return ok;
+}
+
+static bool parse_wind(const char *json)
+{
+    const char *k = strstr(json, "\"proton_speed\"");
+    if (!k) {
+        return false;
+    }
+    const char *c = strchr(k, ':');
+    if (!c) {
+        return false;
+    }
+    float v = strtof(c + 1, NULL);
+    if (v < 100 || v > 3000) {
+        return false;
+    }
+    s_sol_wind = v;
+    s_sol_have_wind = true;
+    return true;
+}
+
+static bool parse_mag(const char *json)
+{
+    bool ok = false;
+    const char *kb = strstr(json, "\"bt\"");
+    if (kb) {
+        const char *c = strchr(kb, ':');
+        if (c) {
+            float v = strtof(c + 1, NULL);
+            if (v >= 0 && v < 200) {
+                s_sol_bt = v;
+                s_sol_have_bt = true;
+                ok = true;
+            }
+        }
+    }
+    const char *kz = strstr(json, "\"bz_gsm\"");
+    if (kz) {
+        const char *c = strchr(kz, ':');
+        if (c) {
+            float v = strtof(c + 1, NULL);
+            if (v > -200 && v < 200) {
+                s_sol_bz = v;
+                s_sol_have_bz = true;
+                ok = true;
+            }
+        }
     }
     return ok;
 }
@@ -205,6 +278,18 @@ static void solar_cache_load(void)
             } else if (sscanf(line, "g=%d", &iv) == 1 && iv >= 0 && iv <= 5) {
                 s_sol_g = iv;
                 s_sol_have_g = true;
+            } else if (sscanf(line, "aqi=%f", &v) == 1 && v >= 0) {
+                s_sol_aqi = v;
+                s_sol_have_aqi = true;
+            } else if (sscanf(line, "wind=%f", &v) == 1 && v >= 100) {
+                s_sol_wind = v;
+                s_sol_have_wind = true;
+            } else if (sscanf(line, "bt=%f", &v) == 1 && v >= 0) {
+                s_sol_bt = v;
+                s_sol_have_bt = true;
+            } else if (sscanf(line, "bz=%f", &v) == 1 && v > -200) {
+                s_sol_bz = v;
+                s_sol_have_bz = true;
             }
         }
         if (!e) {
@@ -219,15 +304,19 @@ static void solar_cache_save(void)
     if (!flashfs_ready()) {
         return;
     }
-    char buf[256];
+    char buf[320];
     int n = snprintf(buf, sizeof(buf),
                      "sfi=%d\nkp=%.2f\npm10=%.1f\npm25=%.1f\nms=%lu\n"
-                     "r=%d\ns=%d\ng=%d\n",
+                     "r=%d\ns=%d\ng=%d\naqi=%.0f\nwind=%.0f\nbt=%.1f\nbz=%.1f\n",
                      s_sol_sfi, (double)s_sol_kp, (double)s_sol_pm10, (double)s_sol_pm25,
                      (unsigned long)s_last_ms,
                      s_sol_have_r ? s_sol_r : -1,
                      s_sol_have_s ? s_sol_s : -1,
-                     s_sol_have_g ? s_sol_g : -1);
+                     s_sol_have_g ? s_sol_g : -1,
+                     s_sol_have_aqi ? (double)s_sol_aqi : -1.0,
+                     s_sol_have_wind ? (double)s_sol_wind : -1.0,
+                     s_sol_have_bt ? (double)s_sol_bt : -1.0,
+                     s_sol_have_bz ? (double)s_sol_bz : 999.0);
     if (n > 0) {
         flashfs_write_file(SOLAR_CACHE, buf, (size_t)n, false);
     }
@@ -327,10 +416,16 @@ static void solar_task(void *arg)
         if (solar_get(URL_SCALES, buf, SOLAR_BUF) > 0 && parse_scales(buf)) {
             got_any = true;
         }
+        if (solar_get(URL_WIND, buf, SOLAR_BUF) > 0 && parse_wind(buf)) {
+            got_any = true;
+        }
+        if (solar_get(URL_MAG, buf, SOLAR_BUF) > 0 && parse_mag(buf)) {
+            got_any = true;
+        }
         char aq[240];
         snprintf(aq, sizeof(aq),
                  "https://air-quality-api.open-meteo.com/v1/air-quality?"
-                 "latitude=%.4f&longitude=%.4f&current=pm10,pm2_5",
+                 "latitude=%.4f&longitude=%.4f&current=pm10,pm2_5,us_aqi",
                  (double)weather_lat(), (double)weather_lon());
         if (solar_get(aq, buf, SOLAR_BUF) > 0 && parse_pm(buf)) {
             got_any = true;
@@ -417,6 +512,14 @@ bool solar_have_s(void)   { solar_ensure_init(); return s_sol_have_s; }
 int  solar_s(void)        { solar_ensure_init(); return s_sol_s; }
 bool solar_have_g(void)   { solar_ensure_init(); return s_sol_have_g; }
 int  solar_g(void)        { solar_ensure_init(); return s_sol_g; }
+bool  solar_have_aqi(void) { solar_ensure_init(); return s_sol_have_aqi; }
+float solar_us_aqi(void)   { solar_ensure_init(); return s_sol_aqi; }
+bool  solar_have_wind(void) { solar_ensure_init(); return s_sol_have_wind; }
+float solar_wind_km_s(void) { solar_ensure_init(); return s_sol_wind; }
+bool  solar_have_bt(void)  { solar_ensure_init(); return s_sol_have_bt; }
+float solar_bt(void)       { solar_ensure_init(); return s_sol_bt; }
+bool  solar_have_bz(void)  { solar_ensure_init(); return s_sol_have_bz; }
+float solar_bz(void)       { solar_ensure_init(); return s_sol_bz; }
 
 void solar_pm_line(char *out, size_t n)
 {

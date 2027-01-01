@@ -229,21 +229,13 @@ void ui_draw_loading(const char *msg);
 void ui_draw_clock(const ui_state_t *s);
 void ui_draw_setup_welcome(const char *name, const char *version,
                            int step, int total, int selected);
-typedef struct {
-    char day[8];
-    int  tmax;
-    int  tmin;
-    int  code;
-    int  rain;         /* 2.2.5: precipitation_probability_max (%) or -1 */
-} wx_day_t;
-
-/* FoxClover 2.2.5: 4 pages (NOW / 7-DAY / SPACE-DX / LOCATIONS) */
+/* FoxClover 2.2.10: 6 pages (NOW / 7-DAY / DETAILS / SUN & SPACE / HF BANDS /
+   LOCATIONS) with theme-linked cards. */
 void ui_draw_weather(const ui_state_t *s, int state, int page,
-                     const char *place, const char *temp, const char *cond,
-                     const char *feels, const char *humidity, const char *wind,
-                     const char *pressure, int code,
-                     const wx_day_t *days, int nd,
+                     const wx_view_t *v, const char *place,
                      int frame, bool cached, const char *reason);
+/* 60 fps dirty-rect motion on the NOW sky strip only (y=18..80). */
+void ui_weather_sky_redraw(const wx_view_t *v, int frame);
 void ui_weather_icon_redraw(int state, int page, int code, int frame);
 void ui_draw_spectrum(const ui_state_t *s, const char *band, uint32_t min_hz,
                       uint32_t max_hz, const uint8_t *rssi,

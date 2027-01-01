@@ -531,12 +531,15 @@ def test_weather_logic():
     check(len(lst) == 9 and lst[3][1] == "City4", "location list: delete shifts entries")
 
     w = read(os.path.join(MAIN, "weather.c"))
-    check("#define WX_BUF      16384" in w, "weather.c WX_BUF 16384 (PSRAM)")
+    check("#define WX_BUF      24576" in w, "weather.c WX_BUF 24576 (PSRAM, 2.2.10)")
     check("pressure_msl" in w and "forecast_days=7" in w and
           "precipitation_probability_max" in w,
           "Open-Meteo URL: pressure_msl + forecast_days=7 + precipitation_probability_max")
-    check('"hourly"' not in w and "&hourly=" not in w,
-          "no hourly request (saves RAM + payload; 7-day fits)")
+    check("&hourly=temperature_2m,precipitation_probability,pressure_msl" in w and
+          "&forecast_hours=12" in w and "wind_direction_10m,wind_gusts_10m,cloud_cover,visibility" in w and
+          "dew_point_2m,precipitation,uv_index,is_day" in w and
+          "sunrise,sunset,uv_index_max" in w,
+          "2.2.10: hourly / sunrise / sunset / wind / visibility / UV / dew query added")
     check("https://ipwho.is/" in w and "https://get.geojs.io/v1/ip/geo.json" in w,
           "keyless IP geolocation endpoints (ipwho.is + geojs fallback)")
     check("xTaskCreate(weather_geo_task, \"wxgeo\", 7168" in w,
@@ -555,8 +558,9 @@ def test_weather_logic():
           "LOCATIONS rows: Current Location (IP), + Add City, delete saved entry")
     check("weather_location_changed();" in w and "weather_geo_redetect" in w,
           "selecting a location refreshes Weather/Where?/Lua immediately")
-    check("weather_page_move" in w and "WX_PAGES    4" in w and "s_page == 3" in w,
-          "4 pages with page-3 cursor movement")
+    check("weather_page_move" in w and "WX_PAGES    6" in w and "s_page == 5" in w and
+          "s_page == 3" in w,
+          "6 pages with page-5 LOCATIONS cursor movement + page-3 solar refresh")
     check("weather_now_line" in w and "weather_press" in w and "weather_long_press" in w,
           "weather input helpers exported")
 
@@ -582,15 +586,20 @@ def test_weather_logic():
           "mr.get_location(): AUTO returns the resolved city name (never raw AUTO)")
 
     uh = read(os.path.join(UI, "ui_home.c"))
-    for tok in ("wx_now_page", "wx_days_page", "wx_space_page", "wx_locations_page",
-                '%d/4', 'tr("FEELS")', 'tr("HUM")', 'tr("WND")', 'tr("hPa")',
-                'tr("PM2.5 est")', 'tr("PM10 est")', "solar_have_sfi()",
+    for tok in ("wx_now_body", "wx_days_page", "wx_details_page",
+                "wx_space_page", "wx_bands_page", "wx_locations_page",
+                '%d/6', 'tr("FEELS LIKE")', 'tr("HUMIDITY")', 'tr("WIND")',
+                'tr("FINE DUST")', "solar_have_sfi()",
                 "solar_have_kp()", "solar_have_r()", "solar_have_s()",
-                "solar_have_g()", 'tr("Current Location (IP)")', 'tr("+ Add City")',
-                'tr("TODAY")', '"%d%%"'):
+                "solar_have_g()", "solar_have_aqi()", "solar_have_wind()",
+                'tr("Current Location (IP)")', 'tr("+ Add City")',
+                'tr("TODAY")', '"%d%%"', "ui_weather_sky_redraw",
+                "wx_sky_build_cache", "SKY_Y 18", "SKY_H 63"):
         check(tok in uh, "ui_home.c weather UI uses %r" % tok)
-    check("ui_weather_icon_redraw" in uh and "if (page != 0)" in uh,
-          "weather icon partial redraw only on NOW page")
+    check("int y = 35 + i * 19;" in uh and "panel(6, y, 308, 17, 7" in uh,
+          "LOCATIONS rows start at y=35 (h=17, stride=19) — no title/divider overlap")
+    check("ui_weather_sky_redraw" in uh and "display_draw_rgb565(SKY_X, SKY_Y" in uh,
+          "NOW sky strip dirty-rect redraw (y=18..80) with PSRAM gradient cache")
 
 
 # ------------------------------------------------------------------ 3
@@ -633,11 +642,18 @@ def test_error_screen():
     check("void ui_error_show(const char *source, const char *msg)" in ue and
           "void ui_error_dismiss(void)" in ue and "void ui_error_draw(void)" in ue,
           "ui_error.c: reusable ui_error_show/draw/dismiss helpers")
-    check("display_fill_screen(0x0000)" in ue and '"! ERROR !"' in ue and "0xF800" in ue and
-          '0xFFFF' in ue, "ui_error.c: black bg, red header, white message (crash style)")
-    check('tr("Press button to close")' in ue, "ui_error.c: muted Press button to close hint")
-    check("uier_wrap(" in ue and "UI_ERROR_WRAP_LINES" in uw and "UI_ERROR_LINE_CAP" in uw,
-          "ui_error.c: wraps message with ui_error_wrap.h (6 lines x 48)")
+    ep = read(os.path.join(UI, "ui_error_parse.h"))
+    check("display_fill_screen(UI_BG)" in ue and "UI_PANEL" in ue and
+          "UI_LINE" in ue and "UI_ACC" in ue and "0xF800" not in ue and
+          "0x0000" not in ue and "! ERROR !" not in ue,
+          "ui_error.c 2.2.10: theme-linked redesign (UI_BG/PANEL/LINE/ACC), no black/red crash style")
+    check('tr("Press button to return to radio")' in ue and
+          'tr("The add-on hit a problem.")' in ue and
+          'tr("It stopped for now.")' in ue,
+          "ui_error.c: polite 2-line tr() message + tiny footer hint")
+    check("uier_parse(" in ue and "ui_error_parse.h" in ue and
+          "uier_parse" in ep and "(line %u)" in ep,
+          "ui_error_parse.h splits Lua error into Where (file + line) / Code / Message")
     check("1000u" not in ue and "vTaskDelay" not in ue and "timeout" not in ue.lower(),
           "ui_error.c: no auto-dismiss, no timeout")
     check("page_radio();" in ue and "radio_" not in ue and
@@ -815,7 +831,7 @@ def test_docs():
     doc = read(os.path.join(DOCS, "lua-api.md"))
     gk = read(os.path.join(EX, "GUIDE.ko.md"))
     ge = read(os.path.join(EX, "GUIDE.md"))
-    check(doc.startswith("# FoxClover v2.2.5"), "lua-api.md title v2.2.5")
+    check(doc.startswith("# FoxClover v2.2.10"), "lua-api.md title v2.2.10")
     check("2048개 / 16,384자" in doc, "lua-api.md: new queue 2048 / 16,384")
     for label, text in (("lua-api.md", doc), ("GUIDE.ko.md", gk), ("GUIDE.md", ge)):
         for tok in ("mr.store_get", "mr.store_set", "mr.disp_dropped",
@@ -825,8 +841,9 @@ def test_docs():
                     "mr.millis()", "audio_stream", "Weather"):
             check(tok in text, "%s documents %r" % (label, tok))
     check("AUTO" in doc and "wxlist" in doc and "wxgeo.txt" in doc and
-          "LOCATIONS" in doc and "7-DAY" in doc and "SPACE / DX" in doc,
-          "lua-api.md: Weather 4 pages / IP auto-location / saved list notes")
+          "LOCATIONS" in doc and "7-DAY" in doc and "SUN & SPACE" in doc and
+          "HF BANDS NOW" in doc and "DETAILS" in doc,
+          "lua-api.md: Weather 6 pages / IP auto-location / saved list notes")
     check("더블 클릭" in doc and "poll_double" in doc and "last_click" in doc,
           "lua-api.md: 350 ms double-click Lua recipe (mr.millis)")
     check("poll_double" in gk and "last_click" in gk and "poll_double" in ge and
@@ -846,15 +863,15 @@ def test_docs():
 def test_build_and_hygiene():
     print("[8] version, sdkconfig, prebuilt SHA256SUMS, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.9")' in cm and "project(foxclover VERSION 2.2.9)" in cm,
-          "CMakeLists version 2.2.9")
+    check('set(PROJECT_VER "2.2.10")' in cm and "project(foxclover VERSION 2.2.10)" in cm,
+          "CMakeLists version 2.2.10")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('WEB_UI_VERSION "2.2.9"' in wc, "web.c WEB_UI_VERSION 2.2.9")
+    check('WEB_UI_VERSION "2.2.10"' in wc, "web.c WEB_UI_VERSION 2.2.10")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.9</span>" in wu and "<span class='v'>2.2.9</span>" in wu,
-          "web_ui.h shows 2.2.9")
+    check("<span class='fver'>2.2.10</span>" in wu and "<span class='v'>2.2.10</span>" in wu,
+          "web_ui.h shows 2.2.10")
     uw = read(os.path.join(UI, "ui_web.c"))
-    check("UI Editor &middot; 2.2.9" in uw, "ui_web.c shows 2.2.9")
+    check("UI Editor &middot; 2.2.10" in uw, "ui_web.c shows 2.2.10")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -894,8 +911,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.9" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.9 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.10" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.10 / foxclover")
     # build number YYMMDDHHMMSS from build date/time, strictly newer than 2.2.4
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
@@ -906,9 +923,9 @@ def test_build_and_hygiene():
           "build number %s (KST) strictly newer than 261231104214" % bno)
     check(len(appb) > 2000000, "foxclover.bin size %d B" % len(appb))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.9 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.10 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.9, build number and both hashes")
+          "prebuilt/README.md records 2.2.10, build number and both hashes")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",

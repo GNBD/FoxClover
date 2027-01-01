@@ -19,6 +19,10 @@ void splash_show(void);
  *  공장초기화·복구 재부팅 등 펌웨어 내부의 의도적 재시작 직전에 호출. */
 void splash_mark_skip_next_boot(void);
 
+/** @brief FoxClover 2.2.10: replay the 60 fps Clover-Fox splash on demand
+ *  (hidden menu preview). Safe on a running radio; returns when finished. */
+void splash_replay_cfox(void);
+
 /** @brief 스플래시 중 인코더 클릭을 감지해 복구 메뉴를 띄운다.
  *  계속/공장초기화(NVS 삭제 후 재부팅) 선택 가능. */
 void splash_service_input(void);

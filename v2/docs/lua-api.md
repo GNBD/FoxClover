@@ -1,4 +1,4 @@
-# FoxClover v2.2.5 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.10 — Lua 애드온 API (`mr` 모듈)
 
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
@@ -15,8 +15,9 @@
   아닐 때 애드온이 쓰는 메모리는 상태 플래그 몇 바이트뿐이다. 이전 애드온
   태스크의 스택이 실제로 회수될 때까지 최대 400 ms 기다린 뒤 새 태스크를
   만든다(`LOW MEM: task` 완화).
-- 스크립트 파일 상한 **128 KiB** (그 이상은 Files 에서 실행되지 않는다).
-- Lua 힙 상한 **1 MiB** (PSRAM 전용, 내부 RAM 폴백 없음).
+- 스크립트 파일 상한 **512 KiB** (2.2.10: 128 KiB → 512 KiB, 그 이상은 실행되지 않는다).
+  실행할 때는 상한만큼 통째로 잡지 않고 **실제 파일 크기 + 1 B** 만 PSRAM 에서 할당하며, 메모리가 부족하면 `E_NOMEM` 으로 깔끔히 실패한다.
+- Lua 힙 상한 **2 MiB** (2.2.10: 1 MiB → 2 MiB, PSRAM 전용, 내부 RAM 폴백 없음).
 - 화면 지연 명령 큐 **2048개 / 16,384자** (2.2.5 에서 512개 / 8,192자 → 확장,
   둘 다 PSRAM) — 그리기 명령은 한 번에 약 140–150개 안쪽으로 나눠 보내는
   편이 좋다. 워터폴처럼 큰 사각형을 한 칸씩 미는 작업은 `mr.scroll_rect()`
@@ -206,6 +207,8 @@ end
 | `mr.disp_dropped()` | 2.2.5: 화면 명령 큐가 가득 차 버린 그리기 요청 수(정수). 워터폴·스펙트럼처럼 자주 그릴 때 스스로 진단해 프레임을 줄이는 데 쓴다 |
 | `mr.scroll_rect(x,y,w,h,dx,dy[,fill])` | 2.2.2: 사각형 안의 픽셀을 `(dx,dy)` 만큼 밀고 빈 곳을 `fill`(기본 `COLOR_BG`)로 채운다. 화면 밖은 잘리고, `abs(dx)>=w` 또는 `abs(dy)>=h` 면 사각형 전체를 채운다. 지연 명령 **1개**로 처리한다(워터폴용) |
 | `mr.text_w(s[,sz])` | 2.2.2: `mr.text()` 와 같은 글꼴 단계(`sz<=8` TINY, `9..25` SMALL, `>=26` LARGE)로 렌더링했을 때의 픽셀 폭. 한글·키릴 넓은 글자 포함 |
+| `mr.bitmap(x,y,w,h,data[,fg[,bg]])` | 2.2.10: **1비트 스프라이트**를 지연 명령 **1개**로 그린다. `data` 는 행 우선 MSB-first, 행마다 `(w+7)/8` 바이트(총 `((w+7)/8)*h` 바이트 이상). 비트 1 = `fg`(기본 `COLOR_TEXT`), 0 = `bg`(기본 `COLOR_BG`). `w<=320, h<=170`, 데이터가 짧으면 pcall 가능한 Lua 오류 |
+| `mr.get_palette()` | 2.2.10: 현재 활성 테마의 RGB565 색 표 `{bg, panel, cell, hl, hsel, line, track, fg, muted, accent, accent_hi, gold, ok, warn, red, blue, alt, on_accent}`. 애드온이 색을 하드코딩하지 않고 테마에 맞출 수 있다 |
 
 `size`: `8` 이하 = 작은 글자(8px), `26` 이상 = 큰 글자(32px), 그 사이는 보통
 글자(16px). 기본값은 15(보통 글자).
@@ -402,6 +405,8 @@ end
 | `mr.wifi_off()` | 끄기 (항상 `true`) |
 | `mr.wifi_status()` | `{mode="off"\|"ap"\|"sta", ssid=, ip=, rssi=}` |
 | `mr.http_get(url[, max])` | 본문 문자열, HTTP 상태, 실패 사유. Wi-Fi 가 꺼져 있으면 `nil, "Wi-Fi is off"` |
+| `mr.http_post(url, body[, content_type])` | 2.2.10: POST 요청. 응답 본문(최대 4 KiB), HTTP 상태, 실패 사유(성공이면 `nil`). `content_type` 기본 `"application/json"`. `body` 상한 **8 KiB** 초과 시 `nil, 0, "body too large (max 8192)"`, 타임아웃 10초, 리다이렉트 최대 3회(307/308 은 POST 유지, 301/302/303 은 GET 전환), 종료 요청 시 즉시 중단(`E_EXIT`) |
+| `mr.json_decode(str)` | 2.2.10: 경량 C JSON 파서. 테이블/문자열/숫자/불리언/`nil` 로 돌려준다. 입력 상한 **16 KiB**, 중첩 **16단계**. 실패하면 `nil, "json: ..."` (pcall 안전) |
 
 - `max` 는 본문 상한(기본 4096, 64~**65536** 로 자름; 2.2.2 에서 16 KiB → 64 KiB). 응답 버퍼는 요청 때만 PSRAM 에 잡았다가 돌려준다.
 - HTTP 무응답 타임아웃은 **10초**(`timeout_ms = 10000`, 2.2.2 에서 8초 → 10초).
@@ -409,6 +414,15 @@ end
   `"empty body"` 같은 짧은 사유다. 두 값만 받아 쓰던 스크립트도 그대로 돈다.
 - `http_get` 은 URL 을 그대로 쓴다. `https://` 는 인증서 번들로 검증하고,
   TLS 버퍼는 PSRAM 에서 잡는다.
+- `http_get` / `http_post` 도중 사용자가 길게 눌러 애드온을 나가면 빈 본문을
+  돌려주지 않고 `E_EXIT` 로 깔끔하게 종료된다(2.2.10: 종료 시 가짜 `E_RUNTIME`
+  오류 화면 방지).
+
+```lua
+-- @name json demo
+local t, err = mr.json_decode('{"temp": -8, "sky": ["clear", "calm"]}')
+if t then mr.log(t.sky[1] .. " " .. tostring(t.temp)) else mr.log(err) end
+```
 
 애드온은 기본적으로 **독점 모드**로 돌기 때문에 Wi-Fi·BLE 가 꺼진 상태에서
 시작한다. 파일 맨 위에 `-- @wifi` 를 선언하면 실행할 때 Wi-Fi 만 켜 두고(저장된
@@ -608,12 +622,15 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
   해제하고 메인 라디오 화면으로 돌아간다.
 - 오류로 끝나면 시리얼 로그(`addon: <파일>: ...`)에 남는다. 문법 오류는
   `E_SYNTAX: ...`, 실행 오류는 `E_RUNTIME: ...` 로 표시된다.
-- **2.2.5 오류 화면 (`HMI_ERROR`):** 애드온이 오류로 끝나면 이제 0.6초 토스트
-  (39자에서 잘림) 대신 **비치명 전체 화면 오류 화면**이 뜬다. 검은 배경·빨간
-  `! ERROR !` 머리글·`ADD-ON ERROR`·흰 줄바꿈 메시지(최대 160 B, 6줄)·회색
-  `Press button to close` 안내다. **라디오 소리는 계속 나오고**, 자동으로
-  사라지지 않으며, 새 버튼 입력(짧게/길게)으로만 닫혀 라디오 화면으로 돌아간다.
-  부팅 시 패닉/WDT 을 알리는 기존 크래시 보고 화면은 그대로다.
+- **오류 화면 (`HMI_ERROR`, 2.2.10 테마 리디자인):** 애드온이 오류로 끝나면
+  0.6초 토스트 대신 **비치명 전체 화면 오류 화면**이 뜬다. 4테마 색
+  (`UI_BG`/`UI_PANEL`/`UI_LINE`/`UI_ACC`/`UI_FG`/`UI_MUTED`)을 그대로 따르는
+  차분한 카드 디자인에 원형 `!` 아이콘, 정중한 두 줄 안내
+  ("애드온 실행 중 문제가 발생하여 / 잠시 중단했습니다."), 그리고 Lua 오류를
+  `위치`(예: `addons/yuri_meteor3.lua (line 97)`)·`코드`(`E_RUNTIME`)·`내용`
+  세 줄로 나눠 보여 준다. 하단 안내는 10px 작은 글씨다. **라디오 소리는 계속
+  나오고**, 자동으로 사라지지 않으며, 새 버튼 입력으로만 닫혀 라디오 화면으로
+  돌아간다. 부팅 시 패닉/WDT 을 알리는 기존 크래시 보고 화면은 그대로다.
 - 애드온이 오류로 끝나도 `mr.store_set()` 으로 바꾼 저장소는 `mr_lua_close()`
   에서 그대로 플래시에 기록된다.
 - 애드온이 도는 동안 `mr.set_freq()`·`set_band()`·`set_mode()`·`set_vol()` 같은
@@ -627,10 +644,20 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
 
 ## 13. 앱 화면 메모 (2.2.5) — Weather · Where? · Quick
 
-- **Weather 4페이지** (회전으로 페이지 이동): `NOW`(아이콘·현재 기온·체감/습도/풍속/
-  기압 카드, `PM2.5 est`·`PM10 est` 는 Open-Meteo 대기질 **모델 추정치**), `7-DAY`
-  (7일 아이콘·최고/최저·강수확률 %), `SPACE / DX`(캐시된 SFI·Kp·R·S·G, 새 네트워크
-  요청 없음), `LOCATIONS`(아래).
+- **Weather 6페이지 (2.2.10, 4테마 자동 연동)** — 회전으로 페이지 이동:
+  `NOW`(하늘 띠 y=18..80 60fps 애니메이션 + 도시·현재 기온·최고/최저·체감 +
+  `HOURLY` 8칸 + `FINE DUST`/`WIND`/`HUMIDITY` 타일), `7-DAY`(파랑→주황 온도 범위
+  그라디언트 바), `DETAILS`(2×3 전문 지표 카드), `SUN & SPACE`(일출~일몰 궤적 아크 +
+  Kp·F10.7·NOAA R/S/G·태양풍 Bt/Bz), `HF BANDS NOW`(MUF/LUF + 160m~10m 5칸 신호 바 +
+  한 줄 총평), `LOCATIONS`(아래, `y=35` 시작으로 상단 겹침 수정). 대기질
+  `PM2.5`/`PM10`/`US AQI` 는 Open-Meteo **모델 추정치**다.
+- **웹 UI 날씨 위치 설정 (2.2.10):** `System → Settings` 의 `WEATHER LOCATION`
+  카드에서 AUTO(IP) 전환, 도시/좌표 직접 입력, 저장 목록(`wxlist`, 최대 10개)의
+  선택·추가·삭제를 할 수 있다(`GET/POST /api/wxloc`). 라디오 쪽 설정과 같은
+  목록을 쓴다.
+- **숨은 메뉴 (2.2.10):** `About` 화면에서 짧게 7번 누르면 진단(PSRAM/DRAM·업타임·
+  리셋 사유·명령 드롭·칩 온도)·60fps 스플래시 다시 보기·오류 화면 미리 보기·FPS
+  오버레이·날씨 별똥별 1개 즉시 쏘기의 안전한 5개 항목이 열린다(eFuse/초기화 없음).
 - **위치:** `weather_location`(NVS `wxloc`)은 그대로 호환된다. 값이 비어 있거나
   `AUTO` 면 **배경 태스크**가 키 없는 IP 지오로케일(`https://ipwho.is/`, 실패 시
   `https://get.geojs.io/v1/ip/geo.json`)로 국가·도시·좌표를 찾고, 오프라인이거나
@@ -638,7 +665,7 @@ STA/AP 로 접속한 웹 UI 에서 `/flash` 를 그대로 다룬다. 애드온�
   `/flash/wxgeo.txt` 에 캐시한다. 기존 사용자가 저장해 둔 `weather_location` 은
   자동으로 덮어쓰지 않는다. 도시 이름을 넣으면 Open-Meteo 지오코딩이 국가도
   함께 읽는다(`weather_country()`, `weather_place()` = `"Korea, Busan"` 형식).
-- **LOCATIONS 페이지:** 회전=행 이동, 누르기=선택, 길게=`Current Location (IP)`/
+- **LOCATIONS 페이지 (5/6):** 회전=행 이동, 누르기=선택, 길게=`Current Location (IP)`/
   `+ Add City` 에서는 뒤로, 저장된 위치에서는 삭제. `Current Location (IP)` 는
   `AUTO` 로 두고 즉시 IP 재감지, `+ Add City` 는 키패드로 도시 이름 또는
   `lat,lon` 입력. 저장된 위치는 최대 **10개**이고 새 NVS 키 `wxlist` 에 들어간다.

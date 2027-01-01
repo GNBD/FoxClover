@@ -19,6 +19,9 @@
 #include "esp_littlefs.h"
 #include "app.h"
 #include "ui_asset.h"
+#include "ui_hidden.h"
+#include "display.h"
+#include "ui.h"
 #include "flashfs.h"
 #include "net_bridge.h"
 
@@ -767,16 +770,29 @@ void open_eibi_view(void)
 }
 
 static int s_about_page;
+/* 2.2.10: hidden menu easter egg — 7 short presses on About. */
+#define ABOUT_HIDDEN_CLICKS 7
+static int s_about_clicks;
 
 static void about_draw(void)
 {
     ui_draw_about(app_version(), app_idf_version(), app_build_no(),
                   s_about_page);
+    /* subtle progress dots while the hidden-menu sequence is in progress */
+    if (s_about_clicks > 0 && s_about_clicks < ABOUT_HIDDEN_CLICKS) {
+        for (int i = 0; i < ABOUT_HIDDEN_CLICKS; ++i) {
+            int x = UI_W / 2 - 24 + i * 8;
+            display_fill_circle((int16_t)x, (int16_t)(UI_H - 3),
+                                (uint16_t)(i < s_about_clicks ? 2 : 1),
+                                (i < s_about_clicks) ? UI_ACC : UI_LINE);
+        }
+    }
 }
 
 void open_about(void)
 {
     s_about_page = 0;
+    s_about_clicks = 0;
     s_hmi = HMI_ABOUT;
     s_nav_ms = now_ms();
     about_draw();
@@ -786,6 +802,21 @@ void about_page_move(int dir)
 {
     s_about_page = (s_about_page + (dir > 0 ? 1 : -1) + 4) % 4;
     about_draw();
+}
+
+/* Short press on About: count clicks; the 7th opens the Hidden Menu.
+   Returns true when the hidden menu was opened. */
+bool about_press(void)
+{
+    if (s_about_clicks >= ABOUT_HIDDEN_CLICKS - 1) {
+        s_about_clicks = 0;
+        hidden_open();
+        return true;
+    }
+    ++s_about_clicks;
+    s_nav_ms = now_ms();
+    about_draw();
+    return false;
 }
 
 /* Status 페이지는 1초마다 실제 값을 다시 읽어 갱신한다. */

@@ -59,9 +59,8 @@
 #include "menu_data.h"
 #include "mod_runtime.h"
 #include "ui_runtime.h"
-#include "ui_exlu.h"
-#include "ui_exlu_app.h"
 #include "ui_lua.h"
+#include "ui_hidden.h"
 #include "weather.h"
 #include "hmi.h"
 #include "ui_shell.h"
@@ -535,6 +534,7 @@ static bool redraw_overlay_page(void)
 }
 
 char s_reset_reason[16] = "POWERON";
+bool s_fps_overlay;          /* 2.2.10: hidden menu FPS corner readout */
 static bool s_reset_bad;
 static bool s_reset_written;
 
@@ -610,16 +610,56 @@ static void ble_send_presets(void)
 }
 
 /* 원격 볼륨 변경 시 라디오 화면에도 VOL 오버레이 표시 */
+/* 2.2.10: hidden menu FPS overlay — real display flush rate once per second
+   in a tiny corner readout (only while toggled and on normal screens). */
+static void fps_overlay_tick(uint32_t now)
+{
+    static uint32_t last_ms;
+    static uint32_t last_flushes;
+    if (!s_fps_overlay) {
+        last_ms = 0;
+        return;
+    }
+    if (last_ms == 0) {
+        uint32_t f = 0, p = 0;
+        uint64_t us = 0;
+        display_stats(&f, &p, &us);
+        last_ms = now ? now : 1;
+        last_flushes = f;
+        return;
+    }
+    if ((uint32_t)(now - last_ms) < 1000u) {
+        return;
+    }
+    uint32_t f = 0, p = 0;
+    uint64_t us = 0;
+    display_stats(&f, &p, &us);
+    uint32_t fps = f - last_flushes;
+    last_flushes = f;
+    last_ms = now;
+    if (addons_capture_input() || s_hmi == HMI_LUA || s_hmi == HMI_ERROR ||
+        s_boot_splash) {
+        return;
+    }
+    char b[16];
+    snprintf(b, sizeof(b), "FPS %lu", (unsigned long)fps);
+    display_fill_rect(UI_W - 52, UI_H - 13, 52, 13, UI_BG);
+    display_draw_text(UI_W - 2, UI_H - 12, b, DISPLAY_FONT_TINY, UI_ACC_HI,
+                      UI_BG, DISPLAY_DATUM_TR);
+    display_flush();
+}
+
 static void ble_volume_osd(void)
 {
     s_ui.volume = audio_get_volume();
-    if (s_hmi == HMI_TUNE) {
-        open_brightness();
-    } else if (s_hmi == HMI_VOL) {
+    if (s_hmi == HMI_VOL) {
         s_vol_ms = now_ms();
         slider_volume_draw(&s_ui);
     } else {
-        ui_draw_status(&s_ui);
+        if (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK) {
+            ui_draw_status(&s_ui);
+        }
+        ui_pill_show_volume(s_ui.volume);
     }
 }
 
@@ -1180,11 +1220,6 @@ void app_main(void)
     eibi_fs_mount();
     lang_init();
     addons_init();
-#if EXLU_ENABLE
-    if (s_theme == UI_THEME_CUSTOM) {
-        exlu_boot_apply_theme();   /* littlefs 의 테마 EXLU 자동 적용 */
-    }
-#endif
     ui_runtime_init(s_theme == UI_THEME_CUSTOM);
     if (s_theme == UI_THEME_CUSTOM && !ui_runtime_enabled()) {
         s_theme = 0;
@@ -1253,10 +1288,6 @@ void app_main(void)
                 crash_report_screen();
             }
         }
-#if EXLU_ENABLE
-        /* littlefs 의 EXLU 선택 (없으면 즉시 통과) */
-        exlu_boot_select();
-#endif
     }
 
     splash_progress("STORAGE", 15);
@@ -1558,6 +1589,9 @@ void app_main(void)
         }
         ui_dx_station_tick(now);
         ui_dx_meter_tick(now);   /* 2.2.9: RSSI/SNR 막대 저역 통과 보간 */
+        ui_pill_tick(now);       /* 2.2.10: remote volume/brightness top pill */
+        hidden_tick(now);        /* 2.2.10: hidden menu live diagnostics */
+        fps_overlay_tick(now);   /* 2.2.10: hidden menu FPS readout */
         solar_poll();
         if (solar_take_dirty() && !addons_capture_input()) {
             if (s_hmi == HMI_WEATHER) {
@@ -1803,6 +1837,21 @@ toast_done:;
                슬롯을 놓치지 않는다. 유휴 상태(anim_busy 거짓)의 절전 동작은
                그대로이며 애니메이션이 끝나는 순간 원래 주기로 돌아온다. */
             vTaskDelay(TICK_MS(1));
+        } else if (addons_capture_input()) {
+            /* 2.2.10: add-on pacing — wake in short slots (<=4 ms) but hold a
+               steady 30 fps (33 ms) upper bound on the main loop instead of
+               uncapped spinning; battery, heat and the draw queue stay calm.
+               Idle timing (no add-on) below is unchanged. */
+            static uint32_t s_addon_slot_ms;
+            uint32_t t = now_ms();
+            uint32_t el = (uint32_t)(t - s_addon_slot_ms);
+            if (el >= 33u) {
+                s_addon_slot_ms = t;
+                vTaskDelay(TICK_MS(2));
+            } else {
+                uint32_t rem = 33u - el;
+                vTaskDelay(TICK_MS(rem > 4u ? 4u : rem));
+            }
         } else {
             vTaskDelay(TICK_MS(20));
         }

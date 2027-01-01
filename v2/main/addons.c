@@ -2459,13 +2459,18 @@ static uint32_t crc_of_file(const char *file)
 {
     char path[64];
     snprintf(path, sizeof(path), "%s/%s", ADDON_DIR, file);
-    char *buf = heap_caps_malloc(ADDON_SCRIPT_MAX, MALLOC_CAP_SPIRAM);
+    /* 2.2.10: allocate only the real file size (+1) from PSRAM. */
+    int fsz = flashfs_size(path);
+    if (fsz < 0 || fsz > ADDON_SCRIPT_MAX) {
+        return 0;
+    }
+    char *buf = heap_caps_malloc((size_t)fsz + 1, MALLOC_CAP_SPIRAM);
     if (!buf) {
         return 0;
     }
     size_t len = 0;
     uint32_t crc = 0;
-    if (flashfs_read_file(path, buf, ADDON_SCRIPT_MAX, &len)) {
+    if (flashfs_read_file(path, buf, (size_t)fsz + 1, &len)) {
         crc = flashfs_crc(buf, len);
     }
     heap_caps_free(buf);
@@ -2813,12 +2818,16 @@ bool addons_is_trusted(const char *path)
     if (!path) {
         return false;
     }
-    char *buf = heap_caps_malloc(ADDON_SCRIPT_MAX, MALLOC_CAP_SPIRAM);
+    int fsz = flashfs_size(path);
+    if (fsz < 0 || fsz > ADDON_SCRIPT_MAX) {
+        return false;
+    }
+    char *buf = heap_caps_malloc((size_t)fsz + 1, MALLOC_CAP_SPIRAM);
     if (!buf) {
         return false;
     }
     size_t len = 0;
-    bool ok = flashfs_read_file(path, buf, ADDON_SCRIPT_MAX, &len);
+    bool ok = flashfs_read_file(path, buf, (size_t)fsz + 1, &len);
     bool trusted = ok && trust_has(path, flashfs_crc(buf, len));
     heap_caps_free(buf);
     return trusted;
@@ -3010,13 +3019,25 @@ bool addons_run_path(const char *path)
         return false;
     }
 
-    char *buf = heap_caps_malloc(ADDON_SCRIPT_MAX, MALLOC_CAP_SPIRAM);
+    /* 2.2.10: read the actual file size (+1 NUL) from PSRAM instead of
+       always reserving the 512 KiB cap. Clean errors on OOM / oversized. */
+    int fsz = flashfs_size(path);
+    if (fsz < 0) {
+        snprintf(err_buf(), ADDON_ERR_MAX, "%s: read failed", path);
+        return false;
+    }
+    if (fsz > ADDON_SCRIPT_MAX) {
+        snprintf(err_buf(), ADDON_ERR_MAX, "E_BIG: script (%d > %d B)",
+                 fsz, ADDON_SCRIPT_MAX);
+        return false;
+    }
+    char *buf = heap_caps_malloc((size_t)fsz + 1, MALLOC_CAP_SPIRAM);
     if (!buf) {
-        snprintf(err_buf(), ADDON_ERR_MAX, "E_MEM: script");
+        snprintf(err_buf(), ADDON_ERR_MAX, "E_NOMEM: script (%d B)", fsz);
         return false;
     }
     size_t len = 0;
-    if (!flashfs_read_file(path, buf, ADDON_SCRIPT_MAX, &len)) {
+    if (!flashfs_read_file(path, buf, (size_t)fsz + 1, &len)) {
         heap_caps_free(buf);
         snprintf(err_buf(), ADDON_ERR_MAX, "%s: read failed", path);
         return false;
@@ -3425,7 +3446,9 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
         }
         return -1;
     }
-    char *buf = heap_caps_malloc(ADDON_SCRIPT_BYTES_MAX + 1,
+    /* 2.2.10: the catalog declares the exact byte size — allocate just
+       it->bytes + 1 instead of the 512 KiB cap. */
+    char *buf = heap_caps_malloc((size_t)it->bytes + 1,
                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) {
         if (err) {
@@ -3436,7 +3459,7 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
     char url[160];
     snprintf(url, sizeof(url), "%s%s", ADDON_RAW_BASE, it->file);
     int status = 0;
-    int got = addon_https_get(url, buf, (int)ADDON_SCRIPT_BYTES_MAX + 1,
+    int got = addon_https_get(url, buf, (int)it->bytes + 1,
                               ADDON_SCRIPT_TIMEOUT_MS, &status, why,
                               sizeof(why));
     if (got <= 0) {

@@ -12,8 +12,6 @@
 #include "esp_log.h"
 #include "app.h"
 #include "ui_runtime.h"
-#include "ui_exlu.h"
-#include "ui_exlu_app.h"
 
 static const char *TAG = "ui_web";
 
@@ -217,166 +215,11 @@ static esp_err_t api_delete(httpd_req_t *req)
     return send_json(req, "{\"ok\":true}");
 }
 
-/* ---------------- EXLU (테마/확장 앱) ---------------- */
-
-static esp_err_t api_exlu_list(httpd_req_t *req)
-{
-    if (!auth_ok(req)) return web_require_auth(req);
-    exlu_manifest_t m[16];
-    int n = exlu_list(m, 16);
-    char *out = (char *)malloc(2048);
-    if (!out) return ESP_FAIL;
-    int p = snprintf(out, 2048, "{\"files\":[");
-    for (int i = 0; i < n && p < 1900; ++i) {
-        p += snprintf(out + p, 2048 - p,
-                      "%s{\"id\":\"%s\",\"name\":\"%s\","
-                      "\"author\":\"%s\",\"kind\":\"%s\","
-                      "\"type\":\"%s\"}",
-                      i ? "," : "", m[i].id, m[i].name, m[i].author,
-                      (m[i].kind == EXLU_KIND_THEME) ? "theme" : "app",
-                      (m[i].type == EXLU_TYPE_SCRIPT) ? "script" : "layout");
-    }
-    snprintf(out + p, 2048 - p, "]}");
-    esp_err_t e = send_json(req, out);
-    free(out);
-    return e;
-}
-
-static esp_err_t api_exlu_get(httpd_req_t *req)
-{
-    if (!auth_ok(req)) return web_require_auth(req);
-    char id[EXLU_NAME_MAX];
-    if (!query(req, "id", id, sizeof(id))) {
-        return send_err(req, "400 Bad Request", "E_ARG: id required");
-    }
-    char *out = NULL;
-    size_t olen = 0;
-    exlu_err_t err = exlu_read_raw(id, &out, &olen);
-    if (err != EXLU_OK) {
-        return send_err(req, "404 Not Found", exlu_strerror(err));
-    }
-    httpd_resp_set_type(req, "text/plain; charset=utf-8");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    esp_err_t r = httpd_resp_send(req, out, (ssize_t)olen);
-    free(out);
-    return r;
-#if 0
-    char *out2 = (char *)malloc(EXLU_MAX_FILE_SIZE + 256);
-    if (!out) {
-        exlu_free(&e);
-        return ESP_FAIL;
-    }
-    int p = snprintf(out, EXLU_MAX_FILE_SIZE + 256,
-                     "EXLU1\n#MANIFEST\n"
-                     "{\"format\":\"exlu/1\",\"kind\":\"%s\","
-                     "\"type\":\"%s\",\"name\":\"%s\","
-                     "\"author\":\"%s\",\"id\":\"%s\","
-                     "\"api\":%d,\"modes\":%d}\n#LAYOUT\n",
-                     (e.manifest.kind == EXLU_KIND_THEME) ? "theme" : "app",
-                     (e.manifest.type == EXLU_TYPE_SCRIPT) ? "script"
-                                                           : "layout",
-                     e.manifest.name, e.manifest.author, e.manifest.id,
-                     e.manifest.api, e.manifest.modes);
-    if (e.layout_len) {
-        memcpy(out + p, e.layout, e.layout_len);
-        p += (int)e.layout_len;
-    }
-    p += snprintf(out + p, EXLU_MAX_FILE_SIZE + 256 - p, "\n#SCRIPT\n");
-    if (e.script_len) {
-        memcpy(out + p, e.script, e.script_len);
-        p += (int)e.script_len;
-    }
-    p += snprintf(out + p, EXLU_MAX_FILE_SIZE + 256 - p, "\n#END\n");
-    httpd_resp_set_type(req, "text/plain; charset=utf-8");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    esp_err_t r2 = httpd_resp_send(req, out2, (ssize_t)p);
-    free(out2);
-    exlu_free(&e);
-    return r2;
-#endif
-}
-
-static esp_err_t api_exlu_save(httpd_req_t *req)
-{
-    if (!auth_ok(req)) return web_require_auth(req);
-    char id[EXLU_NAME_MAX];
-    if (!query(req, "id", id, sizeof(id))) {
-        return send_err(req, "400 Bad Request", "E_ARG: id required");
-    }
-    for (const char *p = id; *p; ++p) {
-        bool ok = (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ||
-                  *p == '-' || *p == '_';
-        if (!ok) {
-            return send_err(req, "400 Bad Request", "E_ARG: bad id");
-        }
-    }
-    char ow[8] = "";
-    bool overwrite = query(req, "overwrite", ow, sizeof(ow)) &&
-                     strcmp(ow, "1") == 0;
-
-    size_t len = 0;
-    char *body = read_body(req, EXLU_MAX_FILE_SIZE, &len);
-    if (!body) return send_err(req, "400 Bad Request", "E_OPEN: body");
-    exlu_err_t err = exlu_store_raw(id, body, len, overwrite);
-    free(body);
-    if (err != EXLU_OK) {
-        ESP_LOGW(TAG, "exlu write failed (%s): %s", id, exlu_strerror(err));
-        return send_err(req, "409 Conflict", exlu_strerror(err));
-    }
-    ESP_LOGI(TAG, "exlu saved: %s (%u bytes)", id, (unsigned)len);
-    return send_json(req, "{\"ok\":true}");
-}
-
-static esp_err_t api_exlu_delete(httpd_req_t *req)
-{
-    if (!auth_ok(req)) return web_require_auth(req);
-    char id[EXLU_NAME_MAX];
-    if (!query(req, "id", id, sizeof(id))) {
-        return send_err(req, "400 Bad Request", "E_ARG: id required");
-    }
-    exlu_err_t err = exlu_remove(id);
-    if (err != EXLU_OK) {
-        return send_err(req, "404 Not Found", exlu_strerror(err));
-    }
-    return send_json(req, "{\"ok\":true}");
-}
-
-static esp_err_t api_exlu_apply(httpd_req_t *req)
-{
-    if (!auth_ok(req)) return web_require_auth(req);
-    char id[EXLU_NAME_MAX];
-    if (!query(req, "id", id, sizeof(id))) {
-        return send_err(req, "400 Bad Request", "E_ARG: id required");
-    }
-    exlu_t e;
-    exlu_err_t err = exlu_load(id, &e);
-    if (err != EXLU_OK) {
-        return send_err(req, "404 Not Found", exlu_strerror(err));
-    }
-    if (e.manifest.kind != EXLU_KIND_THEME) {
-        exlu_free(&e);
-        return send_err(req, "501 Not Implemented",
-                        "E_NOT_READY: app runtime not implemented yet");
-    }
-    err = exlu_apply(&e);
-    exlu_free(&e);
-    if (err != EXLU_OK) {
-        return send_err(req, "400 Bad Request", exlu_strerror(err));
-    }
-    s_theme = UI_THEME_CUSTOM;
-    ui_runtime_apply_theme();
-    mark_change();
-    web_cmd_t c = { .type = WEB_CMD_UI_RELOAD };
-    web_cmd_push(&c);
-    ESP_LOGI(TAG, "exlu theme applied: %s", id);
-    return send_json(req, "{\"ok\":true}");
-}
-
 /* FoxClover 2.2.0: the legacy built-in browser UI editor (ui_editor_assets.c,
    ~180 KB of embedded HTML/JS) is no longer compiled in. /ui/ now serves a
    tiny FoxClover-styled notice: the editor moves to the web and .layout files
    are uploaded/applied through Files. The /api/ui/ endpoints, ui_runtime.c,
-   ui_custom.c, ui_exlu.c and /flash/ui 의 .layout loading stay untouched. */
+   ui_custom.c and /flash/ui 의 .layout loading stay untouched. */
 static const char UI_MOVED_HTML[] =
 "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -411,7 +254,7 @@ static const char UI_MOVED_HTML[] =
 "<circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/>"
 "</svg></span>"
 "<span class='brand'><span class='fx'>Fox</span><span class='cl'>Clover</span></span>"
-"<span class='ver'>UI Editor &middot; 2.2.9</span></header>"
+"<span class='ver'>UI Editor &middot; 2.2.10</span></header>"
 "<div class='card'><h1>UI Editor moved to the web</h1>"
 "<p>The built-in browser editor was removed from the firmware to keep FoxClover small and fast. "
 "Edit 320x170 layouts in the web editor, then drop the <code>.layout</code> file on the radio.</p>"
@@ -447,17 +290,6 @@ esp_err_t ui_web_register(httpd_handle_t server)
     };
     httpd_register_uri_handler(server, &ui_root);
     httpd_register_uri_handler(server, &ui_index);
-#if EXLU_ENABLE
-    static httpd_uri_t ext_root = {
-        .uri = "/ui/extended", .method = HTTP_GET, .handler = asset_handler,
-    };
-    static httpd_uri_t ext_index = {
-        .uri = "/ui/extended/", .method = HTTP_GET, .handler = asset_handler,
-    };
-    httpd_register_uri_handler(server, &ext_root);
-    httpd_register_uri_handler(server, &ext_index);
-#endif
-
     static httpd_uri_t list = {
         .uri = "/api/ui/list", .method = HTTP_GET, .handler = api_list,
     };
@@ -487,33 +319,6 @@ esp_err_t ui_web_register(httpd_handle_t server)
     httpd_register_uri_handler(server, &activate);
     httpd_register_uri_handler(server, &del);
 
-    static httpd_uri_t exlu_list_u = {
-        .uri = "/api/exlu/list", .method = HTTP_GET, .handler = api_exlu_list,
-    };
-    static httpd_uri_t exlu_get_u = {
-        .uri = "/api/exlu/get", .method = HTTP_GET, .handler = api_exlu_get,
-    };
-    static httpd_uri_t exlu_save_u = {
-        .uri = "/api/exlu/save", .method = HTTP_POST, .handler = api_exlu_save,
-    };
-    static httpd_uri_t exlu_del_u = {
-        .uri = "/api/exlu/delete", .method = HTTP_POST,
-        .handler = api_exlu_delete,
-    };
-    static httpd_uri_t exlu_apply_u = {
-        .uri = "/api/exlu/apply", .method = HTTP_POST,
-        .handler = api_exlu_apply,
-    };
-#if EXLU_ENABLE
-    httpd_register_uri_handler(server, &exlu_list_u);
-    httpd_register_uri_handler(server, &exlu_get_u);
-    httpd_register_uri_handler(server, &exlu_save_u);
-    httpd_register_uri_handler(server, &exlu_del_u);
-    httpd_register_uri_handler(server, &exlu_apply_u);
-#else
-    (void)exlu_list_u; (void)exlu_get_u; (void)exlu_save_u;
-    (void)exlu_del_u; (void)exlu_apply_u;
-#endif
     ESP_LOGI(TAG, "ui notice + api ready");
     return ESP_OK;
 }

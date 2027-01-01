@@ -583,6 +583,8 @@ void addon_rsq_invalidate(void);
 bool addon_rsq_refresh(si4732_rsq_t *out);
 bool radio_mute_is_muted(void);
 void radio_restore_mute(bool muted);
+/* 2.2.12 hotfix: 하드 뮤트 적용 + 마지막 확인 상태 기록 */
+esp_err_t radio_set_mute(bool muted);
 void rds_poll(uint32_t now);
 void battery_poll(uint32_t now);
 void snapshot_fill(void);

@@ -1,4 +1,4 @@
-import{w as e,y as t,a as o,_ as i,t as l,i as n,x as a}from"./styles-sT2V1cOw.js";const s=e`
+import{w as e,y as t,a as o,_ as i,t as l,i as n,x as a}from"./styles-st2v1cow.js";const s=e`
   <svg
     version="1.1"
     id="Capa_1"

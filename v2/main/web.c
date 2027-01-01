@@ -32,6 +32,8 @@
 #include "display.h"
 #include "flashfs.h"
 #include "addons.h"
+#include "addon_web.h"
+#include "audio_stream.h"
 #include "web_ui.h"
 #include "ui_queue.h"
 
@@ -96,7 +98,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.11"
+#define WEB_UI_VERSION "2.2.12"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -449,7 +451,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.11 &middot; Layout Editor</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.12 &middot; Layout Editor</b>"
         "<span>320x170 layouts &middot; built-in editor at /ui &middot; JSON API /api/ui/*</span></div></section>"
 
         "<section class='card'>"
@@ -2502,6 +2504,149 @@ static esp_err_t http_flashweb_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/* ---------------------------------------------- 2.2.12: 애드온 /addon ---- */
+/* 한 줄 소개: 애드온이 mr.web_html() 로 페이지를 올리지 않았을 때 보여 주는
+   작은 다크 상태 페이지. */
+static const char ADDON_WEB_EMPTY_HTML[] =
+    "<!doctype html><html><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<title>FoxClover add-on</title><style>"
+    "html,body{margin:0;height:100%;background:#0B121C;color:#E8EDF5;"
+    "font:15px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;"
+    "display:flex;align-items:center;justify-content:center;text-align:center}"
+    "b{color:#66C973;font-size:18px}p{color:#8A97AB;margin:6px 0 0}"
+    "</style></head><body><div><b>No add-on web page active</b>"
+    "<p>Run an add-on that calls mr.web_html() on the radio.</p>"
+    "</div></body></html>";
+
+/* GET /addon — the running add-on's mr.web_html() page (Basic Auth inherited). */
+static esp_err_t http_addon_page_handler(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    size_t len = 0;
+    const char *html = addon_web_html_lock(&len);
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err;
+    if (!html || len == 0) {
+        err = httpd_resp_sendstr(req, ADDON_WEB_EMPTY_HTML);
+    } else {
+        err = httpd_resp_send(req, html, len);
+    }
+    addon_web_unlock();
+    return err;
+}
+
+/* GET /addon/data — the running add-on's mr.web_json() buffer. */
+static esp_err_t http_addon_data_handler(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    size_t len = 0;
+    const char *json = addon_web_json_lock(&len);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err;
+    if (!json || len == 0) {
+        err = httpd_resp_sendstr(req,
+                                 "{\"ok\":false,\"error\":\"no add-on json\"}");
+    } else {
+        err = httpd_resp_send(req, json, len);
+    }
+    addon_web_unlock();
+    return err;
+}
+
+/* GET /api/settings — 2.2.12: optional external I2S DAC pins (default -1 =
+   disabled). EXPERIMENTAL / UNVERIFIED ON HARDWARE: the stock ATS-Mini has
+   only the SI4732 analog audio path. */
+static esp_err_t http_settings_api_get(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    int b = -1, l = -1, d = -1;
+    audio_stream_config_get(&b, &l, &d);
+    bool on = (b >= 0 && l >= 0 && d >= 0);
+    char out[224];
+    int n = snprintf(out, sizeof(out),
+                     "{\"ok\":true,\"i2s_enabled\":%s,\"i2s_bclk\":%d,"
+                     "\"i2s_lrc\":%d,\"i2s_dout\":%d,\"audio_state\":\"%s\","
+                     "\"i2s_verified\":false}",
+                     on ? "true" : "false", b, l, d,
+                     audio_stream_state_name());
+    if (n < 0) {
+        n = 0;
+    } else if (n >= (int)sizeof(out)) {
+        n = (int)sizeof(out) - 1;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, out, (size_t)n);
+}
+
+/* POST /api/settings — form body: i2s_bclk=<n>&i2s_lrc=<n>&i2s_dout=<n>
+   (-1 disables). Pins are validated against LCD / SI4732 / encoder and saved
+   in NVS; a bad pin set is rejected with 400 and nothing changes. */
+static esp_err_t http_settings_api_post(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    if (req->content_len <= 0 || req->content_len > 127) {
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"bad body\"}");
+    }
+    char body[128];
+    int got = httpd_req_recv(req, body, sizeof(body) - 1);
+    if (got <= 0) {
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"recv\"}");
+    }
+    body[got] = '\0';
+    char vb[16], vl[16], vd[16];
+    form_get(body, "i2s_bclk", vb, sizeof(vb));
+    form_get(body, "i2s_lrc", vl, sizeof(vl));
+    form_get(body, "i2s_dout", vd, sizeof(vd));
+    int32_t b = -1, l = -1, d = -1;
+    if (!vb[0] || !vl[0] || !vd[0] ||
+        !parse_int(vb, &b) || !parse_int(vl, &l) || !parse_int(vd, &d)) {
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_sendstr(req,
+                                  "{\"ok\":false,\"error\":\"bad pin value\"}");
+    }
+    char why[80] = "";
+    if (!audio_stream_configure((int)b, (int)l, (int)d, why, sizeof(why))) {
+        char out[192];
+        int n = snprintf(out, sizeof(out),
+                         "{\"ok\":false,\"error\":\"%s\"}", why);
+        if (n < 0) {
+            n = 0;
+        } else if (n >= (int)sizeof(out)) {
+            n = (int)sizeof(out) - 1;
+        }
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_send(req, out, (size_t)n);
+    }
+    bool on = (b >= 0 && l >= 0 && d >= 0);
+    char out[192];
+    int n = snprintf(out, sizeof(out),
+                     "{\"ok\":true,\"i2s_enabled\":%s,\"i2s_bclk\":%d,"
+                     "\"i2s_lrc\":%d,\"i2s_dout\":%d,\"i2s_verified\":false}",
+                     on ? "true" : "false", (int)b, (int)l, (int)d);
+    if (n < 0) {
+        n = 0;
+    } else if (n >= (int)sizeof(out)) {
+        n = (int)sizeof(out) - 1;
+    }
+    return httpd_resp_send(req, out, (size_t)n);
+}
+
 /* /files — 업로드·목록·내려받기·삭제 (LittleFS /flash) */
 void http_start(void)
 {
@@ -2731,6 +2876,30 @@ void http_start(void)
         .handler = http_flashweb_handler,
         .user_ctx = NULL,
     };
+    httpd_uri_t addon_page = {
+        .uri = "/addon",
+        .method = HTTP_GET,
+        .handler = http_addon_page_handler,
+        .user_ctx = NULL,
+    };
+    httpd_uri_t addon_data = {
+        .uri = "/addon/data",
+        .method = HTTP_GET,
+        .handler = http_addon_data_handler,
+        .user_ctx = NULL,
+    };
+    httpd_uri_t settings_api_get = {
+        .uri = "/api/settings",
+        .method = HTTP_GET,
+        .handler = http_settings_api_get,
+        .user_ctx = NULL,
+    };
+    httpd_uri_t settings_api_post = {
+        .uri = "/api/settings",
+        .method = HTTP_POST,
+        .handler = http_settings_api_post,
+        .user_ctx = NULL,
+    };
     httpd_register_uri_handler(s_http, &webauth);
     httpd_register_uri_handler(s_http, &shot);
     httpd_register_uri_handler(s_http, &setup);
@@ -2742,6 +2911,10 @@ void http_start(void)
     httpd_register_uri_handler(s_http, &files_dl);
     httpd_register_uri_handler(s_http, &files_del);
     httpd_register_uri_handler(s_http, &flashweb);
+    httpd_register_uri_handler(s_http, &addon_page);
+    httpd_register_uri_handler(s_http, &addon_data);
+    httpd_register_uri_handler(s_http, &settings_api_get);
+    httpd_register_uri_handler(s_http, &settings_api_post);
     httpd_register_uri_handler(s_http, &root);
     httpd_register_uri_handler(s_http, &app_ui);
     httpd_register_uri_handler(s_http, &addons_list);

@@ -3,6 +3,18 @@
 Full release history for FoxClover. Newest first. Release downloads live on
 [GitHub Releases](https://github.com/GNBD/FoxClover/releases).
 
+## v2.2.12 (2027-01-01)
+
+- **`-- @hold` opt-in header + `"long"` input event** — long press still exits an add-on immediately by default. When the header block declares `-- @hold` (same rule as `-- @wifi`), long press no longer sets the exit flag and only pushes `"long"` into the add-on's `mr.poll_input()` queue; the script handles its own exit (`mr.exit()` / `return`). New `addons_wants_hold()` helper, documented in `v2/docs/lua-api.md`.
+- **Lua add-on `/addon` web page API + sample `fox_websdr.lua`** — new `addon_web.c` (PSRAM, 64 KiB HTML / 8 KiB JSON caps). `mr.web_html(html)` serves `GET /addon` (`text/html; charset=utf-8`, no-store), `mr.web_json(tbl_or_str)` serves `GET /addon/data` (`application/json`, bounded serialiser, cycles refused), `mr.web_url()` returns `http://<ip>/addon` (nil when Wi-Fi is down). Both routes inherit web Basic Auth and buffers are freed on add-on exit. Sample `v2/docs/fox_websdr.lua` (`-- @wifi -- @hold`): 60 fps canvas RSSI waterfall, live RSSI/SNR, frequency/band/mode controls over `/api/status` + `/api/cmd`, and a `Listen on KiwiSDR` button.
+- **Optional external I²S DAC + HTTP MP3 web-radio API — EXPERIMENTAL / UNVERIFIED ON HARDWARE** — OFF by default: `i2s_bclk` / `i2s_lrc` / `i2s_dout` in NVS (default -1; no I²S peripheral, task or DMA RAM on a stock ATS-Mini). Pins are validated in `audio_i2s_config.h` (ESP32-S3 GPIOs only; rejects LCD/SI4732/I2C/encoder/power/amp/mute/battery ADC/USB/octal-PSRAM/UART0/boot-strap pins), set via `GET/POST /api/settings` or the Web UI Settings card. Lua: `mr.audio_play(url)` → `true` | `false, err`, `mr.audio_stop()`, `mr.audio_vol(0..100)` (alias `mr.audio_volume`), `mr.audio_state()`, `mr.audio_active()`, `mr.i2s_setup()` (root). Stream TX buffer 1024 → 2048 B; add-on exit releases I²S.
+- **Hotfix — SI4732 I²C concurrency lockup** — the SI4732 had no cross-task locking: the main loop (`/api/cmd` → `radio_apply` / `tune_commit` / `rsq_poll`, `si4732_bus_reset()` recovery) and the Lua add-on task (`mr.get_rssi()` / `mr.get_snr()` every frame) interleaved command/response pairs and could leave the chip with no CTS until reboot. One recursive mutex (`s_bus_lock`) now serializes `si4732_command`, `read_response`, `command_read`, `get_int_status`, `tune_status`, `fm/am_tune`, `set_gpo1`, `bus_reset`, `deinit` and the SSB patch sequence in `si4732_patch.c`; `si4732_lock()` / `si4732_unlock()` exported. `/api/status` touches no I²C.
+- **Hotfix — `-- @wifi` add-on exit double-connect** — new pure header `wifi_restore_plan.h` decides per mode (0/1/2/3 + running + connected + same SSID): an already connected state is a NOOP, other modes or a different SSID restore cleanly, and Wi-Fi is turned off again when it was off before the add-on. Previous SSID/password are recorded on entry.
+- **Hotfix — loud audio burst / mute restore** — `radio.c` tracks the last accepted hard-mute state (`s_hw_muted` / `s_hw_mute_known`) via new `radio_set_mute()`; `radio_mute_is_muted()` falls back to that state instead of `s_squelch_muted` when the I²C read fails, `radio_restore_mute()` restores through `radio_set_mute()`, and `radio_apply()` no longer unmutes past an active squelch mute after a band/mode change.
+- **`fox_websdr.lua` updated** — long press shows a live `HOLD #n` counter instead of exiting; turn the knob to pick `[REFRESH]` / `[EXIT]` and click to run it; the page checks `/addon/data` and shows a `WebSDR Closed` overlay when the add-on has exited.
+- **Version** — 2.2.12 (CMake, `WEB_UI_VERSION`, `/docs` banner).
+- **Build stats** — build `270101153230` (hotfix; replaces first RC `270101150009`); `foxclover.bin` 2,780,480 B (+8,096 B vs 2.2.11) · sha256 `35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902`; `foxclover-merged.bin` 2,846,016 B · sha256 `780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812`; `bootloader.bin` 22,496 B (timestamp-only change) · sha256 `ab55aec52826d5ed52b45c8c38f173905298aa7155721166078396bddbdc13a3`; `partition-table.bin` unchanged · sha256 `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c`; app0 free 889,536 B (`0xD92C0`); `sdkconfig` unchanged; Secure Boot / Flash Encryption / eFuse off; `LUA_32BITS=1`; host suite `test_v2212.py` added (real-C SI4732 concurrency harness, mute-restore harness, 18-case `wifi_restore_plan` harness, `/addon` buffer harness, `-- @hold` harness) — all 18 suites pass.
+
 ## v2.2.11
 
 - **Weather hotfixes (from real-device photos of v2.2.10)** — the animated sky strip is stored as swap565 sprite words: the gradient cache is now byte-swapped with `wx_swap565()` before the raw `display_draw_rgb565()` blit (blue sky no longer arrives byte-swapped as pink/green stripes; toast and hold-ring raw snapshots stay raw→raw). The sun/moon icon moved to the open centre gap (x=150) instead of sitting behind the white `H/L` text, the 24-bit literal `0xFFF0BE` on the SUN & SPACE page became `wx_rgb(255,240,190)`, the `LOADING` page got a centred 3-dot spinner (`r=5`, proper `0,1,2` `%3` cycle) with centred text, the top-bar numeric page indicator (`1/6`) is right-aligned in its slot for clear air after the clock, and the FINE DUST grade now follows US AQI bands (`0..50 GOOD`, `51..100 FAIR`, `101..150 BAD`, `151+ VERY BAD`; PM2.5 bands only as fallback) with `VERY BAD` translations added (`lang.c`, `ko.lua`). A v2.2.9 `weather.json` cache (no hourly/sunrise) is still shown but flagged as legacy and silently refetched after 20 s instead of waiting the full stale interval; hourly JSON string arrays now stop at their own `]`.
@@ -76,6 +88,16 @@ Full release history for FoxClover. Newest first. Release downloads live on
 ---
 
 # 한국어
+
+## v2.2.12 (2027-01-01)
+
+- **`-- @hold` 옵트인 헤더 · `"long"` 입력 이벤트** — 기본은 그대로 길게 누르면 애드온이 바로 종료됩니다. 헤더에 `-- @hold`를 선언하면 길게 누르기가 종료 대신 `mr.poll_input()` 큐에 `"long"`만 넣고, 스크립트가 `mr.exit()` / `return`으로 직접 종료합니다.
+- **Lua `/addon` 웹 페이지 API + 예제 `fox_websdr.lua`** — `mr.web_html()` → `GET /addon`(HTML 64 KiB), `mr.web_json()` → `GET /addon/data`(JSON 8 KiB), `mr.web_url()` → `http://<ip>/addon`. 기존 웹 로그인을 상속하고 애드온 종료 시 버퍼를 해제합니다. 예제는 60fps RSSI 워터폴, 실시간 RSSI/SNR, 주파수·밴드·모드 조작, Listen on KiwiSDR 버튼을 제공합니다.
+- **외장 I²S DAC · HTTP MP3 API — 실험 / 하드웨어 미검증** — 기본 꺼짐(NVS `i2sbclk` / `i2slrc` / `i2sdout`, 기본 -1). 핀 검증은 `audio_i2s_config.h`, 설정은 `/api/settings` 또는 Web UI 카드. `mr.audio_play()` · `mr.audio_stop()` · `mr.audio_vol()` · `mr.audio_state()` · `mr.audio_active()` · `mr.i2s_setup()`. 송신 버퍼 1024 → 2048 B.
+- **핫픽스 — SI4732 I²C 동시성 잠금** — 재귀 뮤텍스 하나로 `si4732.c` 전체 공개 API와 SSB 패치 시퀀스를 직렬화해, 애드온 RSQ 폴링과 웹 명령이 겹쳐 칩이 CTS 없이 멈추던 문제를 고쳤습니다.
+- **핫픽스 — `-- @wifi` 애드온 종료 이중 연결 (`wifi_restore_plan.h`)** — 이미 연결된 상태는 NOOP, 다른 모드·SSID만 복원하고 이전에 꺼져 있었으면 다시 끕니다.
+- **핫픽스 — 음소거 복원 안전성** — `radio_set_mute()`로 마지막 하드웨어 음소거 상태를 추적해 종료 시 소리가 크게 터지던 문제와, 밴드/모드 변경 뒤 스쿼치 음소거가 풀리던 문제를 고쳤습니다.
+- **빌드** — build `270101153230`; `foxclover.bin` 2,780,480 B, `foxclover-merged.bin` 2,846,016 B, app0 여유 889,536 B (`0xD92C0`).
 
 ## v2.2.10
 

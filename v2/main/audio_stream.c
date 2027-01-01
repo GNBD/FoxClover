@@ -4,6 +4,18 @@
  * Copyright (c) 2026 GNBD
  *
  * Internet audio engine: HTTP(S) MP3 stream decoded by minimp3 into an I2S DAC.
+ *
+ * FoxClover 2.2.12 — optional external I2S DAC, DEFAULT OFF:
+ *   - i2s_bclk / i2s_lrc / i2s_dout start as -1 (disabled) and are stored in
+ *     NVS (storage_load_i2s_pins / storage_save_i2s_pins).
+ *   - While disabled nothing is allocated or initialised: no I2S channel,
+ *     no FreeRTOS stream task, no DMA descriptors.  The stock ATS-Mini
+ *     (SI4732 analog audio) behaves exactly as before.
+ *   - When configured AND an add-on calls audio_play(), the I2S channel is
+ *     opened lazily with those pins; audio_stream_release() (add-on exit)
+ *     closes it again and the state returns to "off".
+ *   - Hardware playback (MAX98357A etc.) is NOT physically verified on a
+ *     stock ATS-Mini; treat the pins as experimental.
  */
 #include <stdio.h>
 #include <string.h>
@@ -19,8 +31,10 @@
 #include "esp_crt_bundle.h"
 
 #include "minimp3.h"
+#include "storage.h"
 #include "audio_stream.h"
 #include "audio_stream_math.h"
+#include "audio_i2s_config.h"
 
 static const char *TAG = "astream";
 
@@ -28,12 +42,104 @@ static const char *TAG = "astream";
 #define OUT_RATE 44100
 #define STREAM_STACK (8 * 1024)
 
+/* 2.2.12: optional external I2S DAC pins (NVS-backed). All -1 = disabled. */
+static int  s_cfg_bclk = AUDIO_I2S_PIN_OFF;
+static int  s_cfg_lrc  = AUDIO_I2S_PIN_OFF;
+static int  s_cfg_dout = AUDIO_I2S_PIN_OFF;
+static bool s_cfg_loaded;
+
 static i2s_chan_handle_t s_tx;
 static TaskHandle_t      s_task;
 static volatile bool     s_run;
 static char              s_url[256];
 static int               s_vol = 100;
 static int               s_rate = OUT_RATE;
+static volatile audio_stream_state_t s_state = AUDIO_STREAM_OFF;
+static char              s_err[80];
+
+static void set_state(audio_stream_state_t st, const char *err)
+{
+    s_state = st;
+    if (err && err[0]) {
+        snprintf(s_err, sizeof(s_err), "%s", err);
+    } else if (st != AUDIO_STREAM_ERROR) {
+        s_err[0] = '\0';
+    }
+}
+
+const char *audio_stream_state_name(void)
+{
+    switch (s_state) {
+    case AUDIO_STREAM_IDLE:       return "idle";
+    case AUDIO_STREAM_CONNECTING: return "connecting";
+    case AUDIO_STREAM_PLAYING:    return "playing";
+    case AUDIO_STREAM_ERROR:      return "error";
+    case AUDIO_STREAM_OFF:
+    default:                      return "off";
+    }
+}
+
+const char *audio_stream_last_error(void)
+{
+    return s_err;
+}
+
+/* NVS pin configuration is read once, lazily. Invalid stored values are
+   ignored (treated as disabled) so a bad NVS value can never grab LCD or
+   SI4732 pins. */
+static void config_load(void)
+{
+    if (s_cfg_loaded) {
+        return;
+    }
+    s_cfg_loaded = true;
+    int b = AUDIO_I2S_PIN_OFF, l = AUDIO_I2S_PIN_OFF, d = AUDIO_I2S_PIN_OFF;
+    if (storage_load_i2s_pins(&b, &l, &d) != ESP_OK) {
+        b = l = d = AUDIO_I2S_PIN_OFF;
+    }
+    char why[64];
+    if (!audio_i2s_config_check(b, l, d, why, sizeof(why))) {
+        ESP_LOGW(TAG, "stored I2S pins ignored: %s", why);
+        b = l = d = AUDIO_I2S_PIN_OFF;
+    }
+    s_cfg_bclk = b;
+    s_cfg_lrc = l;
+    s_cfg_dout = d;
+}
+
+void audio_stream_config_get(int *bclk, int *lrc, int *dout)
+{
+    config_load();
+    if (bclk) {
+        *bclk = s_cfg_bclk;
+    }
+    if (lrc) {
+        *lrc = s_cfg_lrc;
+    }
+    if (dout) {
+        *dout = s_cfg_dout;
+    }
+}
+
+bool audio_stream_configure(int bclk, int lrc, int dout, char *err, size_t n)
+{
+    if (!audio_i2s_config_check(bclk, lrc, dout, err, n)) {
+        return false;
+    }
+    s_cfg_bclk = bclk;
+    s_cfg_lrc = lrc;
+    s_cfg_dout = dout;
+    s_cfg_loaded = true;
+    if (storage_save_i2s_pins(bclk, lrc, dout) != ESP_OK) {
+        ESP_LOGW(TAG, "I2S pins save failed (kept in RAM)");
+    }
+    if (s_tx) {
+        /* pins changed while the channel was open: drop it; the next
+           audio_stream_play() re-opens I2S with the new pins. */
+        audio_stream_release();
+    }
+    return true;
+}
 
 static esp_err_t i2s_apply_rate(int rate)
 {
@@ -56,6 +162,12 @@ esp_err_t audio_stream_setup(int bclk, int lrck, int din, int mclk, int rate)
     if (bclk < 0 || lrck < 0 || din < 0) {
         return ESP_ERR_INVALID_ARG;
     }
+    char why[64];
+    if (!audio_i2s_config_check(bclk, lrck, din, why, sizeof(why))) {
+        ESP_LOGW(TAG, "I2S pins rejected: %s", why);
+        set_state(AUDIO_STREAM_ERROR, why);
+        return ESP_ERR_INVALID_ARG;
+    }
     if (rate <= 0) {
         rate = OUT_RATE;
     }
@@ -67,6 +179,7 @@ esp_err_t audio_stream_setup(int bclk, int lrck, int din, int mclk, int rate)
     if (e != ESP_OK) {
         ESP_LOGE(TAG, "i2s_new_channel %d", (int)e);
         s_tx = NULL;
+        set_state(AUDIO_STREAM_ERROR, "i2s channel failed");
         return e;
     }
     i2s_std_config_t sc = {
@@ -90,9 +203,11 @@ esp_err_t audio_stream_setup(int bclk, int lrck, int din, int mclk, int rate)
         ESP_LOGE(TAG, "i2s init %d", (int)e);
         i2s_del_channel(s_tx);
         s_tx = NULL;
+        set_state(AUDIO_STREAM_ERROR, "i2s init failed");
         return e;
     }
     s_rate = rate;
+    set_state(AUDIO_STREAM_IDLE, NULL);
     ESP_LOGI(TAG, "I2S ready bclk=%d lrck=%d din=%d mclk=%d %d Hz",
              bclk, lrck, din, mclk, rate);
     return ESP_OK;
@@ -103,28 +218,35 @@ static void stream_task(void *arg)
     (void)arg;
     uint8_t *in = heap_caps_malloc(IN_CAP, MALLOC_CAP_SPIRAM);
     static int16_t pcm[1152 * 2];
+    const char *fail = NULL;
     if (!in) {
+        fail = "no memory";
         goto out;
     }
     esp_http_client_config_t cfg = {
         .url = s_url,
         .timeout_ms = 10000,
         .buffer_size = 4096,
-        .buffer_size_tx = 1024,
+        .buffer_size_tx = 2048,   /* 2.2.12: long Icecast / URL request lines */
         .crt_bundle_attach = esp_crt_bundle_attach,
         .keep_alive_enable = true,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) {
         ESP_LOGE(TAG, "http init failed");
+        fail = "http init failed";
         goto out;
     }
     if (esp_http_client_open(c, 0) != ESP_OK) {
         ESP_LOGE(TAG, "open failed");
+        fail = "http open failed";
         esp_http_client_cleanup(c);
         goto out;
     }
     esp_http_client_fetch_headers(c);
+    if (s_run) {
+        set_state(AUDIO_STREAM_PLAYING, NULL);
+    }
     ESP_LOGI(TAG, "streaming %s", s_url);
 
     mp3dec_t dec;
@@ -202,6 +324,17 @@ out:
     if (in) {
         heap_caps_free(in);
     }
+    if (fail) {
+        set_state(AUDIO_STREAM_ERROR, fail);
+    } else if (s_run) {
+        /* the task ended without audio_stream_stop() asking: the stream
+           itself ended (played fine -> idle) or never connected (-> error) */
+        if (s_state == AUDIO_STREAM_PLAYING) {
+            set_state(AUDIO_STREAM_IDLE, NULL);
+        } else if (s_state == AUDIO_STREAM_CONNECTING) {
+            set_state(AUDIO_STREAM_ERROR, "stream error");
+        }
+    }
     s_task = NULL;
     s_run = false;
     vTaskDelete(NULL);
@@ -210,20 +343,35 @@ out:
 esp_err_t audio_stream_play(const char *url)
 {
     if (!url || !url[0]) {
+        set_state(AUDIO_STREAM_ERROR, "empty url");
         return ESP_ERR_INVALID_ARG;
     }
     if (!s_tx) {
-        return ESP_ERR_INVALID_STATE;   /* audio_stream_setup 먼저 */
+        config_load();
+        if (!audio_i2s_pins_ready(s_cfg_bclk, s_cfg_lrc, s_cfg_dout)) {
+            /* default (-1): no I2S peripheral is touched at all */
+            snprintf(s_err, sizeof(s_err),
+                     "I2S DAC not configured (pins -1)");
+            s_state = AUDIO_STREAM_OFF;
+            return ESP_ERR_INVALID_STATE;
+        }
+        esp_err_t se = audio_stream_setup(s_cfg_bclk, s_cfg_lrc, s_cfg_dout,
+                                          -1, OUT_RATE);
+        if (se != ESP_OK) {
+            return se;
+        }
     }
     audio_stream_stop();
     vTaskDelay(pdMS_TO_TICKS(30));
     snprintf(s_url, sizeof(s_url), "%s", url);
     s_run = true;
+    set_state(AUDIO_STREAM_CONNECTING, NULL);
     BaseType_t r = xTaskCreatePinnedToCore(stream_task, "astream",
                                            STREAM_STACK, NULL, 5, &s_task, 0);
     if (r != pdPASS) {
         s_run = false;
         s_task = NULL;
+        set_state(AUDIO_STREAM_ERROR, "stream task create failed");
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
@@ -235,6 +383,8 @@ void audio_stream_stop(void)
     for (int i = 0; i < 100 && s_task; ++i) {
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    /* explicit stop clears a previous error and settles to idle/off */
+    set_state(s_tx ? AUDIO_STREAM_IDLE : AUDIO_STREAM_OFF, NULL);
 }
 
 void audio_stream_release(void)
@@ -246,6 +396,7 @@ void audio_stream_release(void)
         s_tx = NULL;
     }
     s_vol = 100;
+    set_state(AUDIO_STREAM_OFF, NULL);
 }
 
 void audio_stream_set_volume(int pct)

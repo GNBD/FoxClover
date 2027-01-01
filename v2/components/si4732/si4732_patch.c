@@ -37,6 +37,7 @@ esp_err_t si4732_query_library_id(si4732_t *dev, si4732_library_id_t *out)
     };
     uint8_t raw[7];
     esp_err_t err = ESP_ERR_INVALID_RESPONSE;
+    si4732_bus_lock();
     for (int retry = 0; retry < 5; retry++) {
         err = si4732_command_read(dev, SI4732_CMD_POWER_UP, args, sizeof(args),
                                   raw, sizeof(raw));
@@ -45,6 +46,7 @@ esp_err_t si4732_query_library_id(si4732_t *dev, si4732_library_id_t *out)
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    si4732_bus_unlock();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "query library id failed: %s", esp_err_to_name(err));
         return err;
@@ -66,12 +68,16 @@ esp_err_t si4732_patch_power_up(si4732_t *dev)
         (uint8_t)(SI4732_POWERUP_XOSCEN | SI4732_POWERUP_PATCH | SI4732_POWERUP_FUNC_AM),
         SI4732_OPMODE_ANALOG_AUDIO,
     };
+    si4732_bus_lock();
     esp_err_t err = si4732_command(dev, SI4732_CMD_POWER_UP, args, sizeof(args));
+    if (err == ESP_OK) {
+        dev->func = SI4732_FUNC_AM;
+        dev->ssb = SI4732_SSB_OFF;
+    }
+    si4732_bus_unlock();
     if (err != ESP_OK) {
         return err;
     }
-    dev->func = SI4732_FUNC_AM;
-    dev->ssb = SI4732_SSB_OFF;
     vTaskDelay(pdMS_TO_TICKS(PATCH_SETTLE_MS));
     return ESP_OK;
 }
@@ -81,6 +87,9 @@ esp_err_t si4732_load_ssb_patch(si4732_t *dev, const uint8_t *data, size_t size)
     ESP_RETURN_ON_FALSE(dev && data && size > 0, ESP_ERR_INVALID_ARG, TAG, "invalid args");
 
     uint8_t buf[PATCH_CHUNK_SIZE];
+    /* 패치 업로드 전체가 한 임계 구역: 중간에 다른 태스크의 명령이 끼어들면
+       업로드가 깨진다. */
+    si4732_bus_lock();
     for (size_t off = 0; off < size; off += PATCH_CHUNK_SIZE) {
         size_t n = size - off;
         if (n > PATCH_CHUNK_SIZE) {
@@ -96,15 +105,18 @@ esp_err_t si4732_load_ssb_patch(si4732_t *dev, const uint8_t *data, size_t size)
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "chunk write failed at %u: %s",
                      (unsigned)off, esp_err_to_name(err));
+            si4732_bus_unlock();
             return err;
         }
         err = si4732_wait_cts(dev);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "chunk CTS failed at %u: %s",
                      (unsigned)off, esp_err_to_name(err));
+            si4732_bus_unlock();
             return err;
         }
     }
+    si4732_bus_unlock();
     ESP_LOGI(TAG, "patch loaded (%u bytes)", (unsigned)size);
     return ESP_OK;
 }
@@ -144,8 +156,12 @@ esp_err_t si4732_ssb_prepare(si4732_t *dev, si4732_ssb_bandwidth_t bw)
         return ESP_ERR_NOT_SUPPORTED;
     }
 
+    /* power_down → library id → patch power_up → patch upload → SSB_MODE
+       전체가 한 묶음이어야 한다. */
+    si4732_bus_lock();
     esp_err_t err = si4732_power_down(dev);
     if (err != ESP_OK) {
+        si4732_bus_unlock();
         return err;
     }
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -159,19 +175,18 @@ esp_err_t si4732_ssb_prepare(si4732_t *dev, si4732_ssb_bandwidth_t bw)
         ESP_LOGW(TAG, "library id query failed (continuing)");
     }
     err = si4732_patch_power_up(dev);
-    if (err != ESP_OK) {
-        return err;
+    if (err == ESP_OK) {
+        err = si4732_load_ssb_patch(dev, si4732_ssb_patch, si4732_ssb_patch_size);
     }
-    err = si4732_load_ssb_patch(dev, si4732_ssb_patch, si4732_ssb_patch_size);
-    if (err != ESP_OK) {
-        si4732_power_down(dev);
-        return err;
+    if (err == ESP_OK) {
+        err = si4732_set_ssb_mode(dev, bw, true, false, true);
     }
-    err = si4732_set_ssb_mode(dev, bw, true, false, true);
     if (err != ESP_OK) {
         si4732_power_down(dev);
+        si4732_bus_unlock();
         return err;
     }
+    si4732_bus_unlock();
     ESP_LOGI(TAG, "SSB 준비 완료");
     return ESP_OK;
 }

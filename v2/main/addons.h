@@ -7,6 +7,9 @@
  *
  *   -- @name <label>
  *   -- @wifi            네트워크가 필요하면 선언 (독점 모드에서 Wi-Fi 허용)
+ *   -- @hold            (2.2.12) 길게 누름을 종료 대신 "long" 입력으로 전달.
+ *                       선언한 애드온은 직접 종료(mr.exit())를 구현해야 한다.
+ *                       선언하지 않으면(기본) 길게 누름 = 즉시 종료(레거시).
  *
  * 설치 과정은 없다. /flash 어디에 있든 .lua 파일을 Files 화면에서 고르면
  * 그 자리에서 실행되고, 끝나면(또는 길게 눌러 나가면) 메인 라디오로 돌아온다.
@@ -52,6 +55,8 @@ void addons_set_root(bool on);
 
 /* 헤더만 읽어 네트워크 필요 여부(-- @wifi)를 돌려준다. */
 bool addons_wants_wifi(const char *path);
+/* 헤더만 읽어 -- @hold 선언 여부를 돌려준다 (2.2.12). */
+bool addons_wants_hold(const char *path);
 /* 펌웨어 예제(.trust CRC 목록)인지 검사. */
 bool addons_is_trusted(const char *path);
 

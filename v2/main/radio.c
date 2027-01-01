@@ -475,7 +475,7 @@ esp_err_t radio_apply(void)
     }
     /* 밴드/모드 전환 시 앰프와 음소거를 먼저 정리 */
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, true);
+        radio_set_mute(true);
     }
     board_amp(false);
 
@@ -485,12 +485,14 @@ esp_err_t radio_apply(void)
         return err;
     }
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, true);
+        radio_set_mute(true);
     }
     err = radio_tune();
     vTaskDelay(pdMS_TO_TICKS(90));
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, false);
+        /* 스퀠치로 뮤트 중이었다면 밴드/모드 전환 뒤에도 뮤트를 유지한다.
+           (특히 애드온 실행 중에는 rsq_poll 이 멈춰 있어 다시 뮤트해 줄 곳이 없다) */
+        radio_set_mute(s_squelch_muted);
     }
     board_amp(true);
     return err;
@@ -746,7 +748,7 @@ bool seek_start(bool up)
         s_seeking = false;
         s_ui.seeking = false;
         if (s_radio_ok) {
-            si4732_set_mute(&s_radio, false);
+            radio_set_mute(false);
         }
         toast("SEEK ERR");
         seek_draw();
@@ -787,7 +789,7 @@ void seek_finish(bool found)
         si4732_set_fm_bandwidth(&s_radio, s_bw[0]);
     }
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
     }
     if (found) {
         if (s_ui.mode == RADIO_MODE_FM) {
@@ -820,7 +822,7 @@ void seek_cancel(void)
     if (s_radio_ok) {
         s_ui.freq_hz = s_sw_orig;
         seek_tune(s_ui.freq_hz);
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
     }
     s_seeking = false;
     s_ui.seeking = false;
@@ -847,7 +849,7 @@ void seek_stop(void)
     s_seeking = false;
     s_ui.seeking = false;
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
     }
     mark_change();
     s_freq_dirty = true;
@@ -965,7 +967,7 @@ void ats_cancel(void)
         si4732_set_fm_bandwidth(&s_radio, s_bw[0]);
     }
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
     }
     s_seeking = false;
     s_ui.seeking = false;
@@ -996,7 +998,7 @@ void ats_finish(const char *msg)
     s_ats_list.count = s_ats_found;
     storage_save_ats(&s_ats_list);
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
     }
 
     if (s_ats_found > 0) {
@@ -1041,7 +1043,7 @@ void ats_start(void)
     }
     fm_seek_thresholds(true);
     if (s_radio_ok) {
-        si4732_set_mute(&s_radio, true);
+        radio_set_mute(true);
     }
     s_ui.freq_hz = s_ats_freq;
     radio_tune_fast(s_ui.freq_hz);
@@ -1337,7 +1339,7 @@ void rsq_poll(uint32_t now)
     bool mute_changed = (mute != s_squelch_muted);
     if (mute_changed) {
         s_squelch_muted = mute;
-        si4732_set_mute(&s_radio, mute);
+        radio_set_mute(mute);
     }
     if (stereo_changed && !mute_changed &&
         (s_hmi == HMI_TUNE || s_hmi == HMI_SEEK)) {
@@ -1455,14 +1457,41 @@ bool addon_rsq_refresh(si4732_rsq_t *out)
     return true;
 }
 
+/* 하드 뮤트(RX_HARD_MUTE) 적용 이력 (2.2.12 hotfix).
+ * radio_mute_is_muted() 가 I²C 로 칩 값을 읽지 못했을 때 "음소거 아님"으로
+ * 간주하면, 애드온 종료 복원이 뮤트를 풀어 갑자기 큰 소리가 난다. 마지막으로
+ * 칩이 받아들인(또는 읽어서 확인한) 뮤트 상태를 기억해 두고 그것을 돌려준다. */
+static bool s_hw_muted;
+static bool s_hw_mute_known;
+
+esp_err_t radio_set_mute(bool muted)
+{
+    if (!s_radio_ok) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = si4732_set_mute(&s_radio, muted);
+    if (err == ESP_OK) {
+        s_hw_muted = muted;
+        s_hw_mute_known = true;
+    }
+    return err;
+}
+
 /* 하드 뮤트(RX_HARD_MUTE) 실제 상태: true = 음소거 중. */
 bool radio_mute_is_muted(void)
 {
     if (s_radio_ok) {
         uint16_t v = 0;
         if (si4732_get_property(&s_radio, SI4732_PROP_RX_HARD_MUTE, &v) == ESP_OK) {
-            return v != 0;
+            s_hw_muted = (v != 0);
+            s_hw_mute_known = true;
+            return s_hw_muted;
         }
+    }
+    /* 칩이 응답하지 않으면 마지막으로 확인된 하드 뮤트 상태를 쓴다.
+       한 번도 확인한 적이 없을 때만 스퀠치 상태로 내려간다. */
+    if (s_hw_mute_known) {
+        return s_hw_muted;
     }
     return s_squelch_muted;
 }
@@ -1471,9 +1500,7 @@ bool radio_mute_is_muted(void)
 void radio_restore_mute(bool muted)
 {
     s_squelch_muted = muted;
-    if (s_radio_ok) {
-        si4732_set_mute(&s_radio, muted);
-    }
+    radio_set_mute(muted);
 }
 
 void rds_poll(uint32_t now)
@@ -1614,7 +1641,7 @@ void spectrum_scan_start(void)
     s_nav_ms = now_ms();
     s_ui.seeking = false;
     s_ui.seek_mode = false;
-    si4732_set_mute(&s_radio, true);
+    radio_set_mute(true);
     s_ui.freq_hz = s_spec_freq;
     radio_tune_fast(s_spec_freq);
     s_spec_wait = now_ms() + (s_ui.mode == RADIO_MODE_FM ? 40 : 30);
@@ -1657,7 +1684,7 @@ void spectrum_scan_poll(uint32_t now)
             }
         }
         s_spec_cursor = best;
-        si4732_set_mute(&s_radio, false);
+        radio_set_mute(false);
         s_spec_freq = s_spec_min + (uint32_t)best * s_spec_step;
         if (s_spec_freq > s_spec_max) {
             s_spec_freq = s_spec_max;
@@ -1691,7 +1718,7 @@ void spectrum_scan_cancel(void)
     }
     s_spec_active = false;
     s_spec_done = false;
-    si4732_set_mute(&s_radio, false);
+    radio_set_mute(false);
     s_ui.freq_hz = s_spec_orig;
     seek_tune(s_spec_orig);
     page_radio();
@@ -1704,7 +1731,7 @@ void spectrum_scan_apply(void)
     }
     uint32_t f = s_spec_min + (uint32_t)s_spec_cursor * s_spec_step;
     s_spec_done = false;
-    si4732_set_mute(&s_radio, false);
+    radio_set_mute(false);
     s_ui.freq_hz = band_clamp_freq(s_spec_band, f);
     seek_tune(s_ui.freq_hz);
     page_radio();

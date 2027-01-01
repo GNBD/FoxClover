@@ -40,6 +40,8 @@
 #include "addons.h"
 #include "ui_queue.h"
 #include "audio_stream.h"
+#include "addon_web.h"
+#include "wifi_restore_plan.h"
 #include "ble.h"
 #include "wifi.h"
 
@@ -71,6 +73,11 @@ static bool s_unknown;
 static bool s_root;
 static volatile bool s_app_active;
 static volatile bool s_app_exit;
+/* FoxClover 2.2.12: -- @hold opt-in. False (default) = a long press exits the
+   add-on immediately (100% legacy behaviour). True = the long press no longer
+   exits; "long" is only pushed to the add-on's mr.poll_input() queue, and
+   the script must provide its own exit (mr.exit() / return). */
+static volatile bool s_app_hold;
 static volatile bool s_app_done;
 static volatile bool s_app_error;
 /* FoxClover 2.2.5: error text up to 160 B in a lazily allocated PSRAM block
@@ -100,6 +107,10 @@ static int s_input_tail;
 static uint8_t s_prev_wifi;
 static bool    s_prev_ble;
 static bool    s_prev_muted;   /* 2.2.1: 진입 직전의 실제 하드 뮤트 상태 */
+/* 2.2.12 hotfix: 애드온이 -- @wifi 로 다른 네트워크를 고르더라도 종료 때
+   원래 선택해 둔 STA 네트워크로 되돌릴 수 있게 함께 기억한다. */
+static char    s_prev_wifi_ssid[33];
+static char    s_prev_wifi_pass[65];
 /* 2.2.1: 애드온 종료 직후 입력 잠금(ms). 종료 버튼이 라디오 화면에서
    다시 발동(이중 실행)하지 않도록 잠깐 무시한다. */
 #define ADDON_EXIT_COOLDOWN_MS 250u
@@ -2685,7 +2696,9 @@ bool addons_capture_input(void)
 void addons_input(int code)
 {
     s_last_input_ms = now_ms();
-    if (code == ADDON_IN_LONG) {
+    /* -- @hold (2.2.12): opt-in scripts receive "long" instead of exiting.
+       Default (header omitted) keeps the legacy immediate exit. */
+    if (code == ADDON_IN_LONG && !s_app_hold) {
         s_app_exit = true;
     }
     input_push(code);
@@ -2812,6 +2825,51 @@ bool addons_wants_wifi(const char *path)
     return wifi;
 }
 
+/* 파일 맨 위 주석 블록에서 -- @hold 를 찾는다 (2.2.12). -- @wifi 와 같은 규칙:
+   파일 맨 위 주석 블록 안에서 줄 맨 앞에 있어야 인식된다. */
+static bool header_wants_hold(const char *src, size_t len)
+{
+    size_t i = 0;
+    while (i < len) {
+        size_t j = i;
+        while (j < len && src[j] != '\n') {
+            ++j;
+        }
+        size_t n = j - i;
+        if (n >= 6 && strncmp(src + i, "-- @hold", 8) == 0) {
+            return true;
+        }
+        /* 헤더는 맨 위 주석 블록만: 첫 코드 줄에서 멈춘다 */
+        if (n > 0 && !(src[i] == '-' && i + 1 < len && src[i + 1] == '-') &&
+            src[i] != '\r' && src[i] != ' ' && src[i] != '\t') {
+            break;
+        }
+        if (j >= len) {
+            break;
+        }
+        i = j + 1;
+    }
+    return false;
+}
+
+bool addons_wants_hold(const char *path)
+{
+    if (!path) {
+        return false;
+    }
+    char *buf = heap_caps_malloc(1024, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        return false;
+    }
+    size_t len = 0;
+    bool hold = false;
+    if (flashfs_read_file(path, buf, 1024, &len)) {
+        hold = header_wants_hold(buf, len);
+    }
+    heap_caps_free(buf);
+    return hold;
+}
+
 /* 펌웨어에 들어 있는 예제인지( .trust CRC 목록 ) 검사. */
 bool addons_is_trusted(const char *path)
 {
@@ -2841,6 +2899,8 @@ static void addons_enter_exclusive(bool allow_wifi)
 {
     s_prev_wifi = s_wifi_mode;
     s_prev_ble = s_ble_on;
+    snprintf(s_prev_wifi_ssid, sizeof(s_prev_wifi_ssid), "%s", s_wifi_ssid);
+    snprintf(s_prev_wifi_pass, sizeof(s_prev_wifi_pass), "%s", s_wifi_pass);
     /* 2.2.1: 뮤트는 종료 때 이 값으로만 되돌린다 (주파수/볼륨은 유지) */
     s_prev_muted = radio_mute_is_muted();
 
@@ -2888,18 +2948,53 @@ static void addons_enter_exclusive(bool allow_wifi)
        여기서 Wi-Fi 를 꺼도 httpd 자기정지 데드락이 없다. */
 }
 
+/* 애드온 종료 뒤 Wi-Fi 를 들어가기 전 상태로 되돌린다 (2.2.12 hotfix).
+ * 판단은 wifi_restore_plan.h 의 순수 규칙에 맡긴다:
+ *   - -- @wifi 애드온이 이미 STA 에 붙어 있으면 아무것도 하지 않는다
+ *     (예전에는 살아 있는 연결 위에 wifi_sta_connect() 를 또 걸어
+ *      esp_wifi_stop → http_stop → set_config → connect 를 다시 태워
+ *      브라우저/웹 세션을 끊고 재연결을 반복했다).
+ *   - 모드가 다르거나 SSID 가 바뀌었을 때만 깨끗하게 다시 올린다.
+ *   - 들어가기 전 Wi-Fi 가 꺼져 있었다면 애드온이 올린 Wi-Fi 도 끈다. */
+static void wifi_restore_after_addon(void)
+{
+    bool same_ssid = (strcmp(s_wifi_ssid, s_prev_wifi_ssid) == 0);
+    wifi_restore_op_t op = wifi_restore_plan(s_prev_wifi, s_wifi_mode,
+                                             s_wifi_started, s_sta_connected,
+                                             same_ssid);
+    if (op == WIFI_RESTORE_NOOP) {
+        return;
+    }
+    if (!same_ssid) {
+        /* 애드온이 골라 둔 SSID/비밀번호를 원래 선택으로 되돌린다. */
+        snprintf(s_wifi_ssid, sizeof(s_wifi_ssid), "%s", s_prev_wifi_ssid);
+        snprintf(s_wifi_pass, sizeof(s_wifi_pass), "%s", s_prev_wifi_pass);
+    }
+    switch (op) {
+    case WIFI_RESTORE_OFF:
+        wifi_off();
+        break;
+    case WIFI_RESTORE_AP:
+        wifi_start_ap();
+        break;
+    case WIFI_RESTORE_STA:
+        wifi_sta_connect();
+        break;
+    case WIFI_RESTORE_APSTA:
+        wifi_start_apsta();     /* AP+STA 로 깨끗이 복원 (AP-only 로 남기지 않음) */
+        break;
+    case WIFI_RESTORE_NOOP:
+    default:
+        break;
+    }
+}
+
 void addons_restore_system(void)
 {
     if (s_prev_ble) {
         ble_set_enabled(true);
     }
-    if (s_prev_wifi == 3) {
-        wifi_start_apsta();     /* AP+STA 로 깨끗이 복원 (AP-only 로 남기지 않음) */
-    } else if (s_prev_wifi == 1) {
-        wifi_start_ap();
-    } else if (s_prev_wifi == 2) {
-        wifi_sta_connect();
-    }
+    wifi_restore_after_addon();
     /* 2.2.1: 복원은 뮤트만. 애드온이 바꾼 주파수/볼륨은 그대로 둔다. */
     radio_restore_mute(s_prev_muted);
     /* 종료 입력 쿨다운 + 남은 입력 비우기 (종료 직후 이중 발동 방지) */
@@ -2997,6 +3092,8 @@ done:
         heap_caps_free(src);
     }
     audio_stream_release();   /* 애드온이 연 웹 라디오/I2S 도 함께 끈다 */
+    addon_web_clear();        /* 2.2.12: /addon · /addon/data 페이지 해제 */
+    s_app_hold = false;
     heap_caps_free(job);
     s_app_done = true;
     s_app_active = false;
@@ -3044,6 +3141,7 @@ bool addons_run_path(const char *path)
     }
     uint32_t crc = flashfs_crc(buf, len);
     bool wifi = header_wants_wifi(buf, len);
+    bool hold = header_wants_hold(buf, len);
 
     if (!trust_has(path, crc) && !s_unknown) {
         heap_caps_free(buf);
@@ -3066,11 +3164,13 @@ bool addons_run_path(const char *path)
     s_app_exit = false;
     s_app_done = false;
     s_app_error = false;
+    s_app_hold = hold;  /* 2.2.12: -- @hold keeps long press as an input event */
+    addon_web_clear();  /* 2.2.12: never serve a stale page from a prior add-on */
     input_reset();      /* 실행 전에 눌린 클릭/릴리즈가 애드온 안에서 발동하지 않게 */
     addons_loading_screen("ADD-ON LOADING...");
     addons_enter_exclusive(wifi);
-    ESP_LOGI(TAG, "enter add-on %s (wifi %d, heap %u, psram %u)", path,
-             (int)wifi, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+    ESP_LOGI(TAG, "enter add-on %s (wifi %d, hold %d, heap %u, psram %u)", path,
+             (int)wifi, (int)hold, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 
     /* 2.2.2: wait for the previous addon_app task's stack/TCB to be reclaimed
@@ -3125,6 +3225,8 @@ bool addons_run_path(const char *path)
     if (rc != pdPASS) {
         s_app_active = false;
         s_task_live = false;
+        s_app_hold = false;
+        addon_web_clear();
         heap_caps_free(job->src);
         heap_caps_free(job);
         addons_restore_system();
@@ -3532,6 +3634,7 @@ void addons_init(void)
     if (!s_q_lock) {
         s_q_lock = xSemaphoreCreateMutex();
     }
+    addon_web_init();   /* 2.2.12: /addon page buffer mutex */
     pref_load();
     if (!flashfs_ready()) {
         return;

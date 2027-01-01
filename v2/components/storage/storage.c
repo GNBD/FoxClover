@@ -48,6 +48,10 @@ static esp_err_t store_open(nvs_open_mode_t mode, nvs_handle_t *h)
 #define KEY_BANDMEM  "bandmem"
 #define KEY_MODEMEM  "modemem"
 #define KEY_NAMES    "pnames"
+/* FoxClover 2.2.12 — optional external I2S DAC pins (default -1 = off) */
+#define KEY_I2S_BCLK "i2sbclk"
+#define KEY_I2S_LRC  "i2slrc"
+#define KEY_I2S_DOUT "i2sdout"
 
 void storage_settings_defaults(storage_settings_t *out)
 {
@@ -671,6 +675,60 @@ esp_err_t storage_save_weather_location(const char *location)
     nvs_handle_t handle;
     ESP_RETURN_ON_ERROR(store_open(NVS_READWRITE, &handle), TAG, "nvs open");
     esp_err_t err = nvs_set_str(handle, KEY_WXLOC, location);
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return err;
+}
+
+/* FoxClover 2.2.12 — optional external I2S DAC pins. -1 = disabled (default). */
+esp_err_t storage_load_i2s_pins(int *bclk, int *lrc, int *dout)
+{
+    if (bclk) {
+        *bclk = -1;
+    }
+    if (lrc) {
+        *lrc = -1;
+    }
+    if (dout) {
+        *dout = -1;
+    }
+    nvs_handle_t handle;
+    if (store_open(NVS_READONLY, &handle) != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    int32_t b = -1, l = -1, d = -1;
+    esp_err_t e1 = nvs_get_i32(handle, KEY_I2S_BCLK, &b);
+    esp_err_t e2 = nvs_get_i32(handle, KEY_I2S_LRC, &l);
+    esp_err_t e3 = nvs_get_i32(handle, KEY_I2S_DOUT, &d);
+    nvs_close(handle);
+    if (e1 != ESP_OK || e2 != ESP_OK || e3 != ESP_OK) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (bclk) {
+        *bclk = (int)b;
+    }
+    if (lrc) {
+        *lrc = (int)l;
+    }
+    if (dout) {
+        *dout = (int)d;
+    }
+    return ESP_OK;
+}
+
+esp_err_t storage_save_i2s_pins(int bclk, int lrc, int dout)
+{
+    nvs_handle_t handle;
+    ESP_RETURN_ON_ERROR(store_open(NVS_READWRITE, &handle), TAG, "nvs open");
+    esp_err_t err = nvs_set_i32(handle, KEY_I2S_BCLK, (int32_t)bclk);
+    if (err == ESP_OK) {
+        err = nvs_set_i32(handle, KEY_I2S_LRC, (int32_t)lrc);
+    }
+    if (err == ESP_OK) {
+        err = nvs_set_i32(handle, KEY_I2S_DOUT, (int32_t)dout);
+    }
     if (err == ESP_OK) {
         err = nvs_commit(handle);
     }

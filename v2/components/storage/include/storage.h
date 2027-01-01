@@ -290,6 +290,11 @@ esp_err_t storage_load_weather_location(char *out, size_t n);
 /** @brief 날씨 지역 문자열 저장 */
 esp_err_t storage_save_weather_location(const char *location);
 
+/** @brief FoxClover 2.2.12 — optional external I2S DAC pins (NVS "i2sbclk" /
+ *  "i2slrc" / "i2sdout"). Defaults to -1 (-1 = disabled). */
+esp_err_t storage_load_i2s_pins(int *bclk, int *lrc, int *dout);
+esp_err_t storage_save_i2s_pins(int bclk, int lrc, int dout);
+
 /** @brief NVS 전체 삭제 (공장 초기화) */
 esp_err_t storage_factory_reset(void);
 

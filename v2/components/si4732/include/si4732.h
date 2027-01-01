@@ -121,6 +121,17 @@ typedef struct {
 } si4732_agc_status_t;
 
 /**
+ * @brief 드라이버 직렬화 잠금 (재귀 뮤텍스, 태스크 간 I²C 명령/응답 원자성 보장)
+ *
+ * 명령/응답 쌍과 버스 리셋은 다른 태스크(메인 루프·Lua 애드온 태스크)와
+ * 섞이면 CTS/ERR 상태가 어긋나 칩이 응답하지 않게 된다. 드라이버의 모든
+ * 공개 API 가 내부에서 이 잠금을 잡으므로 보통은 직접 부를 필요가 없고,
+ * 여러 명령을 한 묶음으로 원자화해야 하는 호출자만 잡는다(재귀라 중첩 가능).
+ */
+void si4732_lock(si4732_t *dev);
+void si4732_unlock(si4732_t *dev);
+
+/**
  * @brief 드라이버 초기화: I²C 장치 등록 + (선택) 외부 RESET 펄스
  */
 esp_err_t si4732_init(si4732_t *dev, i2c_master_bus_handle_t bus, const si4732_config_t *cfg);

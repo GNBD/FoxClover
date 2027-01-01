@@ -831,7 +831,7 @@ def test_docs():
     doc = read(os.path.join(DOCS, "lua-api.md"))
     gk = read(os.path.join(EX, "GUIDE.ko.md"))
     ge = read(os.path.join(EX, "GUIDE.md"))
-    check(doc.startswith("# FoxClover v2.2.11"), "lua-api.md title v2.2.11")
+    check(doc.startswith("# FoxClover v2.2.12"), "lua-api.md title v2.2.12")
     check("2048개 / 16,384자" in doc, "lua-api.md: new queue 2048 / 16,384")
     for label, text in (("lua-api.md", doc), ("GUIDE.ko.md", gk), ("GUIDE.md", ge)):
         for tok in ("mr.store_get", "mr.store_set", "mr.disp_dropped",
@@ -863,13 +863,13 @@ def test_docs():
 def test_build_and_hygiene():
     print("[8] version, sdkconfig, prebuilt SHA256SUMS, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.11")' in cm and "project(foxclover VERSION 2.2.11)" in cm,
-          "CMakeLists version 2.2.11")
+    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+          "CMakeLists version 2.2.12")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('WEB_UI_VERSION "2.2.11"' in wc, "web.c WEB_UI_VERSION 2.2.11")
+    check('WEB_UI_VERSION "2.2.12"' in wc, "web.c WEB_UI_VERSION 2.2.12")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.11</span>" in wu and "<span class='v'>2.2.11</span>" in wu,
-          "web_ui.h shows 2.2.11")
+    check("<span class='fver'>2.2.12</span>" in wu and "<span class='v'>2.2.12</span>" in wu,
+          "web_ui.h shows 2.2.12")
     uw = read(os.path.join(UI, "ui_web.c"))
     check("#include \"ui_editor_page.h\"" in uw, "ui_web.c serves the built-in editor (ui_editor_page.h)")
 
@@ -911,8 +911,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.11 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.12 / foxclover")
     # build number YYMMDDHHMMSS from build date/time, strictly newer than 2.2.4
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
@@ -923,9 +923,9 @@ def test_build_and_hygiene():
           "build number %s (KST) strictly newer than 261231104214" % bno)
     check(len(appb) > 2000000, "foxclover.bin size %d B" % len(appb))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.11 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.12 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.11, build number and both hashes")
+          "prebuilt/README.md records 2.2.12, build number and both hashes")
 
     # hygiene: real name, OS/brand names, AI traces, roadmap
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude",

@@ -1,6 +1,7 @@
 /* FoxClover Add-on Studio (BETA · WIP)
    Standalone Blockly -> FoxClover Lua (.lua) visual builder.
-   Target runtime: FoxClover v2.2.11+ • Lua 5.4.7 • LUA_32BITS=1 • 320x170 RGB565. */
+   Target runtime: FoxClover v2.2.11+ (v2.2.12+ blocks: -- @hold, Web, Audio I2S)
+   • Lua 5.4.7 • LUA_32BITS=1 • 320x170 RGB565. */
 (function () {
   'use strict';
 
@@ -34,10 +35,14 @@
   const C_DISPLAY = '#4C8DE0';
   const C_RADIO = '#5DBE6E';
   const C_NET = '#B49BE8';
+  const C_WEB = '#2EC4B6';
+  const C_AUDIO = '#E865A8';
   const C_STORE = '#E8825A';
 
-  const HAT_KEY = { fc_on_start: 'start', fc_on_draw: 'draw', fc_on_knob: 'knob', fc_on_click: 'click' };
-  const NET_BLOCKS = { fc_http_get: 1, fc_http_post: 1 };
+  const HAT_KEY = { fc_on_start: 'start', fc_on_draw: 'draw', fc_on_knob: 'knob', fc_on_click: 'click', fc_on_long: 'long' };
+  const WIFI_BLOCKS = { fc_http_get: 1, fc_http_post: 1, fc_web_html: 1, fc_web_json: 1, fc_web_url: 1 };
+  const V2212_BLOCKS = { fc_web_html: 1, fc_web_json: 1, fc_web_url: 1, fc_audio_play: 1, fc_audio_stop: 1, fc_audio_vol: 1, fc_audio_state: 1 };
+  const SIM_WEB_URL = 'http://192.168.4.1/addon';
 
   const HTTP_SIM_BODY = '{"site":"FoxClover","sim":true}';
 
@@ -54,6 +59,7 @@
   let simStore = new Map();
   let runtime = null;
   let runTimer = null;
+  let lastToast = '', lastToastAt = 0, toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
   const M = (key) => (Blockly.Msg && Blockly.Msg[key] !== undefined ? Blockly.Msg[key] : key);
@@ -184,9 +190,20 @@
       args1: [{ type: 'input_statement', name: 'DO' }],
       colour: C_EVENTS, hat: 'cap', tooltip: 'Runs when the button is clicked.'
     }));
+    jb('fc_on_long', () => ({
+      message0: '⏱ ' + M('FC_ON_LONG'),
+      message1: '%1',
+      args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: C_EVENTS, hat: 'cap', tooltip: M('FC_ON_LONG_TIP')
+    }));
     jb('fc_knob_dir', () => ({
       message0: M('FC_KNOB_DIR'),
       output: 'Number', colour: C_EVENTS
+    }));
+    jb('fc_exit', () => ({
+      message0: '⏏ ' + M('FC_EXIT'),
+      previousStatement: null, nextStatement: null, colour: C_EVENTS,
+      tooltip: M('FC_EXIT_TIP')
     }));
 
     /* ----- Display (blue) ----- */
@@ -316,6 +333,47 @@
       output: 'String', colour: C_NET, tooltip: 'tostring(value)'
     }));
 
+    /* ----- Web page (cyan/teal, v2.2.12, adds -- @wifi) ----- */
+    jb('fc_web_html', () => ({
+      message0: M('FC_WEB_HTML') + '( %1 )',
+      args0: [{ type: 'input_value', name: 'HTML' }],
+      previousStatement: null, nextStatement: null, colour: C_WEB,
+      tooltip: M('FC_WEB_HTML_TIP')
+    }));
+    jb('fc_web_json', () => ({
+      message0: M('FC_WEB_JSON') + '( %1 )',
+      args0: [{ type: 'input_value', name: 'VAL' }],
+      previousStatement: null, nextStatement: null, colour: C_WEB,
+      tooltip: M('FC_WEB_JSON_TIP')
+    }));
+    jb('fc_web_url', () => ({
+      message0: M('FC_WEB_URL'),
+      output: 'String', colour: C_WEB, tooltip: M('FC_WEB_URL_TIP')
+    }));
+
+    /* ----- Audio (I2S, rose/magenta, v2.2.12, EXPERIMENTAL · UNVERIFIED) ----- */
+    jb('fc_audio_play', () => ({
+      message0: '⚠ ' + M('FC_AUDIO_PLAY') + '( %1 )',
+      args0: [{ type: 'input_value', name: 'URL' }],
+      previousStatement: null, nextStatement: null, colour: C_AUDIO,
+      tooltip: M('FC_AUDIO_PLAY_TIP')
+    }));
+    jb('fc_audio_stop', () => ({
+      message0: '⚠ ' + M('FC_AUDIO_STOP') + '()',
+      previousStatement: null, nextStatement: null, colour: C_AUDIO,
+      tooltip: M('FC_AUDIO_STOP_TIP')
+    }));
+    jb('fc_audio_vol', () => ({
+      message0: '⚠ ' + M('FC_AUDIO_VOL') + '( %1 )',
+      args0: [{ type: 'input_value', name: 'PCT' }],
+      previousStatement: null, nextStatement: null, colour: C_AUDIO,
+      tooltip: M('FC_AUDIO_VOL_TIP')
+    }));
+    jb('fc_audio_state', () => ({
+      message0: '⚠ ' + M('FC_AUDIO_STATE'),
+      output: 'String', colour: C_AUDIO, tooltip: M('FC_AUDIO_STATE_TIP')
+    }));
+
     /* ----- Store (coral) ----- */
     jb('fc_store_get', () => ({
       message0: M('FC_STORE_GET') + ' %1 ' + M('FC_DEFAULT') + ' %2',
@@ -352,8 +410,10 @@
     L.fc_on_draw = () => null;
     L.fc_on_knob = () => null;
     L.fc_on_click = () => null;
+    L.fc_on_long = () => null;
 
     L.fc_knob_dir = () => ['dir', ORD_ATOMIC];
+    L.fc_exit = () => 'mr.exit()\n';
 
     L.fc_clear = (b) => 'mr.clear(mr.' + b.getFieldValue('COLOR') + ')\n';
     L.fc_text = (b, g) => {
@@ -405,6 +465,17 @@
     };
     L.fc_to_text = (b, g) => ['tostring(' + gv(b, g, 'VALUE', 'nil') + ')', ORD_HIGH];
 
+    /* Web page (v2.2.12) */
+    L.fc_web_html = (b, g) => 'mr.web_html(' + gv(b, g, 'HTML', "''") + ')\n';
+    L.fc_web_json = (b, g) => 'mr.web_json(' + gv(b, g, 'VAL', '{}') + ')\n';
+    L.fc_web_url = () => ['mr.web_url()', ORD_HIGH];
+
+    /* Audio I2S (v2.2.12, EXPERIMENTAL · UNVERIFIED) */
+    L.fc_audio_play = (b, g) => 'mr.audio_play(' + gv(b, g, 'URL', "''") + ')\n';
+    L.fc_audio_stop = () => 'mr.audio_stop()\n';
+    L.fc_audio_vol = (b, g) => 'mr.audio_vol(' + gv(b, g, 'PCT', '70') + ')\n';
+    L.fc_audio_state = () => ['mr.audio_state()', ORD_HIGH];
+
     L.fc_store_get = (b, g) => ['mr.store_get(' + gv(b, g, 'KEY', "''") + ', ' + gv(b, g, 'DEFAULT', 'nil') + ')', ORD_HIGH];
     L.fc_store_set = (b, g) => 'mr.store_set(' + gv(b, g, 'KEY', "''") + ', ' + gv(b, g, 'VALUE', 'nil') + ')\n';
 
@@ -423,7 +494,7 @@
   }
 
   function collectBlocks() {
-    const res = { start: [], draw: [], knob: [], click: [], top: [] };
+    const res = { start: [], draw: [], knob: [], click: [], long: [], top: [] };
     if (!ws) return res;
     const tops = ws.getTopBlocks(true);
     for (let i = 0; i < tops.length; i++) {
@@ -443,9 +514,68 @@
     return out;
   }
 
+  function isHoldOn() {
+    const el = $('holdToggle');
+    return !!(el && el.checked);
+  }
+
+  function analyzeWorkspace() {
+    const info = { wifi: false, v2212: false, hasLong: false, hasExit: false, hasV2212Block: false };
+    const all = ws ? ws.getAllBlocks(false) : [];
+    for (let i = 0; i < all.length; i++) {
+      const t = all[i].type;
+      if (WIFI_BLOCKS[t]) info.wifi = true;
+      if (V2212_BLOCKS[t]) { info.v2212 = true; info.hasV2212Block = true; }
+      if (t === 'fc_on_long') info.hasLong = true;
+      if (t === 'fc_exit') info.hasExit = true;
+    }
+    if (isHoldOn()) info.v2212 = true;
+    return info;
+  }
+
+  /* ---------- -- @studio: round-trip payload (UTF-8 base64 JSON) ---------- */
+  function b64EncodeUtf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    const CH = 0x8000;
+    for (let i = 0; i < bytes.length; i += CH) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(bin);
+  }
+  function b64DecodeUtf8(b64) {
+    const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function studioPayload() {
+    let state = null;
+    try { state = ws ? Blockly.serialization.workspaces.save(ws) : null; } catch (e) { state = null; }
+    const obj = { v: 1, name: sanitizeName($('scriptName').value), hold: isHoldOn(), ws: state };
+    return b64EncodeUtf8(JSON.stringify(obj));
+  }
+  function parseStudioPayload(text) {
+    const lines = String(text == null ? '' : text).split(/\r?\n/);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = /^\s*--\s*@studio:\s*([A-Za-z0-9+/=_-]+)\s*$/.exec(lines[i]);
+      if (!m) continue;
+      try {
+        const obj = JSON.parse(b64DecodeUtf8(m[1]));
+        if (obj && typeof obj === 'object') return obj;
+      } catch (e) { return { bad: true }; }
+    }
+    return null;
+  }
+
   function buildCode() {
     const prog = collectBlocks();
-    const has = { start: prog.start.length > 0, draw: prog.draw.length > 0, knob: prog.knob.length > 0, click: prog.click.length > 0 };
+    const has = {
+      start: prog.start.length > 0, draw: prog.draw.length > 0,
+      knob: prog.knob.length > 0, click: prog.click.length > 0, long: prog.long.length > 0
+    };
+    const hold = isHoldOn();
+    const info = analyzeWorkspace();
     const g = Blockly.Lua;
     g.init(ws);
 
@@ -459,6 +589,7 @@
     const cDraw = handlerCode(g, prog.draw);
     const cKnob = handlerCode(g, prog.knob);
     const cClick = handlerCode(g, prog.click);
+    const cLong = handlerCode(g, prog.long);
 
     const parts = [];
     if (topCode.trim()) parts.push(topCode.replace(/\s+$/, ''));
@@ -466,15 +597,27 @@
     if (has.draw) parts.push('local function fc_on_draw()\n' + cDraw + 'end');
     if (has.knob) parts.push('local function fc_on_knob(dir)\n' + cKnob + 'end');
     if (has.click) parts.push('local function fc_on_click()\n' + cClick + 'end');
+    if (has.long) parts.push('local function fc_on_long()\n' + cLong + 'end');
 
     const main = [];
     main.push('function main()');
     if (has.start) main.push('  fc_on_start()');
     main.push('  while true do');
     main.push('    local ev, dir = mr.poll_input()');
-    main.push('    if ev == "long" then');
-    main.push('      break -- hold to exit');
-    main.push('    end');
+    if (hold) {
+      /* -- @hold: no automatic long -> exit; the long press becomes an input event. */
+      if (has.long) {
+        main.push('    if ev == "long" then');
+        main.push('      fc_on_long() -- @hold: long press is delivered to the block');
+        main.push('    end');
+      } else {
+        main.push('    -- @hold: long press no longer exits — add an exit add-on block (mr.exit())');
+      }
+    } else {
+      main.push('    if ev == "long" then');
+      main.push('      break -- hold to exit');
+      main.push('    end');
+    }
     if (has.knob) {
       main.push('    if ev == "left" then');
       main.push('      fc_on_knob(-1)');
@@ -503,17 +646,15 @@
     const body = parts.join('\n\n') + '\n';
     const gen = g.finish(body).replace(/^\n+/, '');
 
-    const all = ws.getAllBlocks(false);
-    let needsWifi = false;
-    for (let i = 0; i < all.length; i++) if (NET_BLOCKS[all[i].type]) { needsWifi = true; break; }
-
     const name = sanitizeName($('scriptName').value);
     const header = ['-- @name ' + name];
-    if (needsWifi) header.push('-- @wifi');
+    if (info.wifi) header.push('-- @wifi');
+    if (hold) header.push('-- @hold');
     header.push('-- FoxClover Add-on Studio (BETA) - visual blocks to FoxClover Lua');
-    header.push('-- Target: FoxClover v2.2.11+ (Lua 5.4.7, LUA_32BITS=1, 320x170 RGB565)');
+    header.push('-- Target: FoxClover ' + (info.v2212 ? 'v2.2.12+' : 'v2.2.11+') + ' (Lua 5.4.7, LUA_32BITS=1, 320x170 RGB565)');
     header.push('');
-    return header.join('\n') + '\n' + gen;
+    const trailer = '-- @studio: ' + studioPayload();
+    return header.join('\n') + '\n' + gen + trailer + '\n';
   }
 
   /* =====================================================================
@@ -678,7 +819,8 @@
       kind: 'categoryToolbox',
       contents: [
         { kind: 'category', name: C.events, colour: C_EVENTS, contents: [
-          B('fc_on_start'), B('fc_on_draw'), B('fc_on_knob'), B('fc_on_click'), B('fc_knob_dir')
+          B('fc_on_start'), B('fc_on_draw'), B('fc_on_knob'), B('fc_on_click'), B('fc_on_long'),
+          B('fc_knob_dir'), B('fc_exit')
         ] },
         { kind: 'category', name: C.display, colour: C_DISPLAY, contents: [
           B('fc_clear'),
@@ -700,6 +842,17 @@
           B('fc_json_decode', { TEXT: shTxt('{"site":"FoxClover"}') }),
           B('fc_json_field', { KEY: shTxt('site') }),
           B('fc_to_text')
+        ] },
+        { kind: 'category', name: C.web, colour: C_WEB, contents: [
+          B('fc_web_html', { HTML: shTxt('<html><body><h1>Hello from FoxClover</h1></body></html>') }),
+          B('fc_web_json', { VAL: shTxt('{"ok":true}') }),
+          B('fc_web_url')
+        ] },
+        { kind: 'category', name: C.audio, colour: C_AUDIO, contents: [
+          B('fc_audio_play', { URL: shTxt('http://example.com/stream.mp3') }),
+          B('fc_audio_stop'),
+          B('fc_audio_vol', { PCT: shNum(70) }),
+          B('fc_audio_state')
         ] },
         { kind: 'category', name: C.store, colour: C_STORE, contents: [
           B('fc_store_get', { KEY: shTxt('best'), DEFAULT: shNum(0) }),
@@ -788,6 +941,9 @@
   function loadTemplate(key, quiet) {
     currentTemplate = TEMPLATES[key] ? key : 'hello';
     simStore = new Map();
+    const holdEl = $('holdToggle');
+    if (holdEl) holdEl.checked = false;
+    setIoMsg('', '');
     const data = TEMPLATES[currentTemplate]();
     const ser = {
       blocks: { languageVersion: 0, blocks: data.blocks },
@@ -844,6 +1000,70 @@
       codeText = '-- code generation error: ' + (e && e.message ? e.message : String(e));
     }
     $('codeOut').textContent = codeText;
+    refreshIndicators();
+  }
+
+  function refreshIndicators() {
+    const info = analyzeWorkspace();
+    const tag = $('luaTag');
+    if (tag) {
+      tag.textContent = 'FoxClover ' + (info.v2212 ? 'v2.2.12+' : 'v2.2.11+');
+      tag.classList.toggle('v2212', info.v2212);
+    }
+    const warn = $('holdWarn');
+    if (warn) {
+      const ui = I18N[lang].ui;
+      const hold = isHoldOn();
+      let msg = '';
+      if (hold && !info.hasExit) msg = ui.holdWarnExit || '';
+      else if (!hold && info.hasLong) msg = ui.holdWarnOn || '';
+      warn.textContent = msg;
+      warn.hidden = !msg;
+    }
+  }
+
+  function setIoMsg(text, cls) {
+    const el = $('ioMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.remove('ok', 'err');
+    if (cls) el.classList.add(cls);
+  }
+
+  function tf(key, vars) {
+    let s = (I18N[lang].ui && I18N[lang].ui[key]) || '';
+    if (vars) {
+      Object.keys(vars).forEach((k) => { s = s.replace(new RegExp('\\{' + k + '\\}', 'g'), String(vars[k])); });
+    }
+    return s;
+  }
+  function simToast(msg) {
+    const el = $('simToast');
+    if (!el) return;
+    const now = Date.now();
+    if (msg === lastToast && now - lastToastAt < 1400) return;
+    lastToast = msg; lastToastAt = now;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 1700);
+  }
+  function hideSimToast() {
+    const el = $('simToast');
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    lastToast = ''; lastToastAt = 0;
+    if (!el) return;
+    el.hidden = true;
+    el.classList.remove('show');
+    el.textContent = '';
+  }
+  function simMsg(key, vars) {
+    const prefix = (I18N[lang].ui && I18N[lang].ui.simPrefix) || 'Simulated';
+    const bodyText = tf(key, vars);
+    return prefix + ' · ' + bodyText;
   }
 
   /* =====================================================================
@@ -851,6 +1071,7 @@
      (executes the real blocks; hardware/network calls are simulated)
      ===================================================================== */
   class BudgetSig {}
+  class ExitSig {}
   class ReturnSig { constructor(v) { this.value = v === undefined ? null : v; } }
   const BREAK_SIG = { sig: 'break' };
   const CONTINUE_SIG = { sig: 'continue' };
@@ -940,6 +1161,8 @@
       budget: 400000,
       printed: '',
       env: { dir: 0 },
+      web: { html: null, json: null },
+      audio: { state: 'off', vol: 50, url: null },
       prog: null,
       running: false
     };
@@ -1077,6 +1300,45 @@
         rt.store.set(k, inputVal(rt, b, 'VALUE'));
         return;
       }
+      /* ---- web page (v2.2.12, simulated) ---- */
+      case 'fc_web_html': {
+        const html = strOf(inputVal(rt, b, 'HTML'));
+        rt.web.html = html;
+        simToast(simMsg('simWebHtml', { n: html.length }));
+        return;
+      }
+      case 'fc_web_json': {
+        const v = inputVal(rt, b, 'VAL');
+        let s = '';
+        if (typeof v === 'string') s = v;
+        else { try { s = JSON.stringify(v); } catch (e) { s = String(v); } }
+        rt.web.json = s;
+        simToast(simMsg('simWebJson'));
+        return;
+      }
+      /* ---- audio I2S (v2.2.12, EXPERIMENTAL · UNVERIFIED, simulated) ---- */
+      case 'fc_audio_play': {
+        rt.audio.url = strOf(inputVal(rt, b, 'URL'));
+        rt.audio.state = 'playing';
+        simToast(simMsg('simAudioPlay', { state: rt.audio.state }));
+        return;
+      }
+      case 'fc_audio_stop': {
+        rt.audio.state = rt.audio.state === 'off' ? 'off' : 'idle';
+        rt.audio.url = null;
+        simToast(simMsg('simAudioStop', { state: rt.audio.state }));
+        return;
+      }
+      case 'fc_audio_vol': {
+        let pct = Math.round(toNum(inputVal(rt, b, 'PCT')));
+        if (!isFinite(pct)) pct = 0;
+        pct = Math.max(0, Math.min(100, pct));
+        rt.audio.vol = pct;
+        simToast(simMsg('simAudioVol', { n: pct }));
+        return;
+      }
+      case 'fc_exit':
+        throw new ExitSig();
       /* ---- variables / text ---- */
       case 'variables_set':
         setVar(rt, fieldVar(b), inputVal(rt, b, 'VALUE'));
@@ -1258,6 +1520,14 @@
         return null;
       }
       case 'fc_to_text': return strOf(inputVal(rt, b, 'VALUE'));
+      /* ---- web page (v2.2.12, simulated) ---- */
+      case 'fc_web_url':
+        simToast(simMsg('simWebUrl', { url: SIM_WEB_URL }));
+        return SIM_WEB_URL;
+      /* ---- audio I2S (v2.2.12, EXPERIMENTAL · UNVERIFIED, simulated) ---- */
+      case 'fc_audio_state':
+        simToast(simMsg('simAudioState', { state: rt.audio.state }));
+        return rt.audio.state;
       /* ---- store ---- */
       case 'fc_store_get': {
         const k = strOf(inputVal(rt, b, 'KEY'));
@@ -1563,6 +1833,10 @@
       rs.classList.add('err');
       el.textContent = ui.statusErr + (extra ? ': ' + extra : '');
       el.classList.add('err');
+    } else if (kind === 'exited') {
+      rs.textContent = ui.statusStopped;
+      el.textContent = ui.statusExited;
+      el.classList.add('ok');
     } else {
       rs.textContent = '—';
       el.textContent = ui.statusIdle;
@@ -1585,9 +1859,15 @@
     if (runTimer) { clearInterval(runTimer); runTimer = null; }
     if (runtime) runtime.running = false;
     runtime = null;
+    hideSimToast();
     if (resetStatus) setStatus('idle');
   }
   function handleRuntimeError(rt, e) {
+    if (e instanceof ExitSig) {
+      stopPreview(false);
+      setStatus('exited');
+      return;
+    }
     stopPreview(false);
     if (e instanceof BudgetSig) setStatus('budget');
     else setStatus('error', e && e.message ? e.message : String(e));
@@ -1640,7 +1920,15 @@
     const rt = runtime;
     try {
       rt.steps = 0;
-      if (kind === 'knob') {
+      if (kind === 'long') {
+        if (!isHoldOn()) {
+          /* legacy default: long press exits the add-on */
+          stopPreview(false);
+          setStatus('exited');
+          return;
+        }
+        for (let i = 0; i < rt.prog.long.length; i++) execChain(rt, rt.prog.long[i].getInputTargetBlock('DO'));
+      } else if (kind === 'knob') {
         if (rt.prog.knob.length) {
           rt.env.dir = dir;
           for (let i = 0; i < rt.prog.knob.length; i++) execChain(rt, rt.prog.knob[i].getInputTargetBlock('DO'));
@@ -1722,6 +2010,8 @@
     $('langEn').classList.toggle('on', lang === 'en');
     $('runBtn').title = dict.ui.run;
     $('downloadBtn').title = dict.ui.download;
+    if ($('holdWrap')) $('holdWrap').title = dict.ui.holdTip;
+    if ($('importBtn')) $('importBtn').title = dict.ui.importTip;
 
     let state = null;
     if (ws) {
@@ -1746,7 +2036,41 @@
     } else {
       loadTemplate(currentTemplate);
     }
+    refreshIndicators();
     if (!first) setTimeout(() => { try { ws.resize(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  function importStudioData(data, fileName) {
+    stopPreview(false);
+    const nameEl = $('scriptName');
+    if (nameEl) nameEl.value = sanitizeName(data.name || 'my_addon');
+    const holdEl = $('holdToggle');
+    if (holdEl) holdEl.checked = !!data.hold;
+    suppressChanges = true;
+    quietUntil = Date.now() + 300;
+    if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
+    let ok = true;
+    try {
+      ws.clear();
+      Blockly.serialization.workspaces.load(data.ws || data.workspace, ws);
+    } catch (e) {
+      console.error('import failed', e);
+      ok = false;
+    }
+    suppressChanges = false;
+    if (!ok) {
+      setIoMsg(I18N[lang].ui.importBad, 'err');
+      setStatus('error', I18N[lang].ui.importBad);
+      return false;
+    }
+    updateCode();
+    clearCanvasBg();
+    updateReadout(null);
+    setStatus('idle');
+    fitWorkspaceLater();
+    const shownName = fileName || (sanitizeName($('scriptName').value) + '.lua');
+    setIoMsg(tf('importOk', { name: shownName }), 'ok');
+    return true;
   }
 
   function bindUi() {
@@ -1767,6 +2091,37 @@
     $('turnL').addEventListener('click', () => dispatchEvent('knob', -1));
     $('turnR').addEventListener('click', () => dispatchEvent('knob', 1));
     $('clickBtn').addEventListener('click', () => dispatchEvent('click'));
+    $('longBtn').addEventListener('click', () => dispatchEvent('long'));
+
+    $('holdToggle').addEventListener('change', () => {
+      stopPreview(false);
+      updateCode();
+      clearCanvasBg();
+      updateReadout(null);
+      setStatus('edited');
+    });
+
+    $('importBtn').addEventListener('click', () => { $('importFile').click(); });
+    $('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const ui = I18N[lang].ui;
+      let text = '';
+      try { text = await file.text(); } catch (err) { setIoMsg(ui.importBad, 'err'); return; }
+      const data = parseStudioPayload(text);
+      if (!data) {
+        setIoMsg(ui.importNoStudio, 'err');
+        setStatus('error', ui.importNoStudio);
+        return;
+      }
+      if (data.bad || !(data.ws || data.workspace)) {
+        setIoMsg(ui.importBad, 'err');
+        setStatus('error', ui.importBad);
+        return;
+      }
+      importStudioData(data, file.name);
+    });
 
     $('downloadBtn').addEventListener('click', () => {
       const name = sanitizeName($('scriptName').value) + '.lua';
@@ -1834,8 +2189,38 @@
       runPreview: () => runPreview(),
       turn: (d) => dispatchEvent('knob', d),
       click: () => dispatchEvent('click'),
+      long: () => dispatchEvent('long'),
+      isHold: () => isHoldOn(),
+      setHold: (v) => {
+        const el = $('holdToggle');
+        if (el) el.checked = !!v;
+        stopPreview(false);
+        updateCode();
+        clearCanvasBg();
+        updateReadout(null);
+        setStatus('edited');
+      },
       loadTemplate: (k) => { $('templateSelect').value = k; loadTemplate(k); },
-      setLang: (l) => applyLocale(l, false)
+      setLang: (l) => applyLocale(l, false),
+      importText: (text, fileName) => {
+        const ui = I18N[lang].ui;
+        const data = parseStudioPayload(text);
+        if (!data) return { ok: false, error: ui.importNoStudio };
+        if (data.bad || !(data.ws || data.workspace)) return { ok: false, error: ui.importBad };
+        return { ok: importStudioData(data, fileName || 'import.lua') };
+      },
+      getState: () => ({
+        name: $('scriptName').value,
+        hold: isHoldOn(),
+        ws: ws ? Blockly.serialization.workspaces.save(ws) : null
+      }),
+      getIndicators: () => ({
+        luaTag: $('luaTag') ? $('luaTag').textContent : '',
+        warn: (!$('holdWarn') || $('holdWarn').hidden) ? '' : $('holdWarn').textContent,
+        ioMsg: $('ioMsg') ? $('ioMsg').textContent : '',
+        simToast: (!$('simToast') || $('simToast').hidden) ? '' : $('simToast').textContent,
+        status: $('statusLine') ? $('statusLine').textContent : ''
+      })
     };
   }
 

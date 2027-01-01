@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title data-i18n="doc.title">문서 — FoxClover</title>
-<meta name="description" content="FoxClover 문서 허브 — 레이아웃 에디터(로컬 /ui · 웹 /editor/), Lua API 레퍼런스, 애드온·언어팩 가이드, 라이선스와 데이터 출처, 이전 miniradio 라인." data-i18n-attrs="content:doc.desc">
+<meta name="description" content="FoxClover 문서 허브 — 레이아웃 에디터(로컬 /ui · 웹 /editor/), Lua API 레퍼런스, 공식 애드온 11종, 애드온·언어팩 가이드, 라이선스와 데이터 출처, 이전 miniradio 라인." data-i18n-attrs="content:doc.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
 <script src="site-i18n.js" defer></script>
@@ -88,6 +88,109 @@
         <a class="btn lav" href="studio/" data-i18n="doc.st.btn">애드온 스튜디오 열기</a>
       </div>
     </div>
+  </section>
+
+  <section class="wrap" id="addons">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Official Add-ons</div>
+        <h2 data-i18n="doc.ao.h2">공식 애드온 11종</h2>
+      </div>
+      <p data-i18n-html="doc.ao.p">저장소에 공개된 공식 Lua 애드온 11종입니다. 앞의 10종은 라디오의 <b>Settings ▸ Add-ons ▸ Get Add-ons</b>에서 바로 설치하거나, 아래에서 <code>.lua</code>를 내려받아 <code>Files</code>에 올려도 됩니다.</p>
+    </div>
+    <div class="addon-table-wrap">
+      <table class="addon-table" id="addonTable">
+        <thead>
+          <tr>
+            <th scope="col" data-i18n="doc.ao.th.name">이름</th>
+            <th scope="col" data-i18n="doc.ao.th.file">파일 · 분류</th>
+            <th scope="col" data-i18n="doc.ao.th.desc">설명</th>
+            <th scope="col" data-i18n="doc.ao.th.req">필요 조건</th>
+            <th scope="col" data-i18n="doc.ao.th.dl">다운로드</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-addon="weather_dx">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.weather_dx.t">애니메이션 날씨 · 7일 예보 + 스페이스 DX</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_weather_dx.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.weather-dx">날씨 · DX</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.weather_dx.d">애니메이션 3페이지: NOW(시계, 하늘 장면, 기온·체감·습도·풍속·기압, PM2.5/PM10), 7-DAY 예보(미니 아이콘, 강수 확률, 최저→최고 범위 막대), SPACE DX(SFI, Kp, 태양풍, NOAA R/S/G 등급, Kp 기록). Open-Meteo + NOAA SWPC. FoxClover 날씨 위치 설정을 사용(mr.get_location()), 미설정 시 서울 기본값.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req wifi">-- @wifi</span><span class="req fw">v2.2.1+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_weather_dx.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="console">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.console.t">Fox Console — 6화면 라디오 대시보드</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_console.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.utility">유틸리티</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.console.d">6화면 라디오 대시보드: TUNER(주파수, 밴드, 모드, 탐색), AUDIO(볼륨, 음소거, 스테레오, AGC), SIGNAL(피크 표시가 있는 라이브 RSSI/SNR 막대), PRESETS(불러오기·저장), SYSTEM(배터리, 밴드, 모드, 볼륨, 밝기, 테마), ABOUT. pcall 밴드 순환, 문자열 모드 이름, mr.read_rsq()와 mr.get_time() 사용.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.1+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_console.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="morse">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.morse.t">모스(CW) 패들 변환기</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_morse.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.cw-tool">CW 도구</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.morse.d">다이얼을 패들로 쓰는 CW 변환기: 왼쪽 = 닷(.), 오른쪽 = 대시(-), 누르면 글자 확정(버퍼가 비면 공백), 1.25초 멈추면 진행 막대와 함께 자동 확정. 부호, 복호 글자, 이진 트리 다음 글자 힌트, 복호문을 표시하며 ITU A–Z, 0–9, 주요 문장부호와 SOS를 다룹니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.0+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_morse.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="spectrum">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.spectrum.t">스펙트럼 · VU 스위트 (3페이지)</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_spectrum.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.dx-tool">DX 도구</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.spectrum.d">3페이지 RF 표시: LIVE(RSSI/SNR LED VU 막대, 흐르는 궤적, 열 띠; 소리 켜짐), RF(± 스팬 훑기, 피크 홀드 막대, SDR 스캔 바 워터폴; 훑는 동안 음소거), METER(아날로그 바늘 2개). 오디오 FFT가 아니라 RF RSSI/SNR 값으로 그립니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.1+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_spectrum.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="loop_scan">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.loop_scan.t">무한 순환 밴드 스캐너 v2</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_loop_scan.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.dx-tool">DX 도구</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.loop_scan.d">FM 전 채널을 정확히 0.1 MHz 간격(87.5 → 108.0 MHz, 206채널)으로 계속 훑고, 41개 막대로 묶으면서 막대마다 가장 센 정확한 0.1 MHz 주파수를 기억합니다. 큰 주파수 표시, AM/SW는 EiBi 방송 이름. 누르면 고른 채널에 멈춰 소리를 내고, 멈춘 상태에서 돌리면 ±0.1 MHz(AM/SW 5/9 kHz) 미세 조정. 종료 시 주파수·음소거 복원.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.1+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_loop_scan.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="band_scan">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.band_scan.t">실시간 밴드 스캐너</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_band_scan.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.dx-tool">DX 도구</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.band_scan.d">실시간 밴드 스캐너: 현재 밴드의 정확한 범위를 자동으로 잡아 음소거 상태로 훑고, 실시간 RSSI/SNR 막대 그래프와 TOP 3 방송국(AM/SW는 EiBi 이름)을 그립니다. mr.read_rsq()와 mr.get_eibi() 사용.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.1+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_band_scan.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="clover_catch">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.clover_catch.t">네잎클로버 잡기</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_clover_catch.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.mini-game">미니게임</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.clover_catch.d">미니게임: 작은 여우를 몰아 클로버(+10)와 DX 별(+30)을 잡고 정적 스파크(-하트 1)를 피합니다. 라디오는 백그라운드에서 계속 재생됩니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.0+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_clover_catch.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="breaker">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.breaker.t">Fox Breaker</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_breaker.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.mini-game">미니게임</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.breaker.d">미니게임: FoxClover 네온 다크 테마와 클로버 벽돌 무늬의 클래식 벽돌깨기. 라디오는 백그라운드에서 계속 재생됩니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.0+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_breaker.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="snake">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.snake.t">클로버 스네이크</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_snake.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.mini-game">미니게임</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.snake.d">미니게임: 회전 다이얼 하나에 맞춘 클래식 뱀 게임(왼쪽 = 반시계, 오른쪽 = 시계 방향). 라디오는 백그라운드에서 계속 재생됩니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req fw">v2.2.0+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_snake.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="api_test">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.api_test.t">전체 API 테스트</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_api_test.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.developer-tool">개발자 도구</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.api_test.d">Lua API 자체 점검: 약 72개의 실제 mr.* 호출(게터, 복원 포함 세터, 권한 확인, 그리기, 파일시스템)을 실행하고 라디오 상태를 복원합니다. 파괴적·차단성 API는 SKIP. 누르면 라이브 http_get + seek + 복원을 실행합니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req wifi">-- @wifi</span><span class="req fw">v2.2.0+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/fox_api_test.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+          <tr data-addon="websdr" class="ao-new">
+            <td class="ao-name"><span class="ao-title" data-i18n="doc.ao.websdr.t">FoxClover WebSDR — 웹 SDR 대시보드</span><span class="ao-newtag">NEW · v2.2.12+</span></td>
+            <td class="ao-file" data-i18n-attrs="data-label:doc.ao.th.file"><code>fox_websdr.lua</code><span class="ao-cat" data-i18n="doc.ao.cat.web-sdr">웹 · SDR</span></td>
+            <td class="ao-desc" data-i18n-attrs="data-label:doc.ao.th.desc"><span data-i18n="doc.ao.websdr.d">라디오를 폰·PC용 웹 SDR로: GET /addon 페이지(mr.web_html)와 60fps 캔버스 RSSI 워터폴, 실시간 RSSI/SNR 미터, 주파수·밴드·모드 조작, 현재 주파수로 맞춘 Listen on KiwiSDR 버튼을 제공합니다. 라디오 화면에는 http://&lt;IP&gt;/addon 주소와 실시간 RSSI/주파수를 띄웁니다.</span></td>
+            <td class="ao-req" data-i18n-attrs="data-label:doc.ao.th.req"><span class="req wifi">-- @wifi</span><span class="req hold">-- @hold</span><span class="req fw">v2.2.12+</span></td>
+            <td class="ao-dl" data-i18n-attrs="data-label:doc.ao.th.dl"><a class="addon-dl" href="https://raw.githubusercontent.com/GNBD/FoxClover/v2-renewal/v2/docs/fox_websdr.lua" target="_blank" rel="noopener" data-i18n-attrs="aria-label:doc.ao.dl">⬇ .lua</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="addon-note" data-i18n-html="doc.ao.note">10종은 공식 카탈로그(<code>example-addons/index.json</code>)에 실려 있어 라디오의 Get Add-ons에서 SHA-256 검증을 거쳐 설치됩니다. 11번째 <code>fox_websdr.lua</code>는 <b>FoxClover v2.2.12+</b>의 <code>-- @hold</code> · <code>mr.web_*</code> 웹 페이지 API를 쓰는 예제로, 아직 main 카탈로그에는 없어 v2-renewal 브랜치에서 내려받습니다.</p>
   </section>
 
   <section class="wrap" id="resources">

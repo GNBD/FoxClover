@@ -4,26 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
-<title>변경 기록 — FoxClover</title>
-<meta name="description" content="FoxClover 변경 기록 — v2.2.11부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다.">
+<title data-i18n="cl.title">변경 기록 — FoxClover</title>
+<meta name="description" content="FoxClover 변경 기록 — v2.2.11부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다." data-i18n-attrs="content:cl.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
+<script src="site-i18n.js" defer></script>
 </head>
 <body>
 <header>
   <div class="wrap">
     <nav>
-      <a class="brand" href="index.html" aria-label="FoxClover 홈">
+      <a class="brand" href="index.html" aria-label="FoxClover 홈" data-i18n-attrs="aria-label:nav.brandAria">
         <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#66C973"><circle cx="9" cy="9" r="4.4"/><circle cx="15" cy="9" r="4.4"/><circle cx="9" cy="15" r="4.4"/><circle cx="15" cy="15" r="4.4"/></g><circle cx="12" cy="12" r="3" fill="#BAACF0"/></svg></span>
         <span class="brand-text"><span class="t-fox">Fox</span><span class="t-clover">Clover</span></span>
       </a>
-      <div class="navlinks">
-        <a href="index.html">홈</a>
-        <a href="install.html">설치</a>
-        <a href="docs.html">문서</a>
-        <a href="changelog.html" class="active">변경 기록</a>
-        <a class="nav-ed" href="editor/">웹 에디터</a>
-        <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+      <div class="nav-right">
+        <div class="navlinks">
+          <a href="index.html" data-i18n="nav.home">홈</a>
+          <a href="install.html" data-i18n="nav.install">설치</a>
+          <a href="docs.html" data-i18n="nav.docs">문서</a>
+          <a href="changelog.html" class="active" data-i18n="nav.changelog">변경 기록</a>
+          <a class="nav-ed" href="editor/" data-i18n="nav.editor">웹 에디터</a>
+          <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+        </div>
+        <div class="lang-switch" role="group" aria-label="언어" data-i18n-attrs="aria-label:nav.langAria">
+          <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+          <span class="lang-sep" aria-hidden="true"></span>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
       </div>
     </nav>
   </div>
@@ -32,114 +40,114 @@
 <main>
   <div class="wrap page-head">
     <div class="kicker">Changelog</div>
-    <h1>변경 기록.</h1>
-    <p class="lede">v2.2.11부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
+    <h1 data-i18n="cl.h1">변경 기록.</h1>
+    <p class="lede" data-i18n-html="cl.lede">v2.2.11부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
   </div>
 
   <section class="wrap" id="releases">
     <div class="rel-list">
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.11 주요 변경</h3><span class="ver">v2.2.11</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v2211.t">FoxClover 2.2.11 주요 변경</h3><span class="ver">v2.2.11</span></div>
         <ul class="whats-list">
-        <li><b>날씨 핫픽스</b><span>하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.</span></li>
-        <li><b>날씨 주소 버퍼 수정</b><span>Open-Meteo 예보 주소(523 B)가 340 B 버퍼에서 잘려 매 요청이 실패하던 문제를 고쳤습니다. 이제 캐시에 머물지 않고 시간별·일출·일몰까지 새로 받아옵니다.</span></li>
-        <li><b>날씨 송신 버퍼 · Wi-Fi 우선</b><span>HTTP 송신 버퍼 기본값(512 B)이 예보 요청 첫 줄(512 B)과 같아 요청이 나가기 전에 실패하던 문제를 고쳤습니다(송신 2048 B). Wi-Fi가 켜져 있으면 앱 브리지보다 직접 연결을 항상 먼저 쓰고, 브리지는 한 줄에 들어가는 짧은 주소에만 씁니다. 캐시 배지에는 실패 이유(예: 캐시 (tls/conn))가 함께 표시됩니다.</span></li>
-        <li><b>로컬 에디터 (/ui)</b><span>라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.</span></li>
-        <li><b>원격 볼륨 알약 깜빡임 수정</b><span>웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.</span></li>
+        <li><b data-i18n="cl.v2211.b1.t">날씨 핫픽스</b><span data-i18n-html="cl.v2211.b1.d">하늘 띠 색이 뒤바뀌던 문제(swap565), 해·달이 기온 글자와 겹치던 배치, LOADING 화면 배치, 상단 시계와 페이지 표시 간격을 고쳤습니다. 미세먼지 등급이 US AQI와 같은 기준(58 → 보통)으로 표시되고, 구버전 캐시는 자동으로 새로 받아옵니다.</span></li>
+        <li><b data-i18n="cl.v2211.b2.t">날씨 주소 버퍼 수정</b><span data-i18n-html="cl.v2211.b2.d">Open-Meteo 예보 주소(523 B)가 340 B 버퍼에서 잘려 매 요청이 실패하던 문제를 고쳤습니다. 이제 캐시에 머물지 않고 시간별·일출·일몰까지 새로 받아옵니다.</span></li>
+        <li><b data-i18n="cl.v2211.b3.t">날씨 송신 버퍼 · Wi-Fi 우선</b><span data-i18n-html="cl.v2211.b3.d">HTTP 송신 버퍼 기본값(512 B)이 예보 요청 첫 줄(512 B)과 같아 요청이 나가기 전에 실패하던 문제를 고쳤습니다(송신 2048 B). Wi-Fi가 켜져 있으면 앱 브리지보다 직접 연결을 항상 먼저 쓰고, 브리지는 한 줄에 들어가는 짧은 주소에만 씁니다. 캐시 배지에는 실패 이유(예: 캐시 (tls/conn))가 함께 표시됩니다.</span></li>
+        <li><b data-i18n="cl.v2211.b4.t">로컬 에디터 (/ui)</b><span data-i18n-html="cl.v2211.b4.d">라디오가 직접 띄우는 레이아웃 에디터가 생겼습니다. 320×170 실시간 캔버스에서 끌어서 배치하고, 템플릿 3종 · 팔레트 4종 · 색 선택기로 꾸민 뒤 저장하고 바로 적용하세요. JSON /api/ui API도 새 버전에 맞게 정리했습니다.</span></li>
+        <li><b data-i18n="cl.v2211.b5.t">원격 볼륨 알약 깜빡임 수정</b><span data-i18n-html="cl.v2211.b5.d">웹·BLE에서 값을 바꿀 때 상단 알약이 상태 칩과 겹쳐 깜빡이던 문제를 고쳤습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.10 주요 변경</h3><span class="ver">v2.2.10</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v2210.t">FoxClover 2.2.10 주요 변경</h3><span class="ver">v2.2.10</span></div>
         <ul class="whats-list">
-        <li><b>Weather 6페이지</b><span>NOW(움직이는 하늘 띠) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. 4테마 색 연동, US AQI·일출일몰·가시거리 등 확장.</span></li>
-        <li><b>작은 한글 · 다국어 글꼴</b><span>Galmuri9 기반 10×10 한글 2,350자와 일본어·중국어 16×16 글꼴 4,565자를 추가했습니다.</span></li>
-        <li><b>새 Lua API · 오류 화면 · 숨은 메뉴</b><span><code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, 테마형 오류 화면, About 7연타 숨은 진단 메뉴.</span></li>
-        <li><b>웹 날씨 위치 설정 · 원격 알약</b><span>웹 Settings에서 날씨 위치 관리, 웹 볼륨·밝기 변경이 라디오 화면에 바로 반영.</span></li>
+        <li><b data-i18n="cl.v2210.b1.t">Weather 6페이지</b><span data-i18n-html="cl.v2210.b1.d">NOW(움직이는 하늘 띠) · 7-DAY · DETAILS · SUN &amp; SPACE · HF BANDS NOW · LOCATIONS. 4테마 색 연동, US AQI·일출일몰·가시거리 등 확장.</span></li>
+        <li><b data-i18n="cl.v2210.b2.t">작은 한글 · 다국어 글꼴</b><span data-i18n-html="cl.v2210.b2.d">Galmuri9 기반 10×10 한글 2,350자와 일본어·중국어 16×16 글꼴 4,565자를 추가했습니다.</span></li>
+        <li><b data-i18n="cl.v2210.b3.t">새 Lua API · 오류 화면 · 숨은 메뉴</b><span data-i18n-html="cl.v2210.b3.d"><code>mr.get_palette</code> · <code>mr.json_decode</code> · <code>mr.http_post</code> · <code>mr.bitmap</code>, 테마형 오류 화면, About 7연타 숨은 진단 메뉴.</span></li>
+        <li><b data-i18n="cl.v2210.b4.t">웹 날씨 위치 설정 · 원격 알약</b><span data-i18n-html="cl.v2210.b4.d">웹 Settings에서 날씨 위치 관리, 웹 볼륨·밝기 변경이 라디오 화면에 바로 반영.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.9 주요 변경</h3><span class="ver">v2.2.9</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v229.t">FoxClover 2.2.9 주요 변경</h3><span class="ver">v2.2.9</span></div>
         <ul class="whats-list">
-        <li><b>부드러운 UI 움직임</b><span>메뉴 전환 슬라이드를 시간 기반으로 바꿨습니다. 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 써서, 프레임을 건너뛰어도 움직임이 늘어나지 않습니다. Animations를 끄면 지금처럼 즉시 전환됩니다.</span></li>
-        <li><b>RSSI/SNR 미터 댐핑</b><span>신호 막대가 샘플 사이를 부드럽게 미끄러집니다. 밴드·주파수·모드를 바꾸면 바로 목표값으로 붙어 튜닝 감각은 그대로입니다.</span></li>
+        <li><b data-i18n="cl.v229.b1.t">부드러운 UI 움직임</b><span data-i18n-html="cl.v229.b1.d">메뉴 전환 슬라이드를 시간 기반으로 바꿨습니다. 17 ms 슬롯 11개(총 187 ms)에 이즈아웃 큐빅 곡선을 써서, 프레임을 건너뛰어도 움직임이 늘어나지 않습니다. Animations를 끄면 지금처럼 즉시 전환됩니다.</span></li>
+        <li><b data-i18n="cl.v229.b2.t">RSSI/SNR 미터 댐핑</b><span data-i18n-html="cl.v229.b2.d">신호 막대가 샘플 사이를 부드럽게 미끄러집니다. 밴드·주파수·모드를 바꾸면 바로 목표값으로 붙어 튜닝 감각은 그대로입니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.8 주요 변경</h3><span class="ver">v2.2.8</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v228.t">FoxClover 2.2.8 주요 변경</h3><span class="ver">v2.2.8</span></div>
         <ul class="whats-list">
-        <li><b>스플래시 60 fps</b><span>클로버-여우 부팅 스플래시를 60 fps로 최적화했습니다. 같은 그림, 같은 1.62초, 더 매끄럽게.</span></li>
-        <li><b>전파 아크 페이드아웃</b><span>안쪽·바깥쪽 전파 아크가 둘 다 완전히 사라져, 마지막 화면은 엠블럼과 워드마크만 깨끗하게 남습니다.</span></li>
+        <li><b data-i18n="cl.v228.b1.t">스플래시 60 fps</b><span data-i18n-html="cl.v228.b1.d">클로버-여우 부팅 스플래시를 60 fps로 최적화했습니다. 같은 그림, 같은 1.62초, 더 매끄럽게.</span></li>
+        <li><b data-i18n="cl.v228.b2.t">전파 아크 페이드아웃</b><span data-i18n-html="cl.v228.b2.d">안쪽·바깥쪽 전파 아크가 둘 다 완전히 사라져, 마지막 화면은 엠블럼과 워드마크만 깨끗하게 남습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.7 주요 변경</h3><span class="ver">v2.2.7</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v227.t">FoxClover 2.2.7 주요 변경</h3><span class="ver">v2.2.7</span></div>
         <ul class="whats-list">
-        <li><b>DBFM 체인 부팅 핫픽스</b><span>DBFM으로 체인 부팅할 때도 클로버-여우 스플래시가 정상적으로 뜹니다. 펌웨어 내부 재시작은 원샷 스킵 토큰으로 구분합니다.</span></li>
+        <li><b data-i18n="cl.v227.b1.t">DBFM 체인 부팅 핫픽스</b><span data-i18n-html="cl.v227.b1.d">DBFM으로 체인 부팅할 때도 클로버-여우 스플래시가 정상적으로 뜹니다. 펌웨어 내부 재시작은 원샷 스킵 토큰으로 구분합니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.6 주요 변경</h3><span class="ver">v2.2.6</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v226.t">FoxClover 2.2.6 주요 변경</h3><span class="ver">v2.2.6</span></div>
         <ul class="whats-list">
-        <li><b>클로버-여우 스플래시</b><span>정상 콜드 부팅에서 약 1.6초짜리 애니메이션 스플래시가 뜹니다. 네잎클로버가 피어나고 여우 귀가 솟아오르는 그림을 수식으로 그립니다.</span></li>
-        <li><b>Weather LOCATIONS 수정</b><span>위치 목록 페이지에서 엔코더로 빠져나올 수 없던 문제를 고쳤습니다.</span></li>
-        <li><b>Web Login 안내</b><span>System 탭에 기본 계정 안내를 추가했습니다.</span></li>
+        <li><b data-i18n="cl.v226.b1.t">클로버-여우 스플래시</b><span data-i18n-html="cl.v226.b1.d">정상 콜드 부팅에서 약 1.6초짜리 애니메이션 스플래시가 뜹니다. 네잎클로버가 피어나고 여우 귀가 솟아오르는 그림을 수식으로 그립니다.</span></li>
+        <li><b data-i18n="cl.v226.b2.t">Weather LOCATIONS 수정</b><span data-i18n-html="cl.v226.b2.d">위치 목록 페이지에서 엔코더로 빠져나올 수 없던 문제를 고쳤습니다.</span></li>
+        <li><b data-i18n="cl.v226.b3.t">Web Login 안내</b><span data-i18n-html="cl.v226.b3.d">System 탭에 기본 계정 안내를 추가했습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.5 주요 변경</h3><span class="ver">v2.2.5</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v225.t">FoxClover 2.2.5 주요 변경</h3><span class="ver">v2.2.5</span></div>
         <ul class="whats-list">
-        <li><b>애드온 저장소</b><span><code>mr.store_get()</code> · <code>mr.store_set()</code>으로 애드온별 격리 저장소가 생겼습니다. 애드온당 4096 B, 종료 시 한 번만 플래시에 씁니다.</span></li>
-        <li><b>Weather 4페이지 · IP 자동 위치</b><span><code>NOW · 7-DAY · SPACE / DX · LOCATIONS</code> 4페이지로 개편. 위치가 비어 있거나 <code>AUTO</code>면 IP로 자동 감지합니다.</span></li>
-        <li><b>Where? 개편</b><span>전폭 지도와 2줄 정보 바 — 방송국 이름, 거리·방위, 수신지에서 송신지까지 한눈에.</span></li>
-        <li><b>오류 화면 · 화면 큐</b><span>애드온 오류가 전체 화면으로 뜨고 버튼을 눌러야 닫힙니다. 화면 명령 큐는 2048개로 커졌고 <code>mr.flush(true)</code> 동기 flush와 <code>mr.disp_dropped()</code>가 추가됐습니다.</span></li>
-        <li><b>Quick Seek · 웹 밴드 칩</b><span>퀵 메뉴에 Seek 항목, 웹 UI Radio 탭에 밴드 칩 버튼 14개가 추가됐습니다.</span></li>
+        <li><b data-i18n="cl.v225.b1.t">애드온 저장소</b><span data-i18n-html="cl.v225.b1.d"><code>mr.store_get()</code> · <code>mr.store_set()</code>으로 애드온별 격리 저장소가 생겼습니다. 애드온당 4096 B, 종료 시 한 번만 플래시에 씁니다.</span></li>
+        <li><b data-i18n="cl.v225.b2.t">Weather 4페이지 · IP 자동 위치</b><span data-i18n-html="cl.v225.b2.d"><code>NOW · 7-DAY · SPACE / DX · LOCATIONS</code> 4페이지로 개편. 위치가 비어 있거나 <code>AUTO</code>면 IP로 자동 감지합니다.</span></li>
+        <li><b data-i18n="cl.v225.b3.t">Where? 개편</b><span data-i18n-html="cl.v225.b3.d">전폭 지도와 2줄 정보 바 — 방송국 이름, 거리·방위, 수신지에서 송신지까지 한눈에.</span></li>
+        <li><b data-i18n="cl.v225.b4.t">오류 화면 · 화면 큐</b><span data-i18n-html="cl.v225.b4.d">애드온 오류가 전체 화면으로 뜨고 버튼을 눌러야 닫힙니다. 화면 명령 큐는 2048개로 커졌고 <code>mr.flush(true)</code> 동기 flush와 <code>mr.disp_dropped()</code>가 추가됐습니다.</span></li>
+        <li><b data-i18n="cl.v225.b5.t">Quick Seek · 웹 밴드 칩</b><span data-i18n-html="cl.v225.b5.d">퀵 메뉴에 Seek 항목, 웹 UI Radio 탭에 밴드 칩 버튼 14개가 추가됐습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.4 주요 변경</h3><span class="ver">v2.2.4</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v224.t">FoxClover 2.2.4 주요 변경</h3><span class="ver">v2.2.4</span></div>
         <ul class="whats-list">
-        <li><b>애드온 Wi-Fi 대기 수정</b><span>Get Add-ons와 <code>-- @wifi</code> 애드온이 실제 STA 연결 상태를 기다립니다. 연결 직후 타임아웃되던 문제가 사라졌습니다.</span></li>
-        <li><b>신뢰 목록 보강</b><span>사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않습니다.</span></li>
+        <li><b data-i18n="cl.v224.b1.t">애드온 Wi-Fi 대기 수정</b><span data-i18n-html="cl.v224.b1.d">Get Add-ons와 <code>-- @wifi</code> 애드온이 실제 STA 연결 상태를 기다립니다. 연결 직후 타임아웃되던 문제가 사라졌습니다.</span></li>
+        <li><b data-i18n="cl.v224.b2.t">신뢰 목록 보강</b><span data-i18n-html="cl.v224.b2.d">사용자가 고친 내장 애드온은 업그레이드 때 자동 신뢰되지 않습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.3 주요 변경</h3><span class="ver">v2.2.3</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v223.t">FoxClover 2.2.3 주요 변경</h3><span class="ver">v2.2.3</span></div>
         <ul class="whats-list">
-        <li><b>내장 Fox 애드온 6종</b><span>모스, 클로버 캐치, 브레이커, 스네이크, 날씨 DX, 스펙트럼이 첫 부팅 때 설치됩니다.</span></li>
-        <li><b>Get Add-ons</b><span>공식 애드온 카탈로그에서 골라 설치합니다. 크기·SHA-256 검증 후 설치하고 자동으로 실행하지는 않습니다.</span></li>
-        <li><b>애드온 안정성 점검</b><span>PSRAM 버퍼 해제 경로와 <code>mr.exit()</code> 동작을 다듬었습니다.</span></li>
+        <li><b data-i18n="cl.v223.b1.t">내장 Fox 애드온 6종</b><span data-i18n-html="cl.v223.b1.d">모스, 클로버 캐치, 브레이커, 스네이크, 날씨 DX, 스펙트럼이 첫 부팅 때 설치됩니다.</span></li>
+        <li><b data-i18n="cl.v223.b2.t">Get Add-ons</b><span data-i18n-html="cl.v223.b2.d">공식 애드온 카탈로그에서 골라 설치합니다. 크기·SHA-256 검증 후 설치하고 자동으로 실행하지는 않습니다.</span></li>
+        <li><b data-i18n="cl.v223.b3.t">애드온 안정성 점검</b><span data-i18n-html="cl.v223.b3.d">PSRAM 버퍼 해제 경로와 <code>mr.exit()</code> 동작을 다듬었습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.2 주요 변경</h3><span class="ver">v2.2.2</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v222.t">FoxClover 2.2.2 주요 변경</h3><span class="ver">v2.2.2</span></div>
         <ul class="whats-list">
-        <li><b>애드온 SAVE 수정 · 새 Lua API 7종</b><span><code>scroll_rect</code> · <code>text_w</code> · <code>get_lang</code> · <code>get_band_range</code> · <code>get_location</code> · <code>get_solar</code> · 실험적 <code>adc_sample</code>(Root).</span></li>
-        <li><b>내장 언어 5종</b><span>English · 한국어 · Русский · Deutsch · Português 내장, PT/BR 국기 추가.</span></li>
+        <li><b data-i18n="cl.v222.b1.t">애드온 SAVE 수정 · 새 Lua API 7종</b><span data-i18n-html="cl.v222.b1.d"><code>scroll_rect</code> · <code>text_w</code> · <code>get_lang</code> · <code>get_band_range</code> · <code>get_location</code> · <code>get_solar</code> · 실험적 <code>adc_sample</code>(Root).</span></li>
+        <li><b data-i18n="cl.v222.b2.t">내장 언어 5종</b><span data-i18n-html="cl.v222.b2.d">English · 한국어 · Русский · Deutsch · Português 내장, PT/BR 국기 추가.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.1 주요 변경</h3><span class="ver">v2.2.1</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v221.t">FoxClover 2.2.1 주요 변경</h3><span class="ver">v2.2.1</span></div>
         <ul class="whats-list">
-        <li><b>올인원 Web UI</b><span><code>/</code> · <code>/app</code> · <code>/radio</code> 모두 하나의 FoxClover 다크 SPA로 통합 — <code>Radio · Presets · Add-ons · Files · System</code> 5탭, 새 <code>/api/presets</code> 프리셋 이름 변경, 모바일 390 px <code>Files</code> 파일명 2줄 표시. 옛 허브와 중복 페이지를 덜어내 app0 여유가 2.2.0보다 11,088 B 늘었습니다 (1,302,448 B).</span></li>
-        <li><b>Sleep timer</b><span>한 번만 울리는 슬립 타이머로 수정했습니다. <code>Display → Sleep timer</code>(0–100분)가 볼륨·튜닝·저장으로 리셋되지 않고, 딥슬립에서 깨어나도 다시 걸리지 않습니다.</span></li>
-        <li><b>실시간 RSQ</b><span>애드온에서 <code>mr.read_rsq()</code> · <code>mr.get_rssi()</code> · <code>mr.get_snr()</code>가 칩에서 바로 읽은 실시간 RSSI/SNR을 돌려줍니다. <code>mr.get_eibi()</code>(방송국 정보) · <code>mr.get_time()</code>(시각)도 새로 추가.</span></li>
-        <li><b>스플래시 상단바</b><span>스플래시 동안 상단바와 <code>SLEEP</code> 배지가 그려지지 않도록 막아 깜빡임과 겹침을 없앴습니다.</span></li>
-        <li><b>음소거 복원</b><span>애드온 종료 시 음소거 상태만 정확히 되돌리고(<code>mr.get_mute()</code> 극성 수정), 종료 탭이 라디오 화면에서 두 번 눌리지 않도록 250 ms 입력 잠금을 넣었습니다.</span></li>
+        <li><b data-i18n="cl.v221.b1.t">올인원 Web UI</b><span data-i18n-html="cl.v221.b1.d"><code>/</code> · <code>/app</code> · <code>/radio</code> 모두 하나의 FoxClover 다크 SPA로 통합 — <code>Radio · Presets · Add-ons · Files · System</code> 5탭, 새 <code>/api/presets</code> 프리셋 이름 변경, 모바일 390 px <code>Files</code> 파일명 2줄 표시. 옛 허브와 중복 페이지를 덜어내 app0 여유가 2.2.0보다 11,088 B 늘었습니다 (1,302,448 B).</span></li>
+        <li><b data-i18n="cl.v221.b2.t">Sleep timer</b><span data-i18n-html="cl.v221.b2.d">한 번만 울리는 슬립 타이머로 수정했습니다. <code>Display → Sleep timer</code>(0–100분)가 볼륨·튜닝·저장으로 리셋되지 않고, 딥슬립에서 깨어나도 다시 걸리지 않습니다.</span></li>
+        <li><b data-i18n="cl.v221.b3.t">실시간 RSQ</b><span data-i18n-html="cl.v221.b3.d">애드온에서 <code>mr.read_rsq()</code> · <code>mr.get_rssi()</code> · <code>mr.get_snr()</code>가 칩에서 바로 읽은 실시간 RSSI/SNR을 돌려줍니다. <code>mr.get_eibi()</code>(방송국 정보) · <code>mr.get_time()</code>(시각)도 새로 추가.</span></li>
+        <li><b data-i18n="cl.v221.b4.t">스플래시 상단바</b><span data-i18n-html="cl.v221.b4.d">스플래시 동안 상단바와 <code>SLEEP</code> 배지가 그려지지 않도록 막아 깜빡임과 겹침을 없앴습니다.</span></li>
+        <li><b data-i18n="cl.v221.b5.t">음소거 복원</b><span data-i18n-html="cl.v221.b5.d">애드온 종료 시 음소거 상태만 정확히 되돌리고(<code>mr.get_mute()</code> 극성 수정), 종료 탭이 라디오 화면에서 두 번 눌리지 않도록 250 ms 입력 잠금을 넣었습니다.</span></li>
       </ul>
       </article>
       <article class="dl-extra">
-        <div class="rel-head"><h3>FoxClover 2.2.0 주요 변경</h3><span class="ver">v2.2.0</span></div>
+        <div class="rel-head"><h3 data-i18n="cl.v220.t">FoxClover 2.2.0 주요 변경</h3><span class="ver">v2.2.0</span></div>
         <ul class="whats-list">
-        <li><b>Custom Layout</b><span>테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui/*.layout</code>을 골라 바로 적용합니다. 비어 있으면 “No .layout in /ui”.</span></li>
-        <li><b>Web UI 개편</b><span>FoxClover 다크 테마로 통일한 <code>/radio</code> 화면 — Radio · Status · Add-ons · Files 탭, RSSI/SNR 그라데이션 바, 메모리 used / total 표시.</span></li>
-        <li><b>로컬 에디터(/ui) 복귀</b><span>2.2.0에서 레이아웃 에디터를 서버 <code>/editor/</code>로 분리했었지만, 2.2.11부터는 38 KB 단일 HTML 페이지로 가벼운 레이아웃 에디터가 <code>/ui</code>에 다시 들어왔습니다(<code>System → UI Editor</code>). 320×170 캔버스에서 위젯을 배치하고 <b>저장 + 기기에 적용</b>을 누르면 Wi-Fi로 라디오에 바로 저장·적용되고, 웹 에디터(<code>/editor/</code>)에서는 <code>.layout</code> 파일로 내려받아 <code>Files</code>로 올릴 수 있습니다.</span></li>
-        <li><b>Add-on Wi-Fi</b><span>애드온 <code>-- @wifi</code> · <code>mr.wifi_on()</code> 재연결과 <code>http_get()</code> 리다이렉트 처리를 고쳤습니다.</span></li>
-        <li><b>NVS 가져오기</b><span>처음 설정 중 이전 <code>miniradio</code> 저장값을 FoxClover로 가져올 수 있습니다 (원본 저장값은 그대로 유지).</span></li>
-        <li><b>표시 수정</b><span>태극기 문양 위치, About 메모리 표기 통일, Where? 송신소 표 140개 갱신, 스플래시 상단바 깜빡임 수정.</span></li>
+        <li><b data-i18n="cl.v220.b1.t">Custom Layout</b><span data-i18n-html="cl.v220.b1.d">테마 화면 아래 <code>Custom Layout</code> 바에서 <code>/flash/ui/*.layout</code>을 골라 바로 적용합니다. 비어 있으면 “No .layout in /ui”.</span></li>
+        <li><b data-i18n="cl.v220.b2.t">Web UI 개편</b><span data-i18n-html="cl.v220.b2.d">FoxClover 다크 테마로 통일한 <code>/radio</code> 화면 — Radio · Status · Add-ons · Files 탭, RSSI/SNR 그라데이션 바, 메모리 used / total 표시.</span></li>
+        <li><b data-i18n="cl.v220.b3.t">로컬 에디터(/ui) 복귀</b><span data-i18n-html="cl.v220.b3.d">2.2.0에서 레이아웃 에디터를 서버 <code>/editor/</code>로 분리했었지만, 2.2.11부터는 38 KB 단일 HTML 페이지로 가벼운 레이아웃 에디터가 <code>/ui</code>에 다시 들어왔습니다(<code>System → UI Editor</code>). 320×170 캔버스에서 위젯을 배치하고 <b>저장 + 기기에 적용</b>을 누르면 Wi-Fi로 라디오에 바로 저장·적용되고, 웹 에디터(<code>/editor/</code>)에서는 <code>.layout</code> 파일로 내려받아 <code>Files</code>로 올릴 수 있습니다.</span></li>
+        <li><b data-i18n="cl.v220.b4.t">Add-on Wi-Fi</b><span data-i18n-html="cl.v220.b4.d">애드온 <code>-- @wifi</code> · <code>mr.wifi_on()</code> 재연결과 <code>http_get()</code> 리다이렉트 처리를 고쳤습니다.</span></li>
+        <li><b data-i18n="cl.v220.b5.t">NVS 가져오기</b><span data-i18n-html="cl.v220.b5.d">처음 설정 중 이전 <code>miniradio</code> 저장값을 FoxClover로 가져올 수 있습니다 (원본 저장값은 그대로 유지).</span></li>
+        <li><b data-i18n="cl.v220.b6.t">표시 수정</b><span data-i18n-html="cl.v220.b6.d">태극기 문양 위치, About 메모리 표기 통일, Where? 송신소 표 140개 갱신, 스플래시 상단바 깜빡임 수정.</span></li>
       </ul>
       </article>
     </div>
-    <p class="changelog-note">최신 릴리스 v2.2.11 · BUILD 270101125809 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
+    <p class="changelog-note" data-i18n-html="cl.note">최신 릴리스 v2.2.11 · BUILD 270101125809 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
   </section>
 </main>
 
@@ -149,9 +157,9 @@
     <span class="footer-links">
       <a href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="docs.html">문서</a>
-      <a href="changelog.html">변경 기록</a>
-      <a href="editor/">웹 에디터</a>
+      <a href="docs.html" data-i18n="foot.docs">문서</a>
+      <a href="changelog.html" data-i18n="foot.changelog">변경 기록</a>
+      <a href="editor/" data-i18n="foot.editor">웹 에디터</a>
       <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
     </span>
   </div>

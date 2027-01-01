@@ -4,26 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
-<title>문서 — FoxClover</title>
-<meta name="description" content="FoxClover 문서 허브 — 레이아웃 에디터(로컬 /ui · 웹 /editor/), Lua API 레퍼런스, 애드온·언어팩 가이드, 라이선스와 데이터 출처, 이전 miniradio 라인.">
+<title data-i18n="doc.title">문서 — FoxClover</title>
+<meta name="description" content="FoxClover 문서 허브 — 레이아웃 에디터(로컬 /ui · 웹 /editor/), Lua API 레퍼런스, 애드온·언어팩 가이드, 라이선스와 데이터 출처, 이전 miniradio 라인." data-i18n-attrs="content:doc.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
+<script src="site-i18n.js" defer></script>
 </head>
 <body>
 <header>
   <div class="wrap">
     <nav>
-      <a class="brand" href="index.html" aria-label="FoxClover 홈">
+      <a class="brand" href="index.html" aria-label="FoxClover 홈" data-i18n-attrs="aria-label:nav.brandAria">
         <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#66C973"><circle cx="9" cy="9" r="4.4"/><circle cx="15" cy="9" r="4.4"/><circle cx="9" cy="15" r="4.4"/><circle cx="15" cy="15" r="4.4"/></g><circle cx="12" cy="12" r="3" fill="#BAACF0"/></svg></span>
         <span class="brand-text"><span class="t-fox">Fox</span><span class="t-clover">Clover</span></span>
       </a>
-      <div class="navlinks">
-        <a href="index.html">홈</a>
-        <a href="install.html">설치</a>
-        <a href="docs.html" class="active">문서</a>
-        <a href="changelog.html">변경 기록</a>
-        <a class="nav-ed" href="editor/">웹 에디터</a>
-        <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+      <div class="nav-right">
+        <div class="navlinks">
+          <a href="index.html" data-i18n="nav.home">홈</a>
+          <a href="install.html" data-i18n="nav.install">설치</a>
+          <a href="docs.html" class="active" data-i18n="nav.docs">문서</a>
+          <a href="changelog.html" data-i18n="nav.changelog">변경 기록</a>
+          <a class="nav-ed" href="editor/" data-i18n="nav.editor">웹 에디터</a>
+          <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+        </div>
+        <div class="lang-switch" role="group" aria-label="언어" data-i18n-attrs="aria-label:nav.langAria">
+          <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+          <span class="lang-sep" aria-hidden="true"></span>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
       </div>
     </nav>
   </div>
@@ -32,36 +40,36 @@
 <main>
   <div class="wrap page-head">
     <div class="kicker">Documentation</div>
-    <h1>문서.</h1>
-    <p class="lede">레이아웃 에디터 사용법, Lua API, 라이선스와 데이터 출처, 이전 라인까지 한곳에 모았습니다.</p>
+    <h1 data-i18n="doc.h1">문서.</h1>
+    <p class="lede" data-i18n="doc.lede">레이아웃 에디터 사용법, Lua API, 라이선스와 데이터 출처, 이전 라인까지 한곳에 모았습니다.</p>
   </div>
 
   <section class="wrap" id="editor">
     <div class="ed-card">
       <div>
         <div class="kicker">UI Layout Editor</div>
-        <h2>레이아웃 에디터</h2>
-        <p>FoxClover 2.2.11부터 <b>라디오 자체가 <code>/ui</code>에서 레이아웃 에디터를 제공</b>합니다. 로컬 에디터(<code>/ui</code>)와 웹 에디터(<code>/editor/</code>)는 <b>같은 38 KB 단일 HTML 페이지</b> 에디터를 여는 두 가지 방법입니다. 320×170 실시간 캔버스에서 위젯을 끌어 배치하고, 템플릿 3종 · 팔레트 4종(Clover/Lavender/Blue/Amber) · 색 선택기로 꾸밉니다.</p>
+        <h2 data-i18n="doc.ed.h2">레이아웃 에디터</h2>
+        <p data-i18n-html="doc.ed.p">FoxClover 2.2.11부터 <b>라디오 자체가 <code>/ui</code>에서 레이아웃 에디터를 제공</b>합니다. 로컬 에디터(<code>/ui</code>)와 웹 에디터(<code>/editor/</code>)는 <b>같은 38 KB 단일 HTML 페이지</b> 에디터를 여는 두 가지 방법입니다. 320×170 실시간 캔버스에서 위젯을 끌어 배치하고, 템플릿 3종 · 팔레트 4종(Clover/Lavender/Blue/Amber) · 색 선택기로 꾸밉니다.</p>
         <ul class="ed-steps">
-          <li><b>01</b> 에디터를 열고 템플릿 · 팔레트 선택</li>
-          <li><b>02</b> 위젯 끌어서 배치 · 크기 조절 · 속성 편집</li>
-          <li><b>03</b> <code>저장 + 기기에 적용</code> 또는 <code>.layout</code> 내보내기 → <code>Files</code> 업로드</li>
+          <li><b>01</b> <span data-i18n="doc.ed.step1">에디터를 열고 템플릿 · 팔레트 선택</span></li>
+          <li><b>02</b> <span data-i18n="doc.ed.step2">위젯 끌어서 배치 · 크기 조절 · 속성 편집</span></li>
+          <li><b>03</b> <span data-i18n-html="doc.ed.step3"><code>저장 + 기기에 적용</code> 또는 <code>.layout</code> 내보내기 → <code>Files</code> 업로드</span></li>
         </ul>
       </div>
       <div class="ed-actions">
-        <a class="btn lav" href="editor/">웹 에디터 열기</a>
+        <a class="btn lav" href="editor/" data-i18n="doc.ed.btn">웹 에디터 열기</a>
       </div>
     </div>
     <div class="ed-ways">
       <article class="ed-way">
         <div class="ed-way-top"><span class="tag green">Local</span><code>/ui</code></div>
-        <h3>로컬 <code>/ui</code> — 라디오에 바로 저장</h3>
-        <p><code>http://&lt;라디오 IP&gt;/ui</code> 또는 라디오 Web UI의 <code>System → UI Editor</code>로 엽니다. Wi-Fi로 라디오에 직접 연결되어 <b>저장 + 기기에 적용</b>을 누르면 <code>/api/ui/*</code>로 저장되고 화면이 그 자리에서 바뀝니다. <b>기본으로 되돌리기</b>는 내장 Clover UI로 복귀합니다.</p>
+        <h3 data-i18n-html="doc.way1.h3">로컬 <code>/ui</code> — 라디오에 바로 저장</h3>
+        <p data-i18n-html="doc.way1.p"><code>http://&lt;라디오 IP&gt;/ui</code> 또는 라디오 Web UI의 <code>System → UI Editor</code>로 엽니다. Wi-Fi로 라디오에 직접 연결되어 <b>저장 + 기기에 적용</b>을 누르면 <code>/api/ui/*</code>로 저장되고 화면이 그 자리에서 바뀝니다. <b>기본으로 되돌리기</b>는 내장 Clover UI로 복귀합니다.</p>
       </article>
       <article class="ed-way">
         <div class="ed-way-top"><span class="tag">Web</span><code>/editor/</code></div>
-        <h3>웹 <code>/editor/</code> — <code>.layout</code> 내보내기</h3>
-        <p><code>https://gnbd.github.io/FoxClover/editor/</code>에서 엽니다. 라디오에 직접 연결하지 않고 <code>.layout</code> 파일 내보내기로만 동작합니다(브라우저가 HTTPS 페이지에서 라디오의 HTTP <code>/api/ui</code> 요청을 막기 때문입니다). 편집이 끝나면 <code>.layout</code> 파일로 내보내 <code>Files</code>(<code>/flash/ui/*.layout</code>)에 올리고, 라디오의 <code>Display → Theme → Custom Layout</code>에서 선택하세요.</p>
+        <h3 data-i18n-html="doc.way2.h3">웹 <code>/editor/</code> — <code>.layout</code> 내보내기</h3>
+        <p data-i18n-html="doc.way2.p"><code>https://gnbd.github.io/FoxClover/editor/</code>에서 엽니다. 라디오에 직접 연결하지 않고 <code>.layout</code> 파일 내보내기로만 동작합니다(브라우저가 HTTPS 페이지에서 라디오의 HTTP <code>/api/ui</code> 요청을 막기 때문입니다). 편집이 끝나면 <code>.layout</code> 파일로 내보내 <code>Files</code>(<code>/flash/ui/*.layout</code>)에 올리고, 라디오의 <code>Display → Theme → Custom Layout</code>에서 선택하세요.</p>
       </article>
     </div>
   </section>
@@ -70,62 +78,62 @@
     <div class="section-head">
       <div>
         <div class="kicker">References</div>
-        <h2>더 찾아볼 자료</h2>
+        <h2 data-i18n="doc.res.h2">더 찾아볼 자료</h2>
       </div>
-      <p>소스 저장소의 문서와 라이선스 고지로 바로 연결됩니다.</p>
+      <p data-i18n="doc.res.p">소스 저장소의 문서와 라이선스 고지로 바로 연결됩니다.</p>
     </div>
 
     <div class="link-grid">
       <a class="link-card" href="https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md" target="_blank" rel="noopener">
-        <h3>Lua API 레퍼런스 <span class="arrow">→</span></h3>
-        <p>애드온·언어팩에서 쓰는 <code>mr.*</code> API 전체 규격과 예제, v2.2.11 기준 변경 사항.</p>
+        <h3><span data-i18n="doc.r1.t">Lua API 레퍼런스</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r1.p">애드온·언어팩에서 쓰는 <code>mr.*</code> API 전체 규격과 예제, v2.2.11 기준 변경 사항.</p>
         <span class="url">github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/blob/main/example-addons/GUIDE.ko.md" target="_blank" rel="noopener">
-        <h3>애드온 가이드 <span class="arrow">→</span></h3>
-        <p>안정적으로 동작하는 Lua 애드온을 위한 실전 규칙과 예제 6종 (Beta).</p>
+        <h3><span data-i18n="doc.r2.t">애드온 가이드</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r2.p">안정적으로 동작하는 Lua 애드온을 위한 실전 규칙과 예제 6종 (Beta).</p>
         <span class="url">github.com/GNBD/FoxClover/blob/main/example-addons/GUIDE.ko.md</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/blob/main/example-lang-packs/GUIDE.ko.md" target="_blank" rel="noopener">
-        <h3>언어팩 가이드 <span class="arrow">→</span></h3>
-        <p>내장 5개 언어(EN·KO·RU·DE·PT) 외에 언어팩(<code>/flash/lang/*.lua</code>)을 직접 만드는 방법 (Beta).</p>
+        <h3><span data-i18n="doc.r3.t">언어팩 가이드</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r3.p">내장 5개 언어(EN·KO·RU·DE·PT) 외에 언어팩(<code>/flash/lang/*.lua</code>)을 직접 만드는 방법 (Beta).</p>
         <span class="url">github.com/GNBD/FoxClover/blob/main/example-lang-packs/GUIDE.ko.md</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">
-        <h3>서드파티 고지 · 라이선스 <span class="arrow">→</span></h3>
-        <p>MIT 라이선스 전문, 폰트와 데이터 출처 — Open-Meteo (CC BY 4.0), NOAA SWPC, EiBi, ESP Web Tools (Apache-2.0) 등.</p>
+        <h3><span data-i18n="doc.r4.t">서드파티 고지 · 라이선스</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r4.p">MIT 라이선스 전문, 폰트와 데이터 출처 — Open-Meteo (CC BY 4.0), NOAA SWPC, EiBi, ESP Web Tools (Apache-2.0) 등.</p>
         <span class="url">github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">
-        <h3>이전 miniradio 라인 <span class="arrow">→</span></h3>
-        <p>예전 <code>miniradio</code> 라인(v1.2.33, 디코더 포함)의 소스와 기록이 그대로 보존된 <code>miniradio-last</code> 브랜치입니다.</p>
+        <h3><span data-i18n="doc.r5.t">이전 miniradio 라인</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r5.p">예전 <code>miniradio</code> 라인(v1.2.33, 디코더 포함)의 소스와 기록이 그대로 보존된 <code>miniradio-last</code> 브랜치입니다.</p>
         <span class="url">github.com/GNBD/FoxClover/tree/miniradio-last</span>
       </a>
       <a class="link-card" href="changelog.html">
-        <h3>변경 기록 <span class="arrow">→</span></h3>
-        <p>v2.2.0부터 v2.2.11까지의 주요 변경. 전체 릴리스 노트는 <code>CHANGELOG.md</code>에 있습니다.</p>
+        <h3><span data-i18n="doc.r8.t">변경 기록</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r8.p">v2.2.0부터 v2.2.11까지의 주요 변경. 전체 릴리스 노트는 <code>CHANGELOG.md</code>에 있습니다.</p>
         <span class="url">gnbd.github.io/FoxClover/changelog.html · github.com/GNBD/FoxClover/blob/main/CHANGELOG.md</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">
-        <h3>GitHub Releases <span class="arrow">→</span></h3>
-        <p>등록된 릴리스와 이전 버전 파일, DBFM·펌웨어 배포본을 확인합니다.</p>
+        <h3><span data-i18n="doc.r6.t">GitHub Releases</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r6.p">등록된 릴리스와 이전 버전 파일, DBFM·펌웨어 배포본을 확인합니다.</p>
         <span class="url">github.com/GNBD/FoxClover/releases</span>
       </a>
       <a class="link-card" href="https://github.com/GNBD/FoxClover/issues" target="_blank" rel="noopener">
-        <h3>GitHub Issues <span class="arrow">→</span></h3>
-        <p>버그 제보와 아이디어·피드백을 남기는 곳입니다.</p>
+        <h3><span data-i18n="doc.r7.t">GitHub Issues</span> <span class="arrow">→</span></h3>
+        <p data-i18n-html="doc.r7.p">버그 제보와 아이디어·피드백을 남기는 곳입니다.</p>
         <span class="url">github.com/GNBD/FoxClover/issues</span>
       </a>
     </div>
 
     <details class="details-note">
       <summary>
-        <span>이전 자료 · v0.1 에디터 문서와 구버전 안내</span>
+        <span data-i18n="doc.old.summary">이전 자료 · v0.1 에디터 문서와 구버전 안내</span>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </summary>
       <div class="note-body">
-        <p><a href="editor-docs.html">UI Editor Docs (v0.1.0 Beta)</a> — 에디터 문서 원문입니다. 레이아웃 파일 포맷, 모듈·프리미티브·바인딩·테마 연동과 함께 언어팩(.lua)·애드온(.lua) 만들기 장을 담고 있습니다. 최신 API는 위의 <a href="https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md" target="_blank" rel="noopener">Lua API 레퍼런스</a>를 기준으로 보세요.</p>
-        <p><a href="old.html">구버전 안내 페이지</a> — 1.x 펌웨어 파일 정리 안내와 예전 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치·Releases 링크가 있습니다.</p>
+        <p data-i18n-html="doc.old.p1"><a href="editor-docs.html">UI Editor Docs (v0.1.0 Beta)</a> — 에디터 문서 원문입니다. 레이아웃 파일 포맷, 모듈·프리미티브·바인딩·테마 연동과 함께 언어팩(.lua)·애드온(.lua) 만들기 장을 담고 있습니다. 최신 API는 위의 <a href="https://github.com/GNBD/FoxClover/blob/main/v2/docs/lua-api.md" target="_blank" rel="noopener">Lua API 레퍼런스</a>를 기준으로 보세요.</p>
+        <p data-i18n-html="doc.old.p2"><a href="old.html">구버전 안내 페이지</a> — 1.x 펌웨어 파일 정리 안내와 예전 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치·Releases 링크가 있습니다.</p>
       </div>
     </details>
   </section>
@@ -134,13 +142,13 @@
     <div class="section-head">
       <div>
         <div class="kicker">About</div>
-        <h2>FoxClover 소개</h2>
+        <h2 data-i18n="doc.about.h2">FoxClover 소개</h2>
       </div>
     </div>
     <div class="about-card">
-      <p>FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다.</p>
-      <p>지금은 라디오를 들을 때 실제로 중요한 것에 집중합니다 — <b>순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.</b></p>
-      <p>아무것도 버리지 않았습니다. 예전 miniradio 라인(v1.2.33, 디코더 포함)은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다.</p>
+      <p data-i18n="doc.about.p1">FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 한 펌웨어에 모두 넣는 시도에서 출발했습니다. 320×170 작은 포켓 라디오에서는 결과가 지저분하고 어중간했고, 그래서 반쯤 동작하는 디코더를 얹어 두기보다 손을 떼는 쪽을 택했습니다.</p>
+      <p data-i18n-html="doc.about.p2">지금은 라디오를 들을 때 실제로 중요한 것에 집중합니다 — <b>순수한 청취, 깔끔한 수신, 눈이 편한 다크 테마, 빠르고 부드러운 전환, 작은 화면에 맞는 실용적인 DX 도구.</b></p>
+      <p data-i18n-html="doc.about.p3">아무것도 버리지 않았습니다. 예전 miniradio 라인(v1.2.33, 디코더 포함)은 <a href="https://github.com/GNBD/FoxClover/tree/miniradio-last" target="_blank" rel="noopener">miniradio-last</a> 브랜치에 그대로 보존되어 있고, v1.2.33 릴리스도 손대지 않았습니다.</p>
     </div>
   </section>
 </main>
@@ -151,9 +159,9 @@
     <span class="footer-links">
       <a href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="docs.html">문서</a>
-      <a href="changelog.html">변경 기록</a>
-      <a href="editor/">웹 에디터</a>
+      <a href="docs.html" data-i18n="foot.docs">문서</a>
+      <a href="changelog.html" data-i18n="foot.changelog">변경 기록</a>
+      <a href="editor/" data-i18n="foot.editor">웹 에디터</a>
       <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
     </span>
   </div>

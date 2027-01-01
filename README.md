@@ -21,7 +21,7 @@
 
 ## Why FoxClover
 
-FoxClover began as an attempt to squeeze every digital text decoder — CW, RTTY, PSK31, SSTV, FT8 and friends — into one firmware. On a tiny 320×170 pocket radio that turned out messy and half-baked, so we stopped pretending. Instead of shipping decoders that almost work, the project pivoted to what actually matters every time you pick the radio up: **pure listening, crisp reception, eye-friendly dark themes, fast buttery transitions, and practical DX tools that fit a tiny screen.**
+FoxClover is an ATS-Mini pocket radio firmware built around **Lua add-ons you can extend without reflashing** — focused on what actually matters every time you pick the radio up: **pure listening, crisp reception, eye-friendly dark themes, fast buttery transitions, and practical DX tools that fit a tiny screen.** The core stays lean and reliable, and everything extra comes as a Lua add-on.
 
 Nothing was thrown away. The earlier `miniradio` line (v1.2.33) is preserved untouched on the [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) branch, and its v1.2.33 release stays exactly as it was. FoxClover lives on `main` in [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2).
 
@@ -196,7 +196,7 @@ All 4 screens below are **Lua 5.4.7 script add-ons** — run them without reflas
 
 ### Pure Reception & Memory
 
-- **AM / FM / LW / SW** with SSB + BFO and RDS on the SI4732. No decoder code in the image — RAM, flash, CPU and RF noise budget all go to listening quality and stability.
+- **AM / FM / LW / SW** with SSB + BFO and RDS on the SI4732. A lean core keeps RAM, flash, CPU and the RF noise budget on listening quality and stability — and anything extra extends as a Lua add-on.
 - **Per-band memory** — every band remembers its last frequency, mode and step.
 - **Per-mode memory** — FM / AM / LSB / USB each remember bandwidth, AGC, RF gain, SoftMute, AVC, Squelch, BFO and Hi-Cut.
 - **Pro / RF screen** gathers every expert receiver setting in one place.

@@ -247,6 +247,16 @@
   .warn strong{color:var(--amber);font-size:13px;display:flex;align-items:center;gap:7px}
   .warn strong svg{width:15px;height:15px}
   .warn span{font-size:12.3px;color:var(--muted);line-height:1.6}
+  .warn .warn-link{
+    align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:4px;
+    padding:5px 11px;border:1px solid rgba(232,176,76,.42);border-radius:8px;
+    font-size:12px;font-weight:650;color:var(--amber);background:rgba(232,176,76,.08);
+    transition:.18s ease;
+  }
+  .warn .warn-link:hover{background:rgba(232,176,76,.17);border-color:rgba(232,176,76,.7)}
+  .warn .warn-link:focus-visible{outline:2px solid var(--lavender);outline-offset:2px}
+  .installer-alt{margin-top:10px;position:relative;z-index:1}
+  .installer-alt .btn{width:100%;min-height:42px;font-size:13px}
   .info-list{display:grid;gap:0;margin-top:4px;position:relative;z-index:1}
   .info-row{
     display:grid;grid-template-columns:74px 1fr;gap:12px;padding:12px 0;
@@ -776,6 +786,13 @@
 
         <p class="hint">Chrome / Edge · HTTPS 전용 · Web Serial · BM v4 + DBFM recovery 4.3.8</p>
 
+        <div class="installer-alt">
+          <a class="btn ghost" href="https://gnbd.github.io/ats-mini-dualboot/backup.html" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.4 7.4 8 9 4.6-1.6 8-4.6 8-9V6l-8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            16 MB 백업하기
+          </a>
+        </div>
+
         <div class="part-pills" aria-label="기록되는 파티션 주소">
           <span class="part-pill"><b>bootloader</b> 0x000000</span>
           <span class="part-pill"><b>partition</b> 0x008000</span>
@@ -790,6 +807,7 @@
             16 MB 전체 백업 권장
           </strong>
           <span>0x000000에 쓰면 부트로더 영역이 바뀝니다. 설치 전에 <code>read_flash 0x0 0x1000000</code>로 16 MB 전체 플래시를 백업해 두세요. 아래 다운로드 섹션에 명령이 있습니다.</span>
+          <a class="warn-link" href="https://gnbd.github.io/ats-mini-dualboot/backup.html" target="_blank" rel="noopener">DBFM 백업 페이지 열기 ↗</a>
         </div>
       </article>
 

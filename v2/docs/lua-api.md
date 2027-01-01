@@ -1,4 +1,4 @@
-# FoxClover v2.2.11 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.12 — Lua 애드온 API (`mr` 모듈)
 
 `/flash` 어디에 있든 `.lua` 파일 하나를 Lua 5.4.7 로 실행한다. 애드온은 `mr`
 테이블 하나로 라디오·화면·입력·파일을 다루고, `Root` 를 켜면 SI4732
@@ -42,10 +42,11 @@ end
 |---|---|
 | `-- @wifi` | 네트워크가 필요하다는 선언. 실행할 때 Wi-Fi 만 살려 둔다 (7장) |
 | `-- @name 이름` | 언어팩에서 쓰는 이름 (9장). 애드온은 파일 이름이 곧 이름이다 |
+| `-- @hold` | 2.2.12: 길게 누름으로 애드온을 닫지 않고 `"long"` 입력 이벤트로 넘긴다. **선언한 애드온은 직접 종료(`mr.exit()` / `return`)를 구현해야 한다.** 선언하지 않으면(기본) 지금까지처럼 길게 누름 = 즉시 종료 |
 
 - 파일 본문을 먼저 실행하고, 전역 `main` 이 함수면 이어서 한 번 부른다.
-- 헤더는 파일 맨 위 주석 블록에서만 읽는다. `-- @wifi` 는 그 블록 안에서
-  줄 맨 앞에 있어야 인식된다.
+- 헤더는 파일 맨 위 주석 블록에서만 읽는다. `-- @wifi` · `-- @hold` 는 그 블록
+  안에서 줄 맨 앞에 있어야 인식된다.
 - 상주형 진입점(`on_tick()` 같은 것)은 없다. 애드온은 실행형 하나뿐이다.
 
 ### 넣고 실행하는 법
@@ -239,8 +240,24 @@ COLOR_ORANGE, COLOR_RED, COLOR_WHITE, COLOR_BLACK`
 `qwertyuiop`, `asdfghjkl-`, `zxcvbnm._/`), 소문자/대문자(`aA`), 기호(`!@#`),
 DEL, SPC, OK, 길게 누르면 취소. 입력 길이는 64자까지다.
 
-**길게 누르기는 언제나 애드온을 닫는다.** (키보드가 떠 있을 때는 그 키보드를
-먼저 취소한다.)
+**길게 누르기는 기본적으로 애드온을 닫는다.** (키보드가 떠 있을 때는 그
+키보드를 먼저 취소한다.) 2.2.12 부터 파일 맨 위에 `-- @hold` 를 선언하면
+길게 누름이 자동 종료를 하지 않고 `mr.poll_input()` 큐에 `"long"` 이벤트로
+들어간다. 이때는 **애드온이 직접 수동 종료(`mr.exit()` 또는 `return`)를
+만들어야 한다** — 없으면 애드온이 스스로 끝날 때까지 길게 눌러도 빠져나갈 수
+없다(전원 버튼·시스템 종료는 그대로 동작). `-- @hold` 를 쓰지 않은 기존
+애드온은 100% 이전과 같이 동작한다.
+
+```lua
+-- @name Hold demo
+-- @hold
+
+while true do
+  local ev = mr.poll_input()
+  if ev == "long" then mr.exit() end   -- 필수: 직접 종료
+  mr.sleep(100)
+end
+```
 
 ```lua
 -- @name My app
@@ -446,37 +463,110 @@ end
 
 ---
 
-## 8. 오디오 (I²S · 인터넷 라디오)
+### 7.1 애드온 전용 웹 페이지 — `mr.web_*` (2.2.12)
 
-애드온이 직접 I²S 핀을 열고 MP3 스트림을 재생할 수 있다. 파이프라인만
-펌웨어가 제공하고 핀·URL·볼륨은 스크립트가 정한다.
+실행 중인 애드온이 폰·PC 브라우저용 HTML 페이지와 JSON 을 라디오의 웹 서버로
+제공한다. 라디오와 같은 네트워크의 브라우저에서 `http://<라디오 IP>/addon` 을
+열면 된다. 기존 웹 관리 화면과 똑같이 **HTTP Basic Auth 를 그대로 상속**하고,
+응답은 모두 `Cache-Control: no-store` 다. Root 권한은 필요 없다.
 
 | 함수 | 설명 |
 |---|---|
-| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | **Root 전용(2.2.5)** — I²S 송신 초기화. `mclk` 는 −1 이면 없음, `rate` 기본 44100 → bool. Root 가 꺼져 있으면 `nil, "root required: i2s_setup"` |
-| `mr.audio_play(url)` | HTTP/HTTPS MP3 스트림(ICECAST 포함) 재생 시작 → bool |
-| `mr.audio_stop()` | 재생 정지 |
-| `mr.audio_volume(pct)` | 0~100 |
-| `mr.audio_active()` | 재생 중이면 `true` |
+| `mr.web_html(html)` | `GET /addon` 으로 서빌할 HTML(UTF-8, `text/html; charset=utf-8`)을 PSRAM 에 복사해 둔다. 상한 **64 KiB** — 넘으면 `false, "html too large (max 65536)"`. `nil` 또는 빈 문자열이면 지운다 → `true` |
+| `mr.web_json(tbl_or_str)` | `GET /addon/data` 로 서빌할 JSON(`application/json`)을 PSRAM 에 복사해 둔다. 테이블이면 JSON 으로 직렬화(문자열·숫자·불리언·배열·객체, 중첩 12단계·순환 참조 거부), 문자열이면 그대로. 상한 **8 KiB** — 넘으면 `false, "json too large (max 8192)"`. `nil`/빈 문자열이면 지운다 |
+| `mr.web_url()` | `"http://<IP>/addon"` 문자열. Wi-Fi 가 꺼져 있으면 `nil` |
+
+- 페이지와 JSON 은 **애드온이 실행 중일 때만** 존재한다. 애드온이 끝나거나
+  오류로 종료되면 자동으로 모두 해제되고(메모리 누수·이전 페이지 잔상 없음)
+  `GET /addon` 은 `No add-on web page active` 라는 작은 다크 상태 페이지를
+  돌려준다. `GET /addon/data` 는 `{"ok":false,"error":"no add-on json"}`.
+- 페이지 안에서는 기존 웹 API(`/api/status`, `/api/cmd`, `/api/presets`, …)를
+  그대로 쓸 수 있다(같은 출처라 `/api/cmd` 의 same-origin 검사도 통과한다).
+- 예제: `v2/docs/fox_websdr.lua` — 라디오 화면에 `http://<IP>/addon` URL 과
+  실시간 RSSI/주파수를 띄우고, 브라우저에는 60 fps 캔버스 워터폴, 실시간
+  RSSI/SNR, 주파수·밴드·모드 조작, 현재 주파수로 맞춘 `Listen on KiwiSDR ↗`
+  버튼을 제공한다.
 
 ```lua
--- @name Stream test
+-- @name Web page demo
 -- @wifi
+-- @hold
+
+function main()
+  mr.web_html("<html><body style='background:#0B121C;color:#E8EDF5'>" ..
+              "<h1>hello from the radio</h1></body></html>")
+  mr.web_json({ rssi = mr.get_rssi(), freq = mr.get_freq() })
+  while true do
+    local ev = mr.poll_input()
+    if ev == "long" then mr.exit() end   -- @hold: 직접 종료 (필수)
+    mr.web_json({ rssi = mr.get_rssi(), snr = mr.get_snr() })
+    mr.sleep(500)
+  end
+end
+```
+
+---
+
+## 8. 오디오 (I²S · 인터넷 라디오) — EXPERIMENTAL · UNVERIFIED
+
+> **EXPERIMENTAL / UNVERIFIED ON HARDWARE.** 순정 ATS-Mini 의 소리는 SI4732
+> 아날로그 경로뿐이라 외부 I²S DAC(MAX98357A 등) 재생은 **실기에서 검증되지
+> 않았다**(이론·호스트 테스트만). 기본값은 **OFF** 이며, 핀이 `-1` 인 동안에는
+> I²S 주변장치·스트림 태스크·DMA 메모리 어느 것도 만들지 않는다(순정 기기
+> 동작·RAM 영향 0).
+
+**켜는 법 (기본 OFF):** 설정 웹 화면(System ▸ Settings 의 *EXTERNAL I2S DAC*)
+또는 `POST /api/settings` 로 세 핀을 저장한다. 값은 NVS(`foxclover`
+네임스페이스의 `i2sbclk`·`i2slrc`·`i2sdout`)에 들어가고, 세 값 모두 `-1` 이면
+꺼진 상태다.
+
+```
+GET  /api/settings  -> {"ok":true,"i2s_enabled":false,"i2s_bclk":-1,"i2s_lrc":-1,"i2s_dout":-1,"audio_state":"off","i2s_verified":false}
+POST /api/settings  i2s_bclk=11&i2s_lrc=12&i2s_dout=13   (-1,-1,-1 = 끄기)
+```
+
+- 핀은 서로 달라야 하고, LCD·SI4732(I²C/리셋)·엔코더·전원/앰프 제어·배터리
+  ADC·USB Serial/JTAG·옥탈 PSRAM·UART0·부트 스트랩 핀과 겹치면 400 으로
+  거부된다(ESP32-S3 에 없는 22~25 도 거부). 잘못된 핀은 저장되지 않는다.
+- 핀이 저장돼 있어도 애드온이 `mr.audio_play()` 를 부를 때만 I²S 를 열고,
+  애드온이 끝나면 `audio_stream_release()` 가 I²S 를 닫아 다시 `"off"` 로 돌아간다.
+- 내부 버퍼: 스트림 RX 4096 B / TX **2048 B**(긴 URL·Icecast 요청 줄), MP3
+  디코드는 `minimp3`, 출력은 16-bit 스테레오 I²S(샘플레이트 자동 전환).
+
+| 함수 | 설명 |
+|---|---|
+| `mr.audio_play(url)` | HTTP/HTTPS MP3 스트림(ICECAST 포함) 재생 시작. 성공 `true`, 실패 `false, err` (예: `"I2S DAC not configured (pins -1)"`, `"i2s init failed"`, `"stream task create failed"`). 아직 안 열렸으면 저장된 핀으로 I²S 를 연다 |
+| `mr.audio_stop()` | 재생 정지. 상태는 `"idle"`(I²S 가 열려 있으면) 또는 `"off"` 로 돌아가고 오류를 지운다 |
+| `mr.audio_vol(0..100)` | 소프트웨어 게인(0~100). 예전 이름 `mr.audio_volume(pct)` 도 그대로 동작한다 |
+| `mr.audio_state()` | `"off" \| "idle" \| "connecting" \| "playing" \| "error"` + (오류가 있으면) 짧은 사유 문자열, 없으면 `nil` |
+| `mr.audio_active()` | 실제로 스트림 태스크가 돌고 있으면 `true` |
+| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | **Root 전용** — 저장된 핀 설정 없이 직접 I²S 를 연다. 핀 충돌 검사는 같다. 성공 `true` (실패 시 `audio_state()` 가 `"error"` + 사유) |
+
+상태 흐름: `off` (비활성/닫힘) → `idle` (I²S 준비) → `connecting` (연결 중)
+→ `playing` → (정지) `idle` / (실패) `error` → `mr.audio_stop()` 또는 애드온
+종료로 `idle`/`off`.
+
+```lua
+-- @name Web radio (external I2S DAC — experimental)
+-- @wifi
+-- @hold
 
 function main()
   mr.wifi_on("sta")
-  if not mr.i2s_setup(15, 16, 17) then
-    mr.toast("I2S ERR")
+  local ok, why = mr.audio_play("http://example.com/stream.mp3")
+  if not ok then
+    mr.toast("PLAY ERR: " .. tostring(why))
+    mr.sleep(2000)
     return
   end
-  if not mr.audio_play("http://example.com/stream.mp3") then
-    mr.toast("PLAY ERR")
-    return
-  end
-  mr.audio_volume(70)
-  for i = 1, 30 do
-    if not mr.audio_active() then break end
-    mr.sleep(1000)
+  mr.audio_vol(70)
+  while true do
+    local st, err = mr.audio_state()
+    mr.log(st .. (err and (" " .. err) or ""))
+    if st ~= "connecting" and st ~= "playing" then break end
+    local ev = mr.poll_input()
+    if ev == "long" then mr.exit() end
+    mr.sleep(500)
   end
   mr.audio_stop()
 end

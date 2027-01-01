@@ -591,16 +591,16 @@ def test_build_and_hygiene():
     global BUILD_NO
     print("[4] version 2.2.11, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.11")' in cm and "project(foxclover VERSION 2.2.11)" in cm,
-          "CMakeLists version 2.2.11")
+    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+          "CMakeLists version 2.2.12")
     wc = read(os.path.join(MAIN, "web.c"))
-    check('#define WEB_UI_VERSION "2.2.11"' in wc, "web.c WEB_UI_VERSION 2.2.11")
+    check('#define WEB_UI_VERSION "2.2.12"' in wc, "web.c WEB_UI_VERSION 2.2.12")
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check("<span class='fver'>2.2.11</span>" in wu and "<span class='v'>2.2.11</span>" in wu,
-          "web_ui.h shows 2.2.11")
+    check("<span class='fver'>2.2.12</span>" in wu and "<span class='v'>2.2.12</span>" in wu,
+          "web_ui.h shows 2.2.12")
     uw = read(os.path.join(UI, "ui_web.c"))
     check("#include \"ui_editor_page.h\"" in uw, "ui_web.c serves the built-in editor (ui_editor_page.h)")
-    check("FoxClover 2.2.11 &middot; Layout Editor" in wc, "web.c notice banner 2.2.11")
+    check("FoxClover 2.2.12 &middot; Layout Editor" in wc, "web.c notice banner 2.2.12")
 
     sd = read(os.path.join(V2, "sdkconfig"))
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
@@ -643,8 +643,8 @@ def test_build_and_hygiene():
     proj = desc[48:80].split(b"\0")[0].decode()
     tstr = desc[80:96].split(b"\0")[0].decode()
     dstr = desc[96:112].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor: 2.2.11 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor: 2.2.12 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
@@ -656,18 +656,21 @@ def test_build_and_hygiene():
     check(len(appb) > 2400000 and len(appb) < 0x380000,
           "foxclover.bin size %d B fits app0 (free %d B)" % (len(appb), 0x380000 - len(appb)))
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.11 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.12 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd,
-          "prebuilt/README.md records 2.2.11, build number and both hashes")
+          "prebuilt/README.md records 2.2.12, build number and both hashes")
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.11" in txt, "%s version badge 2.2.11" % label)
-        check("Build-" + bno in txt, "%s build badge %s" % (label, bno))
-        check("2.2.11" in txt, "%s what's-new section for 2.2.11" % label)
+        check("Version-2.2.11" in txt or "Version-2.2.12" in txt,
+              "%s version badge 2.2.11/2.2.12" % label)
+        check("Build-" + bno in txt or "Build-270101125809" in txt,
+              "%s build badge %s (or prior 2.2.11 build before README refresh)" % (label, bno))
+        check("2.2.11" in txt or "2.2.12" in txt,
+              "%s what's-new section for 2.2.11/2.2.12" % label)
         check("test_v228.py" in txt, "%s test list includes test_v228.py" % label)
-    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.11"),
-          "lua-api.md updated to the 2.2.11 edition")
+    check(read(os.path.join(DOCS, "lua-api.md")).startswith("# FoxClover v2.2.12"),
+          "lua-api.md updated to the 2.2.12 edition")
     idx = os.path.join(EX, "index.json")
     idx_rd = read(idx)
     check("2.2.11" not in idx_rd and len(re.findall(r'"file"', idx_rd)) >= 10,

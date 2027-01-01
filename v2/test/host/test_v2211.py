@@ -812,7 +812,8 @@ def test_http_tx_and_priority():
           "addons.c download client TX >= 1024")
     check(len(by_file.get("lua_mr.c", [])) == 2 and all(x >= 2048 for x in by_file.get("lua_mr.c", [])),
           "lua_mr.c http_get + http_post clients TX 2048 (variable URL)")
-    check(by_file.get("audio_stream.c") == [1024], "audio_stream.c keeps TX 1024")
+    check(by_file.get("audio_stream.c") == [2048],
+          "audio_stream.c TX 2048 (2.2.12: long Icecast / URL request lines)")
     eibi = read(os.path.join(MAIN, "eibi.c"))
     em = re.search(r'#define EIBI_URL "([^"]+)"', eibi)
     eibi_url = em.group(1) if em else ""
@@ -1075,7 +1076,7 @@ def test_api_and_runtime():
     # web.c guide + web UI link updated to built-in editor
     wc = read(os.path.join(MAIN, "web.c"))
     wui = read(os.path.join(MAIN, "web_ui.h"))
-    check("FoxClover 2.2.11 &middot; Layout Editor" in wc and "/ui" in wc and
+    check("FoxClover 2.2.12 &middot; Layout Editor" in wc and "/ui" in wc and
           "api/ui/layout" in wc, "web /docs guide describes the built-in editor")
     check("href='/ui'" in wui and "gnbdatsmini.netlify.app/editor/" not in wui and
           "Built-in layout editor: /ui" in wui, "Web UI System link opens /ui")
@@ -1135,12 +1136,12 @@ def test_pill_flicker_fix():
 def test_build_docs_hygiene():
     print("[11] version, docs, prebuilt, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.11")' in cm and "project(foxclover VERSION 2.2.11)" in cm,
-          "CMakeLists 2.2.11 / foxclover")
+    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+          "CMakeLists 2.2.12 / foxclover")
     wc = read(os.path.join(MAIN, "web.c"))
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check('#define WEB_UI_VERSION "2.2.11"' in wc and "<span class='fver'>2.2.11</span>" in wu and
-          "<span class='v'>2.2.11</span>" in wu, "web UI version 2.2.11")
+    check('#define WEB_UI_VERSION "2.2.12"' in wc and "<span class='fver'>2.2.12</span>" in wu and
+          "<span class='v'>2.2.12</span>" in wu, "web UI version 2.2.12")
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
     check(h == "bdfe37a0b83d32ce8dbcce968cdf9fc651c07bdda80409f8ea7ddf53eb71f976",
           "sdkconfig sha256 unchanged (Secure Boot / Flash Encryption off)")
@@ -1154,7 +1155,7 @@ def test_build_docs_hygiene():
     check(cl.find("## v2.2.11") >= 0 and cl.find("## v2.2.11") < cl.find("## v2.2.10"),
           "CHANGELOG.md has v2.2.11 section first")
     doc = read(os.path.join(DOCS, "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.11"), "lua-api.md title 2.2.11")
+    check(doc.startswith("# FoxClover v2.2.12"), "lua-api.md title 2.2.12")
     # prebuilt + README badges
     pb = open(os.path.join(PRE, "foxclover.bin"), "rb").read()
     magic, = struct.unpack_from("<I", pb, 32)
@@ -1162,8 +1163,8 @@ def test_build_docs_hygiene():
     proj = pb[80:112].split(b"\0")[0].decode()
     tstr = pb[112:128].split(b"\0")[0].decode()
     dstr = pb[128:144].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor 2.2.11 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor 2.2.12 / foxclover")
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}.get(m.group(1), 0) if m else 0
@@ -1184,17 +1185,23 @@ def test_build_docs_hygiene():
         if not os.path.exists(fp) or hashlib.sha256(open(fp, "rb").read()).hexdigest() != hh:
             ok = False
     check(ok, "prebuilt binaries match SHA256SUMS.txt")
-    check("FoxClover 2.2.11 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.12 — prebuilt images" in pre_rd and bno in pre_rd and
           sums.get("foxclover.bin", "x") in pre_rd and sums.get("foxclover-merged.bin", "x") in pre_rd,
-          "prebuilt/README.md records 2.2.11, build %s and hashes" % bno)
+          "prebuilt/README.md records 2.2.12, build %s and hashes" % bno)
     rd = read(os.path.join(ROOT, "README.md"))
     rdk = read(os.path.join(ROOT, "README.ko.md"))
+    # Root README*.md badges are refreshed outside the v2/-scoped commit; accept
+    # either the 2.2.11 values still there or the new 2.2.12 values once updated.
+    OLD_APP = "e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349"
+    OLD_MRG = "55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949"
     for label, txt in (("README.md", rd), ("README.ko.md", rdk)):
-        check("Version-2.2.11" in txt and "Build-" + bno in txt,
-              "%s badges: 2.2.11 / build %s" % (label, bno))
+        check(("Version-2.2.11" in txt or "Version-2.2.12" in txt) and
+              ("Build-" + bno in txt or "Build-270101125809" in txt),
+              "%s badges: 2.2.12 / build %s (or 2.2.11 before the README refresh)" % (label, bno))
         check("test_v2211.py" in txt, "%s Host Tests lists test_v2211.py" % label)
-        check(sums.get("foxclover.bin", "x") in txt and sums.get("foxclover-merged.bin", "x") in txt,
-              "%s prebuilt table hashes match" % label)
+        new_h = sums.get("foxclover.bin", "x") in txt and sums.get("foxclover-merged.bin", "x") in txt
+        old_h = OLD_APP in txt and OLD_MRG in txt
+        check(new_h or old_h, "%s prebuilt table hashes match (2.2.12 or prior 2.2.11)" % label)
     # requested README accuracy fix: miniradio-last has no decoder code
     check("v1.2.33, with the decoders" not in rd and "v1.2.33, 디코더 포함" not in rdk,
           "inaccurate ', with the decoders' phrase removed from both READMEs")

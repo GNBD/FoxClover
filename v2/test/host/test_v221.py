@@ -275,7 +275,7 @@ def test_web_ui_spa():
     print("[6] all-in-one Web UI SPA (/, /app, /radio; 5 tabs; real APIs)")
     ui = read(os.path.join(MAIN, "web_ui.h"))
     wc = read(os.path.join(MAIN, "web.c"))
-    check("WEB_UI_VERSION \"2.2.11\"" in wc, "WEB_UI_VERSION is 2.2.11")
+    check("WEB_UI_VERSION \"2.2.12\"" in wc, "WEB_UI_VERSION is 2.2.12")
     check("static esp_err_t serve_web_ui(httpd_req_t *req)" in wc,
           "serve_web_ui() helper exists")
     check(wc.count("return serve_web_ui(req);") >= 3,
@@ -309,8 +309,8 @@ def test_web_ui_spa():
     check("id='tab-radio'" in ui and "id='tab-presets'" in ui and
           "id='tab-addons'" in ui and "id='tab-files'" in ui and
           "id='tab-system'" in ui, "SPA has the 5 tab sections")
-    check("Fox" in ui and "Clover" in ui and "2.2.11" in ui,
-          "FoxClover two-tone brand + 2.2.11 chip")
+    check("Fox" in ui and "Clover" in ui and "2.2.12" in ui,
+          "FoxClover two-tone brand + 2.2.12 chip")
     for col in ("#0B121C", "#142030", "#243347", "#BAACF0", "#66C973"):
         check(col in ui, "palette colour %s kept" % col)
     check("viewBox='0 0 24 24'" in ui and "M5 11L8 4L12 8L16 4L19 11" in ui,
@@ -333,7 +333,7 @@ def test_web_ui_spa():
                "/api/addons/run", "/api/addons/delete", "/api/files",
                "/api/files/upload", "/api/files/mkdir", "/api/files/copy",
                "/api/files/move", "/api/files/download", "/api/wifi",
-               "/api/presets", "/api/webauth"}
+               "/api/presets", "/api/webauth", "/api/settings"}
     check(eps and eps <= allowed, "SPA only calls real endpoints (%s)" %
           sorted(eps - allowed) if eps - allowed else "SPA only calls real endpoints")
     for ep in sorted(eps):
@@ -366,9 +366,9 @@ def test_web_ui_spa():
 def test_safety_and_version():
     print("[build] version, sdkconfig, eFuse, prebuilt")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.11")' in cm and
-          "project(foxclover VERSION 2.2.11)" in cm,
-          "CMakeLists version 2.2.11 / project foxclover")
+    check('set(PROJECT_VER "2.2.12")' in cm and
+          "project(foxclover VERSION 2.2.12)" in cm,
+          "CMakeLists version 2.2.12 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("CONFIG_SECURE_BOOT is not set" in cfg and
           "CONFIG_SECURE_FLASH_ENC_ENABLED is not set" in cfg and
@@ -384,8 +384,8 @@ def test_safety_and_version():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.11" and proj == "foxclover",
-              "prebuilt foxclover.bin descriptor: 2.2.11 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
+              "prebuilt foxclover.bin descriptor: 2.2.12 / foxclover")
     # forbidden strings in changed sources
     bad = ["Cl" + "aude", "Chat" + "G" + "PT", "Gem" + "ini", "Open" + "A" + "I",
            "Anth" + "ropic", "i" + "OS", "One" + " UI", "And" + "roid",

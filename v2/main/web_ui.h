@@ -3,7 +3,7 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Embedded single-page web UI — FoxClover 2.2.11 (all-in-one SPA).
+ * Embedded single-page web UI — FoxClover 2.2.12 (all-in-one SPA).
  * Served at /, /app and /radio unless a user file (flash web/index.html) overrides.
  * Plain inline HTML/CSS/JS/SVG, no external assets or CDNs, wired only to the
  * real endpoints:
@@ -138,7 +138,7 @@ static const char WEB_UI_HTML[] =
 ".links{grid-template-columns:1fr 1fr}\n"
 "}\n"
 "</style></head><body><div class='wrap'>\n"
-"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.11</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
+"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.12</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
 "<nav><button class='on' data-t='radio'>Radio</button><button data-t='presets'>Presets</button><button data-t='addons'>Add-ons</button><button data-t='files'>Files</button><button data-t='system'>System</button></nav>\n"
 "\n"
 "<section id='tab-radio' class='tab on'><div class='card hero'>\n"
@@ -218,9 +218,12 @@ static const char WEB_UI_HTML[] =
 "<div class='hint' style='margin-top:4px'>Default: admin / 12345678</div>\n"
 "<form method='post' action='/api/webauth'><div class='fieldrow'><input name='u' maxlength='15' placeholder='ID (admin)' required><input name='p' type='password' maxlength='31' placeholder='New password (blank = keep)'><button class='btn pri' type='submit'>Save login</button></div></form>\n"
 "<div class='hint'>Browser login (HTTP Basic). Password blank keeps current.</div></div>\n"
+"<div class='sec' style='margin-top:16px'>EXTERNAL I2S DAC &middot; EXPERIMENTAL</div>\n"
+"<div class='fieldrow'><input type='number' id='i2sB' min='-1' max='48' placeholder='BCLK (-1)'><input type='number' id='i2sL' min='-1' max='48' placeholder='LRC (-1)'><input type='number' id='i2sD' min='-1' max='48' placeholder='DOUT (-1)'><button class='btn pri' onclick='setI2s()'>Save</button></div>\n"
+"<div class='hint' id='i2sHint'>Optional MAX98357A etc. Default -1 = off (no I2S, no DMA). Not verified on stock ATS-Mini hardware.</div></div>\n"
 "\n"
 "<div class='card' id='sec-info'><div class='sec'>INFO</div>\n"
-"<div class='row'><span class='k'>Version</span><span class='v'>2.2.11</span></div>\n"
+"<div class='row'><span class='k'>Version</span><span class='v'>2.2.12</span></div>\n"
 "<div class='row'><span class='k'>Firmware</span><span class='v'>FoxClover</span></div>\n"
 "<div class='row'><span class='k'>Chip</span><span class='v'>ESP32-S3 + SI4732</span></div>\n"
 "<div class='row'><span class='k'>Access point</span><span class='v'>FoxClover</span></div>\n"
@@ -244,7 +247,7 @@ static const char WEB_UI_HTML[] =
 "function showTab(t,noLoad){if(TABS.indexOf(t)<0)t='radio';\n"
 "document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));\n"
 "document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+t));\n"
-"if(!noLoad){if(t==='presets')loadPresets();if(t==='addons')loadAddons();if(t==='files')loadFiles();if(t==='system'){loadWifi();poll();}}}\n"
+"if(!noLoad){if(t==='presets')loadPresets();if(t==='addons')loadAddons();if(t==='files')loadFiles();if(t==='system'){loadWifi();loadI2s();poll();}}}\n"
 "document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{showTab(b.dataset.t);try{history.replaceState(null,'','?tab='+b.dataset.t);}catch(e){}});\n"
 "async function cmd(q,after){try{await fetch('/api/cmd?'+q,{cache:'no-store'});}catch(e){}\n"
 "setTimeout(poll,120);if(after)setTimeout(after,450);}\n"
@@ -296,6 +299,8 @@ static const char WEB_UI_HTML[] =
 "(function(){const u=$('utc');for(let h=-12;h<=14;h++){const o=document.createElement('option');o.value=h*60;o.textContent='UTC'+(h>=0?'+':'-')+String(Math.abs(h)).padStart(2,'0')+':00';u.appendChild(o);}})();\n"
 "function setWebAuth(v){fetch('/api/webauth?on='+(v?1:0),{method:'POST'}).then(()=>poll());}\n"
 "function wifiConnect(ssid,pass){if(!ssid)return;cmd('wifi=sta&ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass||''),loadWifi);}\n"
+"async function loadI2s(){try{const d=await J('/api/settings');if(d.i2s_bclk!==undefined){$('i2sB').value=d.i2s_bclk;$('i2sL').value=d.i2s_lrc;$('i2sD').value=d.i2s_dout;}const h=$('i2sHint');if(h&&d.audio_state)h.textContent='Audio: '+d.audio_state+' - optional MAX98357A etc. Default -1 = off. Not verified on stock ATS-Mini hardware.';}catch(e){}}\n"
+"async function setI2s(){const n=v=>{const x=parseInt(v,10);return isNaN(x)?-1:x;};try{const r=await J('/api/settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'i2s_bclk='+n($('i2sB').value)+'&i2s_lrc='+n($('i2sL').value)+'&i2s_dout='+n($('i2sD').value)});if(!r.ok)alert(r.error||'save failed');}catch(e){alert('save failed');}loadI2s();}\n"
 "async function loadWifi(){try{const d=await J('/api/wifi');put('sWifi',d.state||'-');put('sIp',d.ip||'-');put('sSsid',d.ssid||'-');put('sRssiW',(d.rssi||0)+' dBm');const el=$('nlist');if(d.scanning){el.className='empty';el.textContent='Scanning...';return;}if(!d.networks||!d.networks.length){el.className='empty';el.textContent='No networks yet. Tap Scan.';return;}el.className='';el.innerHTML='';d.networks.forEach(n=>{const row=document.createElement('div');row.className='net';const nm=document.createElement('span');nm.textContent=n.ssid;row.appendChild(nm);const rs=document.createElement('span');rs.className='rssi';rs.textContent=n.rssi+' dBm'+(n.secure?'  lock':'');row.appendChild(rs);const b=document.createElement('button');b.className='btn soft sm';b.textContent='Use';b.onclick=()=>{$('wSsid').value=n.ssid;$('wPass').focus();};row.appendChild(b);el.appendChild(row);});}catch(e){}}\n"
 "function iconOf(n){const s=n.replace(/\\.lua$/i,'').replace(/[^A-Za-z0-9]/g,'');return (s.slice(0,2)||'?').toUpperCase();}\n"
 "function fmtSize(b){return b>=1024?(b/1024).toFixed(1)+' KB':b+' B';}\n"
@@ -348,6 +353,6 @@ static const char WEB_UI_HTML[] =
 "const del=document.createElement('button');del.className='btn dgr sm';del.textContent='Delete';del.onclick=async()=>{if(confirm('Delete '+x.name+'?')){await fetch('/api/files?path='+encodeURIComponent(full),{method:'DELETE'});loadFiles();}};ac.appendChild(del);\n"
 "row.appendChild(ac);el.appendChild(row);});}\n"
 "(function(){let t='radio';let sub='';try{const q=new URLSearchParams(location.search);t=q.get('tab')||'radio';sub=q.get('sub')||'';}catch(e){}\n"
-"showTab(t,true);poll();if(t==='presets')loadPresets();if(t==='addons')loadAddons();if(t==='files')loadFiles();if(t==='system'){loadWifi();if(sub==='wifi'){const w=$('sec-wifi');if(w)w.scrollIntoView();}}})();\n"
+"showTab(t,true);poll();if(t==='presets')loadPresets();if(t==='addons')loadAddons();if(t==='files')loadFiles();if(t==='system'){loadWifi();loadI2s();if(sub==='wifi'){const w=$('sec-wifi');if(w)w.scrollIntoView();}}})();\n"
 "</script></body></html>"
 ;

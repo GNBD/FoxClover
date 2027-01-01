@@ -1,4 +1,4 @@
-# FoxClover 2.2.11 — prebuilt images
+# FoxClover 2.2.12 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,25 +6,73 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,837,920 | `55d16070b36eeefba1a48a9b1690d58c8144406564b6221ba00e019112918949` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,772,384 | `e09f6f906c81f0d1a6aedfe578a760b9c5764c2dc18b8c356746a203e2d82349` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,845,360 | `66feefe2bcbfd79470419ad658aede367153958275815fdacf0b156ca278f6fc` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,779,824 | `69ea06342c6e33f2cd306033f3e195f8907efa28648d86d707d77433ebeb16c6` |
 | `bootloader.bin` | `0x0` | 22,496 | `d9b24c50f102f47c7c85126230551f0f76acec526b6294b691ad3c0f80e09685` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.11` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.11"`). Build number embedded in
-this image: `270101125809` (shown on the splash and About pages). CPU default
-clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 897,632 B
-(`0xDB260`)** — 44,880 B smaller than 2.2.10 (built-in Layout Editor page +
-`ui_layout_fmt.h`). `sdkconfig` unchanged
+App version: `2.2.12` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.12"`). Build number embedded in
+this image: `270101150009` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 890,192 B
+(`0xD9550`)** — 7,440 B smaller than 2.2.11 (add-on /addon web page + optional
+I²S DAC config). `sdkconfig` unchanged
 (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
 bootloader binaries unchanged. `foxclover-merged.bin` is assembled at `0x0`
 from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
 and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.11](https://github.com/GNBD/FoxClover/releases/tag/v2.2.11)
+**GitHub Release:** [FoxClover v2.2.12](https://github.com/GNBD/FoxClover/releases/tag/v2.2.12)
 
-## FoxClover 2.2.11 changes
+## FoxClover 2.2.12 changes
+
+* **`-- @hold` opt-in header + `"long"` input event** — default unchanged: a
+  long press still exits the add-on immediately (100% legacy behaviour). When
+  the header block declares `-- @hold` (same rule as `-- @wifi`), long press no
+  longer sets the exit flag; it only pushes `"long"` into the add-on's input
+  queue (`mr.poll_input()`), and the script must provide its own exit
+  (`mr.exit()` / `return`). New `addons_wants_hold()` helper; documented in
+  `docs/lua-api.md` (with the mandatory manual-exit warning).
+* **Lua add-on `/addon` web page API + sample `fox_websdr.lua`** — new
+  `addon_web.c` (PSRAM buffers, mutex-guarded, caps **64 KiB** HTML / **8 KiB**
+  JSON). `mr.web_html(html)` sets the page served at `GET /addon`
+  (`text/html; charset=utf-8`, `Cache-Control: no-store`), `mr.web_json(tbl_or_str)`
+  sets `GET /addon/data` (`application/json`; tables are serialised, depth 12,
+  cycles refused), `mr.web_url()` returns `http://<ip>/addon` (nil when Wi-Fi
+  is down). Both routes inherit the normal web Basic Auth; with no page the
+  route returns a small dark `No add-on web page active` status page and
+  `/addon/data` returns `{"ok":false,"error":"no add-on json"}`. Buffers are
+  cleared and freed automatically on add-on exit/error (and before the next
+  run). Sample `v2/docs/fox_websdr.lua` (`-- @wifi -- @hold`): phone/PC browser
+  gets a 60 fps canvas RSSI waterfall, live RSSI/SNR, frequency/band/mode
+  controls over `/api/status` + `/api/cmd`, and a `Listen on KiwiSDR ↗` button
+  tuned to the current frequency; the radio screen shows the crisp
+  `http://<ip>/addon` URL + live RSSI/frequency.
+* **Optional external I²S DAC + HTTP MP3 web-radio API — EXPERIMENTAL /
+  UNVERIFIED ON HARDWARE** — OFF by default: `i2s_bclk` / `i2s_lrc` /
+  `i2s_dout` live in NVS (default **-1**); while disabled no I²S peripheral,
+  stream task or DMA RAM exists (zero impact on the stock ATS-Mini, whose
+  audio stays SI4732 analog). Pins are validated by the pure header
+  `audio_i2s_config.h` (ESP32-S3 GPIOs only; rejects duplicates and LCD,
+  SI4732/I²C, encoder, power/amp/mute, battery ADC, USB Serial/JTAG, octal
+  PSRAM, UART0 and boot-strap pins). Configure via `GET/POST /api/settings`
+  or the Web UI Settings card (`EXTERNAL I2S DAC · EXPERIMENTAL`). When valid
+  pins are stored, `mr.audio_play(url)` lazily opens I²S and runs the minimp3
+  HTTP(S) stream task with **`buffer_size_tx = 2048`**; Lua API:
+  `mr.audio_play(url)` → `true` | `false, err`, `mr.audio_stop()`,
+  `mr.audio_vol(0..100)` (alias `mr.audio_volume`), `mr.audio_state()` →
+  `"off" | "idle" | "connecting" | "playing" | "error"` + optional error
+  string, `mr.audio_active()`, `mr.i2s_setup()` (root only). Add-on exit
+  releases I²S back to `"off"`. **Hardware playback has not been verified on
+  a stock ATS-Mini.**
+* **Build stats** — build `270101150009`; `foxclover.bin` 2,779,824 B
+  (+7,440 B vs 2.2.11), merged 2,845,360 B; app0 free 890,192 B (`0xD9550`);
+  `.dram0.bss` 119,320 B (+112 B), `.dram0.data` 24,232 B (+16 B),
+  `.rtc_noinit` 4 B (±0 B); host suite `test_v2212.py` added (hold header
+  apply/legacy harness, addon web buffer cap/clear harness, I²S pin config +
+  state/API checks, `fox_websdr.lua` syntax under lua_host).
+
+## FoxClover 2.2.11 changes (previous)
 
 * **Weather hotfixes from the v2.2.10 device test** — sky gradient cache is
   stored as swap565 words (`wx_swap565()`) before the raw

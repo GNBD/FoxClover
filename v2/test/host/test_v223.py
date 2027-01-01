@@ -646,10 +646,10 @@ def test_lang():
 def test_version_and_prebuilt():
     print("[7] version 2.2.11, sdkconfig unchanged, prebuilt SHA256SUMS")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.11")' in cm and "project(foxclover VERSION 2.2.11)" in cm,
-          "CMake version 2.2.11")
-    check('#define WEB_UI_VERSION "2.2.11"' in read(os.path.join(MAIN, "web.c")),
-          "WEB_UI_VERSION 2.2.11")
+    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+          "CMake version 2.2.12")
+    check('#define WEB_UI_VERSION "2.2.12"' in read(os.path.join(MAIN, "web.c")),
+          "WEB_UI_VERSION 2.2.12")
     cfg_path = os.path.join(V2, "sdkconfig")
     h = hashlib.sha256(open(cfg_path, "rb").read()).hexdigest()
     check(h.startswith("bdfe37a0b83d32ce"), "sdkconfig hash unchanged (bdfe37a0b83d32ce…)")
@@ -675,8 +675,8 @@ def test_version_and_prebuilt():
     d = open(os.path.join(pb, "foxclover.bin"), "rb").read(144)
     ver = d[48:80].split(b"\0")[0].decode()
     proj = d[80:112].split(b"\0")[0].decode()
-    check(ver == "2.2.11" and proj == "foxclover",
-          "prebuilt foxclover.bin app descriptor: 2.2.11 / foxclover")
+    check(ver == "2.2.12" and proj == "foxclover",
+          "prebuilt foxclover.bin app descriptor: 2.2.12 / foxclover")
     merged = open(os.path.join(pb, "foxclover-merged.bin"), "rb").read()
     app = open(os.path.join(pb, "foxclover.bin"), "rb").read()
     check(len(merged) == 0x10000 + len(app) and merged[0x10000:] == app,

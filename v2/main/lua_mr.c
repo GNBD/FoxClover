@@ -47,6 +47,7 @@
 #include "addons.h"
 #include "wifi.h"
 #include "audio_stream.h"
+#include "addon_web.h"
 #include "eibi.h"
 #include "hmi.h"
 #include "solar.h"
@@ -1490,11 +1491,18 @@ static int l_i2s_setup(lua_State *L)
     return 1;
 }
 
+/* 2.2.12: mr.audio_play(url) -> true | false, err (err from the engine). */
 static int l_audio_play(lua_State *L)
 {
     const char *u = luaL_checkstring(L, 1);
-    lua_pushboolean(L, audio_stream_play(u) == ESP_OK);
-    return 1;
+    esp_err_t e = audio_stream_play(u);
+    if (e == ESP_OK) {
+        lua_pushboolean(L, true);
+        return 1;
+    }
+    lua_pushboolean(L, false);
+    lua_pushstring(L, audio_stream_last_error());
+    return 2;
 }
 
 static int l_audio_stop(lua_State *L)
@@ -1504,6 +1512,7 @@ static int l_audio_stop(lua_State *L)
     return 0;
 }
 
+/* mr.audio_vol(pct) / legacy alias mr.audio_volume(pct): software gain 0..100 */
 static int l_audio_volume(lua_State *L)
 {
     audio_stream_set_volume((int)luaL_checkinteger(L, 1));
@@ -1513,6 +1522,300 @@ static int l_audio_volume(lua_State *L)
 static int l_audio_active(lua_State *L)
 {
     lua_pushboolean(L, audio_stream_active());
+    return 1;
+}
+
+/* 2.2.12: mr.audio_state() -> state[, err].
+   "off" | "idle" | "connecting" | "playing" | "error", plus the last
+   error string when there is one (otherwise nil). */
+static int l_audio_state(lua_State *L)
+{
+    lua_pushstring(L, audio_stream_state_name());
+    const char *e = audio_stream_last_error();
+    if (e && e[0]) {
+        lua_pushstring(L, e);
+    } else {
+        lua_pushnil(L);
+    }
+    return 2;
+}
+
+/* ---------------------------------------- 2.2.12: 애드온 /addon 웹 페이지 */
+/* mr.web_html(html | nil) -> true | false, err.  Empty/nil clears it.
+   Cap ADDON_WEB_HTML_MAX (64 KiB). Served at GET /addon. */
+static int l_web_html(lua_State *L)
+{
+    if (lua_isnoneornil(L, 1)) {
+        addon_web_set_html(NULL, 0);
+        lua_pushboolean(L, true);
+        return 1;
+    }
+    size_t len = 0;
+    const char *s = luaL_checklstring(L, 1, &len);
+    if (len == 0) {
+        addon_web_set_html(NULL, 0);
+        lua_pushboolean(L, true);
+        return 1;
+    }
+    if (len > ADDON_WEB_HTML_MAX) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, "html too large (max 65536)");
+        return 2;
+    }
+    if (!addon_web_set_html(s, len)) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, "out of memory");
+        return 2;
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+/* Tiny JSON writer for mr.web_json(tbl). Bounded by the 8 KiB buffer. */
+typedef struct {
+    char  *buf;
+    size_t len;
+    size_t cap;
+    bool   overflow;
+    bool   cyclic;
+    int    depth;
+    const void *seen[12];
+} jenc_t;
+
+static void je_raw(jenc_t *e, const char *s, size_t n)
+{
+    if (e->overflow) {
+        return;
+    }
+    if (n > e->cap - e->len) {
+        e->overflow = true;
+        return;
+    }
+    memcpy(e->buf + e->len, s, n);
+    e->len += n;
+}
+
+static void je_str(jenc_t *e, const char *s, size_t n)
+{
+    je_raw(e, "\"", 1);
+    for (size_t i = 0; i < n && !e->overflow; ++i) {
+        unsigned char c = (unsigned char)s[i];
+        if (c == '"' || c == '\\') {
+            char b[2];
+            b[0] = '\\';
+            b[1] = (char)c;
+            je_raw(e, b, 2);
+        } else if (c == '\n') {
+            je_raw(e, "\\n", 2);
+        } else if (c == '\r') {
+            je_raw(e, "\\r", 2);
+        } else if (c == '\t') {
+            je_raw(e, "\\t", 2);
+        } else if (c < 0x20) {
+            char b[8];
+            int k = snprintf(b, sizeof(b), "\\u%04x", (unsigned)c);
+            je_raw(e, b, (size_t)k);
+        } else {
+            je_raw(e, (const char *)&c, 1);
+        }
+    }
+    je_raw(e, "\"", 1);
+}
+
+static void je_val(jenc_t *e, lua_State *L, int idx);
+
+static void je_table(jenc_t *e, lua_State *L, int idx)
+{
+    idx = lua_absindex(L, idx);
+    const void *ptr = lua_topointer(L, idx);
+    if (e->depth >= 12) {
+        e->cyclic = true;
+        return;
+    }
+    for (int i = 0; i < e->depth; ++i) {
+        if (e->seen[i] == ptr) {
+            e->cyclic = true;
+            return;
+        }
+    }
+    e->seen[e->depth++] = ptr;
+
+    lua_Integer n = (lua_Integer)lua_rawlen(L, idx);
+    bool arr = n > 0;
+    if (arr) {
+        bool all_int = true;
+        lua_pushnil(L);
+        while (lua_next(L, idx) != 0) {
+            if (lua_type(L, -2) != LUA_TNUMBER || !lua_isinteger(L, -2)) {
+                all_int = false;
+            } else {
+                lua_Integer k = lua_tointeger(L, -2);
+                if (k < 1 || k > n) {
+                    all_int = false;
+                }
+            }
+            lua_pop(L, 1);
+        }
+        arr = all_int;
+    }
+    if (arr) {
+        je_raw(e, "[", 1);
+        for (lua_Integer k = 1; k <= n && !e->overflow; ++k) {
+            if (k > 1) {
+                je_raw(e, ",", 1);
+            }
+            lua_rawgeti(L, idx, (int)k);
+            je_val(e, L, -1);
+            lua_pop(L, 1);
+        }
+        je_raw(e, "]", 1);
+    } else {
+        je_raw(e, "{", 1);
+        bool first = true;
+        lua_pushnil(L);
+        while (!e->overflow && !e->cyclic && lua_next(L, idx) != 0) {
+            if (!first) {
+                je_raw(e, ",", 1);
+            }
+            first = false;
+            if (lua_type(L, -2) == LUA_TSTRING) {
+                size_t kl = 0;
+                const char *ks = lua_tolstring(L, -2, &kl);
+                je_str(e, ks, kl);
+            } else if (lua_isinteger(L, -2)) {
+                char kb[24];
+                int kn = snprintf(kb, sizeof(kb), "\"%ld\"",
+                                  (long)lua_tointeger(L, -2));
+                je_raw(e, kb, (size_t)kn);
+            } else {
+                je_raw(e, "\"?\"", 3);
+            }
+            je_raw(e, ":", 1);
+            je_val(e, L, -1);
+            lua_pop(L, 1);
+        }
+        je_raw(e, "}", 1);
+    }
+    e->depth--;
+}
+
+static void je_val(jenc_t *e, lua_State *L, int idx)
+{
+    idx = lua_absindex(L, idx);
+    switch (lua_type(L, idx)) {
+    case LUA_TNIL:
+        je_raw(e, "null", 4);
+        break;
+    case LUA_TBOOLEAN:
+        if (lua_toboolean(L, idx)) {
+            je_raw(e, "true", 4);
+        } else {
+            je_raw(e, "false", 5);
+        }
+        break;
+    case LUA_TNUMBER:
+        if (lua_isinteger(L, idx)) {
+            char b[24];
+            int k = snprintf(b, sizeof(b), "%ld", (long)lua_tointeger(L, idx));
+            je_raw(e, b, (size_t)k);
+        } else {
+            char b[40];
+            int k = snprintf(b, sizeof(b), "%.7g", (double)lua_tonumber(L, idx));
+            je_raw(e, b, (size_t)k);
+        }
+        break;
+    case LUA_TSTRING: {
+        size_t l = 0;
+        const char *s = lua_tolstring(L, idx, &l);
+        je_str(e, s, l);
+        break;
+    }
+    case LUA_TTABLE:
+        je_table(e, L, idx);
+        break;
+    default:
+        je_raw(e, "null", 4);
+        break;
+    }
+}
+
+/* mr.web_json(tbl_or_str | nil) -> true | false, err.  Empty/nil clears it.
+   Cap ADDON_WEB_JSON_MAX (8 KiB). Served at GET /addon/data. */
+static int l_web_json(lua_State *L)
+{
+    if (lua_isnoneornil(L, 1)) {
+        addon_web_set_json(NULL, 0);
+        lua_pushboolean(L, true);
+        return 1;
+    }
+    int type = lua_type(L, 1);
+    if (type == LUA_TSTRING) {
+        size_t len = 0;
+        const char *s = lua_tolstring(L, 1, &len);
+        if (len == 0) {
+            addon_web_set_json(NULL, 0);
+            lua_pushboolean(L, true);
+            return 1;
+        }
+        if (len > ADDON_WEB_JSON_MAX) {
+            lua_pushboolean(L, false);
+            lua_pushstring(L, "json too large (max 8192)");
+            return 2;
+        }
+        if (!addon_web_set_json(s, len)) {
+            lua_pushboolean(L, false);
+            lua_pushstring(L, "out of memory");
+            return 2;
+        }
+        lua_pushboolean(L, true);
+        return 1;
+    }
+    if (type != LUA_TTABLE) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, "expected table or string");
+        return 2;
+    }
+    char *tmp = heap_caps_malloc(ADDON_WEB_JSON_MAX + 1,
+                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!tmp) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, "out of memory");
+        return 2;
+    }
+    jenc_t e;
+    memset(&e, 0, sizeof(e));
+    e.buf = tmp;
+    e.cap = ADDON_WEB_JSON_MAX;
+    je_val(&e, L, 1);
+    const char *why = NULL;
+    if (e.cyclic) {
+        why = "json: cyclic or too deep table";
+    } else if (e.overflow) {
+        why = "json too large (max 8192)";
+    } else if (!addon_web_set_json(tmp, e.len)) {
+        why = "out of memory";
+    }
+    heap_caps_free(tmp);
+    if (why) {
+        lua_pushboolean(L, false);
+        lua_pushstring(L, why);
+        return 2;
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+/* mr.web_url() -> "http://<ip>/addon" | nil when Wi-Fi is down. */
+static int l_web_url(lua_State *L)
+{
+    const char *ip = wifi_ip_str();
+    if (!ip || !ip[0]) {
+        lua_pushnil(L);
+        return 1;
+    }
+    char url[48];
+    snprintf(url, sizeof(url), "http://%s/addon", ip);
+    lua_pushstring(L, url);
     return 1;
 }
 
@@ -2630,8 +2933,11 @@ static const luaL_Reg s_radio_funcs[] = {
     {"millis", l_millis}, {"sleep", l_sleep}, {"exit", l_exit},
     {"log", l_log},
     {"i2s_setup", l_i2s_setup}, {"audio_play", l_audio_play},
-    {"audio_stop", l_audio_stop}, {"audio_volume", l_audio_volume},
-    {"audio_active", l_audio_active},
+    {"audio_stop", l_audio_stop}, {"audio_vol", l_audio_volume},
+    {"audio_volume", l_audio_volume},
+    {"audio_active", l_audio_active}, {"audio_state", l_audio_state},
+    {"web_html", l_web_html}, {"web_json", l_web_json},
+    {"web_url", l_web_url},
     {"wifi_status", l_wifi_status}, {"http_get", l_http_get},
     {"http_post", l_http_post},
     {"wifi_on", l_wifi_on}, {"wifi_off", l_wifi_off},

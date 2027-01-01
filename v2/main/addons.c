@@ -40,6 +40,7 @@
 #include "addons.h"
 #include "ui_queue.h"
 #include "audio_stream.h"
+#include "addon_web.h"
 #include "ble.h"
 #include "wifi.h"
 
@@ -71,6 +72,11 @@ static bool s_unknown;
 static bool s_root;
 static volatile bool s_app_active;
 static volatile bool s_app_exit;
+/* FoxClover 2.2.12: -- @hold opt-in. False (default) = a long press exits the
+   add-on immediately (100% legacy behaviour). True = the long press no longer
+   exits; "long" is only pushed to the add-on's mr.poll_input() queue, and
+   the script must provide its own exit (mr.exit() / return). */
+static volatile bool s_app_hold;
 static volatile bool s_app_done;
 static volatile bool s_app_error;
 /* FoxClover 2.2.5: error text up to 160 B in a lazily allocated PSRAM block
@@ -2685,7 +2691,9 @@ bool addons_capture_input(void)
 void addons_input(int code)
 {
     s_last_input_ms = now_ms();
-    if (code == ADDON_IN_LONG) {
+    /* -- @hold (2.2.12): opt-in scripts receive "long" instead of exiting.
+       Default (header omitted) keeps the legacy immediate exit. */
+    if (code == ADDON_IN_LONG && !s_app_hold) {
         s_app_exit = true;
     }
     input_push(code);
@@ -2810,6 +2818,51 @@ bool addons_wants_wifi(const char *path)
     }
     heap_caps_free(buf);
     return wifi;
+}
+
+/* 파일 맨 위 주석 블록에서 -- @hold 를 찾는다 (2.2.12). -- @wifi 와 같은 규칙:
+   파일 맨 위 주석 블록 안에서 줄 맨 앞에 있어야 인식된다. */
+static bool header_wants_hold(const char *src, size_t len)
+{
+    size_t i = 0;
+    while (i < len) {
+        size_t j = i;
+        while (j < len && src[j] != '\n') {
+            ++j;
+        }
+        size_t n = j - i;
+        if (n >= 6 && strncmp(src + i, "-- @hold", 8) == 0) {
+            return true;
+        }
+        /* 헤더는 맨 위 주석 블록만: 첫 코드 줄에서 멈춘다 */
+        if (n > 0 && !(src[i] == '-' && i + 1 < len && src[i + 1] == '-') &&
+            src[i] != '\r' && src[i] != ' ' && src[i] != '\t') {
+            break;
+        }
+        if (j >= len) {
+            break;
+        }
+        i = j + 1;
+    }
+    return false;
+}
+
+bool addons_wants_hold(const char *path)
+{
+    if (!path) {
+        return false;
+    }
+    char *buf = heap_caps_malloc(1024, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        return false;
+    }
+    size_t len = 0;
+    bool hold = false;
+    if (flashfs_read_file(path, buf, 1024, &len)) {
+        hold = header_wants_hold(buf, len);
+    }
+    heap_caps_free(buf);
+    return hold;
 }
 
 /* 펌웨어에 들어 있는 예제인지( .trust CRC 목록 ) 검사. */
@@ -2997,6 +3050,8 @@ done:
         heap_caps_free(src);
     }
     audio_stream_release();   /* 애드온이 연 웹 라디오/I2S 도 함께 끈다 */
+    addon_web_clear();        /* 2.2.12: /addon · /addon/data 페이지 해제 */
+    s_app_hold = false;
     heap_caps_free(job);
     s_app_done = true;
     s_app_active = false;
@@ -3044,6 +3099,7 @@ bool addons_run_path(const char *path)
     }
     uint32_t crc = flashfs_crc(buf, len);
     bool wifi = header_wants_wifi(buf, len);
+    bool hold = header_wants_hold(buf, len);
 
     if (!trust_has(path, crc) && !s_unknown) {
         heap_caps_free(buf);
@@ -3066,11 +3122,13 @@ bool addons_run_path(const char *path)
     s_app_exit = false;
     s_app_done = false;
     s_app_error = false;
+    s_app_hold = hold;  /* 2.2.12: -- @hold keeps long press as an input event */
+    addon_web_clear();  /* 2.2.12: never serve a stale page from a prior add-on */
     input_reset();      /* 실행 전에 눌린 클릭/릴리즈가 애드온 안에서 발동하지 않게 */
     addons_loading_screen("ADD-ON LOADING...");
     addons_enter_exclusive(wifi);
-    ESP_LOGI(TAG, "enter add-on %s (wifi %d, heap %u, psram %u)", path,
-             (int)wifi, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+    ESP_LOGI(TAG, "enter add-on %s (wifi %d, hold %d, heap %u, psram %u)", path,
+             (int)wifi, (int)hold, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 
     /* 2.2.2: wait for the previous addon_app task's stack/TCB to be reclaimed
@@ -3125,6 +3183,8 @@ bool addons_run_path(const char *path)
     if (rc != pdPASS) {
         s_app_active = false;
         s_task_live = false;
+        s_app_hold = false;
+        addon_web_clear();
         heap_caps_free(job->src);
         heap_caps_free(job);
         addons_restore_system();
@@ -3532,6 +3592,7 @@ void addons_init(void)
     if (!s_q_lock) {
         s_q_lock = xSemaphoreCreateMutex();
     }
+    addon_web_init();   /* 2.2.12: /addon page buffer mutex */
     pref_load();
     if (!flashfs_ready()) {
         return;

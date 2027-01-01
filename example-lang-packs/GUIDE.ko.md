@@ -1,5 +1,7 @@
 # FoxClover 언어팩 가이드 (v2.2.2)
 
+한국어 · [English](GUIDE.md)
+
 FoxClover 2.2.2 는 **내장 언어 5개국** — English(`en`), 한국어(`ko`),
 Русский(`ru`), Deutsch(`de`), Português(`pt`) — 을 품고 있고,
 **`/flash/lang/<코드>.lua`** 에 데이터 전용 Lua 팩을 넣어 더 추가할 수 있습니다.
@@ -95,7 +97,7 @@ AA 글꼴에 없어 빈 네모로 나옵니다.
 
 ## 참고
 
-- API·애드온 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
+- API·애드온 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md) (English: [`v2/docs/lua-api.en.md`](../v2/docs/lua-api.en.md))
 - 내장 표 소스: `v2/main/lang.c` (`KR[]`, `RU[]`, `DE[]`, `PT[]`)
 - 내장 팩 이름·국기: `v2/main/lang.c` 의 `scan_packs()`
 - 국기 렌더러: `v2/main/ui/ui_flags.h`, `v2/main/ui/ui_lang.c`

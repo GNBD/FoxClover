@@ -2,7 +2,7 @@
 
 A small collection of ready-to-run Lua add-ons for FoxClover.
 
-> **Beta.** Add-ons are execution-only Lua apps that run in FoxClover's sandbox: the radio keeps playing in the background while an add-on owns the screen, the script file is capped at 128 KiB in 2.2.2 (64 KiB in 2.2.1), and a failing add-on returns to the radio with a visible reason instead of rebooting. **FoxClover v2.2.2 or newer** is recommended for the full set of live APIs (`mr.read_rsq()`, `mr.get_eibi()`, `mr.get_time()`). API reference: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md).
+> **Beta.** Add-ons are execution-only Lua apps that run in FoxClover's sandbox: the radio keeps playing in the background while an add-on owns the screen, the script file is capped at 512 KiB in 2.2.10 and later (128 KiB in 2.2.2–2.2.9, 64 KiB in 2.2.1), and a failing add-on returns to the radio with a visible reason instead of rebooting. **FoxClover v2.2.2 or newer** is recommended for the full set of live APIs (`mr.read_rsq()`, `mr.get_eibi()`, `mr.get_time()`). API reference: [`v2/docs/lua-api.en.md`](../v2/docs/lua-api.en.md) ([한국어](../v2/docs/lua-api.md)).
 >
 > **Writing your own add-on?** Read the [Add-on Development Guide — rules & real pitfalls](GUIDE.md) ([한국어](GUIDE.ko.md)): the 512-command display queue limit (192 in 2.2.1), the 3 font sizes and `mr.text(..., bg)`, `mr.http_get()` caps, `mr.set_band()`/`mr.set_mode()` errors, RSQ timing and mute restore, memory limits, and hardware boundaries.
 

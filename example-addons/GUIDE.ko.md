@@ -98,7 +98,7 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 - HTTP 클라이언트의 `timeout_ms`는 **10,000 ms(10초)**로 — **2.2.2** 기준이며 2.2.1에서는 8,000 ms였습니다. 전체 전송 시간이 아니라 데이터가 끊긴 뒤 기다리는 시간(비활동 타임아웃)입니다. 10초 동안 응답이 없으면 짧은 사유와 함께 실패합니다. 리다이렉트(301/302/303/307/308)는 최대 3회 따라갑니다.
 - **2.2.10 `mr.http_post(url, body[, content_type])`:** POST 요청으로 `본문, 상태, 사유`를 돌려줍니다(성공이면 사유 `nil`). 응답 본문은 최대 4 KiB, `content_type` 기본 `"application/json"`, `body` 상한 **8 KiB**(넘으면 `nil, 0, "body too large (max 8192)"`), 타임아웃 10초, 리다이렉트 최대 3회(307/308은 POST 유지, 301/302/303은 GET 전환), 종료 요청 시 즉시 중단(`E_EXIT`)입니다.
 - 네트워크를 쓰려면 Wi-Fi가 필요합니다. 파일 맨 위에 `-- @wifi`를 두거나 `mr.wifi_on()`을 부르세요. 애드온 모드에서는 Wi-Fi가 기본으로 꺼져 있고, 꺼져 있으면 `http_get`은 `nil, "Wi-Fi is off"`를 돌려줍니다.
-- `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다. `mr.fs_read()`는 2.2.2에서 최대 **128 KiB**(2.2.1은 64 KiB)를 돌려줍니다.
+- `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다. `mr.fs_read()`는 2.2.10부터 최대 **512 KiB**(2.2.2~2.2.9는 128 KiB, 2.2.1은 64 KiB)를 돌려줍니다.
 - **2.2.5 애드온별 저장소:** `/flash` 읽기 전용은 그대로지만, Root 없이도 자기만의 작은 키/값 저장소를 쓸 수 있습니다 — `mr.store_get(key[, default])` / `mr.store_set(key, val)`(값이 `nil` 이면 키 삭제). 파일은 `/flash/addons/.data/<파일명>.kv` 하나이고 다른 애드온·다른 경로에는 닿지 않습니다. 한도는 애드온당 **4096 B**, 키 32 B(`[A-Za-z0-9_.-]`), 값 256 B. 문자열·숫자·불리언을 지원하고, 실행 중에는 PSRAM 에만 들고 있다가 **애드온이 끝날 때 바뀐 경우에만 한 번** 플래시에 씁니다.
 
 ## 4. `mr.set_band(i)`는 오류를 내고, 모드는 문자열 이름을 쓰세요

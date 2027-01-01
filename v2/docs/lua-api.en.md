@@ -64,7 +64,7 @@ end
 5. **Settings ▸ Add-ons ▸ Get Add-ons** (2.2.3) — fetches the list from the official catalog in the FoxClover repository (`example-addons/index.json`) and installs an entry when you press it. Only native C does the download (Lua stays read-only on `/flash`).
    - The only allowed addresses are `index.json` and verified `<file>.lua` under `https://raw.githubusercontent.com/GNBD/FoxClover/main/example-addons/`. Redirects are followed only while they stay inside the same path.
    - TLS is verified with the ESP-IDF certificate bundle (`esp_crt_bundle_attach`).
-   - Size caps: catalog 32 KiB, script 128 KiB (`ADDON_SCRIPT_MAX`).
+   - Size caps: catalog 32 KiB, script 512 KiB (`ADDON_SCRIPT_MAX`).
    - The `sha256` in `index.json` is checked with mbedTLS SHA-256; a mismatch is discarded.
    - Only on a match is it installed to `/flash/addons/<file>` through a temporary file → rename, and its CRC registered in `.trust`. **It never auto-runs right after download.**
    - If it is already present it is shown as `Installed` and can be downloaded again. If Wi-Fi is off, it raises STA to a saved AP (or the selected SSID) and tries; while you stay on the Get Add-ons screen Wi-Fi stays up so refreshing the list and installing several items does not toggle it every time. On leaving the screen it turns back off as before. If there is no Wi-Fi network to connect to, it shows a `Wi-Fi is off` notice. All buffers are allocated in PSRAM and freed on the success, HTTP error, size over cap, SHA mismatch, out of memory and cancel paths.
@@ -316,7 +316,7 @@ Paths are relative to `/flash` (`"addons/x.lua"`) or absolute under `/flash/...`
 | Function | Description |
 |---|---|
 | `mr.fs_list([dir])` | `{{name=, size=, dir=, lua=}, ...}` (default `addons`) |
-| `mr.fs_read(path)` | string (up to 128 KiB), `nil, "read failed"` on failure |
+| `mr.fs_read(path)` | string (up to 512 KiB), `nil, "read failed"` on failure |
 | `mr.fs_size(path)` | bytes, −1 if absent |
 | `mr.fs_write(path, data[, append])` | always `nil, "read-only add-on"` |
 | `mr.fs_append(path, data)` | same as above |
@@ -658,7 +658,7 @@ through this API.
 | `POST /api/files/copy?src=/flash/a.txt&dst=/flash/sub` | copy into a folder |
 | `POST /api/files/move?src=/flash/a.txt&dst=/flash/sub` | move/rename into a folder |
 | `GET /api/addons` | the `.lua` list in `/flash/addons` (`file`, `name`, `trusted`) |
-| `POST /api/addons/upload?name=x.lua` | add-on upload (up to 128 KiB) |
+| `POST /api/addons/upload?name=x.lua` | add-on upload (up to 512 KiB) |
 | `POST /api/addons/run?file=x.lua` | run (only enqueues a request to the main loop and answers at once) |
 | `POST /api/addons/delete?file=x.lua` | delete |
 

@@ -1,18 +1,20 @@
-# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.5)
+# FoxClover 애드온 개발 가이드 — 규칙과 실제 함정 (v2.2.12)
 
-**FoxClover v2.2.5**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/adc_theory.h`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다.
+**FoxClover v2.2.12**에서 안정적으로 동작하는 Lua 애드온을 위한 실전 규칙입니다. 아래 수치는 모두 현재 펌웨어 소스(`v2/components/display/display.cpp`, `v2/main/lua_mr.c`, `v2/main/addons.c`, `v2/main/addon_web.c`, `v2/main/main.c`, `v2/main/adc_theory.h`)와 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에서 확인했습니다. (English: [`v2/docs/lua-api.en.md`](../v2/docs/lua-api.en.md))
 
-## 1. 화면 명령 큐: 2.2.5는 2048개 / 16,384자 (2.2.2는 512개 / 8,192자, 2.2.1은 192개) — 한 번에 모아 그리고 전체 재그리기는 피하세요
+## 1. 화면 명령 큐: 2.2.5~2.2.12는 2048개 / 16,384자 (2.2.2는 512개 / 8,192자, 2.2.1은 192개) — 한 번에 모아 그리고 전체 재그리기는 피하세요
 
 애드온 태스크는 화면을 직접 소유하지 않습니다. `mr.clear`, `mr.rect`, `mr.text`, `mr.line`, `mr.circle`, `mr.fill_circle`, `mr.pixel`, `mr.scroll_rect`, `mr.flush` 같은 모든 그리기 호출은 화면 명령 큐(`v2/components/display/display.cpp`)에 쌓이고, UI 태스크가 따로 꺼내 그립니다.
 
-- **FoxClover 2.2.5:** `DISPLAY_CMD_MAX = 2048` 명령, `DISPLAY_TEXT_MAX = 16,384` 글자 바이트 — 둘 다 PSRAM (내부 RAM 0 B).
+- **FoxClover 2.2.12 (2.2.5와 동일):** `DISPLAY_CMD_MAX = 2048` 명령, `DISPLAY_TEXT_MAX = 16,384` 글자 바이트 — 둘 다 PSRAM (내부 RAM 0 B).
 - **FoxClover 2.2.2:** `DISPLAY_CMD_MAX = 512` 명령, `DISPLAY_TEXT_MAX = 8,192` 글자 바이트.
 - **FoxClover 2.2.1:** `DISPLAY_CMD_MAX = 192` 명령, `DISPLAY_TEXT_MAX = 3072` 글자 바이트.
 
 한 번에 큐 크기를 넘게 쌓이면 초과분은 **아무 안내 없이 버려집니다**(`s_cmd_dropped++`). 화면에는 점선처럼 끊긴 선, 사라진 글자, 덜 그려진 프레임, 느려짐으로 나타납니다.
 
 **2.2.5 진단 도구:** `mr.disp_dropped()` 가 지금까지 버려진 그리기 요청 수를 돌려줍니다. 워터폴·스펙트럼처럼 자주 그리는 애드온은 이 값이 늘면 프레임 간격을 늘리거나 다시 그리는 칸을 줄이세요. 그리고 `mr.flush(true)`(동기 flush)는 이 호출 전에 쌓인 명령이 실제로 패널까지 나갈 때까지 최대 **150 ms** 기다린 뒤 `true`(끝까지 전송) / `false`(시간 초과 또는 종료 요청)를 돌려줍니다 — 화면을 바꾼 직후 바로 다음 화면을 그리기 전에 유용합니다. 인자 없는 `mr.flush()` 는 지금까지처럼 즉시 반환하는 비동기입니다.
+
+**2.2.10 애드온 페이싱 — 30 fps 상한:** 애드온이 화면을 소유한 동안 라디오 메인 루프는 짧은 슬롯(4 ms 이하)으로 깨어나되 반복 주기를 **30 fps(33 ms)** 로 일정하게 묶습니다. 그래서 33 ms보다 빠르게 그려도 화면에 더 빨리 나오지 않고 배터리·발열·명령 큐만 소모합니다. 그리기 루프는 `mr.sleep(33)` 안팎으로 맞추세요.
 
 **서드파티 애드온 실기 테스트에서 나온 세 가지 규칙:**
 
@@ -94,6 +96,7 @@ mr.text(14, 36, "READY", TEXT, 15, CARD)
 - `mr.http_get(url[, max])`는 `본문, 상태, 사유`를 돌려줍니다.
 - `max`는 본문 상한으로 **기본 4,096바이트**, 64~**65,536바이트(64 KiB)**로 잘립니다 — **2.2.2** 기준이며 2.2.1에서는 16,384바이트였습니다. 응답 버퍼는 호출할 때만 PSRAM에 잡았다가 돌려줍니다. 64 KB가 넘는 응답은 잘리므로 큰 JSON은 한 덩어리로 파싱되지 않습니다. 필요한 만큼만 요청하거나(`mr.http_get(url, 512)`) 본문이 작은 API를 고르세요.
 - HTTP 클라이언트의 `timeout_ms`는 **10,000 ms(10초)**로 — **2.2.2** 기준이며 2.2.1에서는 8,000 ms였습니다. 전체 전송 시간이 아니라 데이터가 끊긴 뒤 기다리는 시간(비활동 타임아웃)입니다. 10초 동안 응답이 없으면 짧은 사유와 함께 실패합니다. 리다이렉트(301/302/303/307/308)는 최대 3회 따라갑니다.
+- **2.2.10 `mr.http_post(url, body[, content_type])`:** POST 요청으로 `본문, 상태, 사유`를 돌려줍니다(성공이면 사유 `nil`). 응답 본문은 최대 4 KiB, `content_type` 기본 `"application/json"`, `body` 상한 **8 KiB**(넘으면 `nil, 0, "body too large (max 8192)"`), 타임아웃 10초, 리다이렉트 최대 3회(307/308은 POST 유지, 301/302/303은 GET 전환), 종료 요청 시 즉시 중단(`E_EXIT`)입니다.
 - 네트워크를 쓰려면 Wi-Fi가 필요합니다. 파일 맨 위에 `-- @wifi`를 두거나 `mr.wifi_on()`을 부르세요. 애드온 모드에서는 Wi-Fi가 기본으로 꺼져 있고, 꺼져 있으면 `http_get`은 `nil, "Wi-Fi is off"`를 돌려줍니다.
 - `/flash`는 Lua에서 **읽기 전용**입니다. `mr.fs_write`, `mr.fs_append`, `mr.fs_remove`, `mr.fs_mkdir`은 항상 `nil, "read-only add-on"`을 돌려줍니다. 애드온은 CSV나 설정 파일을 저장할 수 없으니 실행 중 상태는 RAM에만 두세요. 파일은 웹 UI **Files** 탭이나 `/api/files`로 올립니다. `mr.fs_read()`는 2.2.2에서 최대 **128 KiB**(2.2.1은 64 KiB)를 돌려줍니다.
 - **2.2.5 애드온별 저장소:** `/flash` 읽기 전용은 그대로지만, Root 없이도 자기만의 작은 키/값 저장소를 쓸 수 있습니다 — `mr.store_get(key[, default])` / `mr.store_set(key, val)`(값이 `nil` 이면 키 삭제). 파일은 `/flash/addons/.data/<파일명>.kv` 하나이고 다른 애드온·다른 경로에는 닿지 않습니다. 한도는 애드온당 **4096 B**, 키 32 B(`[A-Za-z0-9_.-]`), 값 256 B. 문자열·숫자·불리언을 지원하고, 실행 중에는 PSRAM 에만 들고 있다가 **애드온이 끝날 때 바뀐 경우에만 한 번** 플래시에 씁니다.
@@ -133,19 +136,19 @@ if r.valid then draw_bar(r.rssi, r.snr) end
 
 ## 6. 메모리 단편화: `LOW MEM: task`
 
-- Lua 힙(PSRAM, 2.2.2 상한 **1 MiB** — 2.2.1은 512 KiB, `LUA_MEM_LIMIT`)과 스크립트 버퍼(PSRAM, 2.2.2 최대 **128 KiB** — 2.2.1은 64 KiB, `ADDON_SCRIPT_MAX`)는 여유가 있지만, 병목은 애드온 FreeRTOS 태스크 스택입니다. 이 스택은 **내부 RAM**에서 잡아야 합니다. `addons.c`는 **16 KB → 12 KB → 10 KB** 순서로 시도하고, 모두 실패하면 `LOW MEM: task (16K need, free N, blk M)`를 띄우고 실행하지 않습니다.
+- Lua 힙(PSRAM, **2.2.10~2.2.12 상한 2 MiB** — 2.2.5는 1 MiB, 2.2.1은 512 KiB, `LUA_MEM_LIMIT`)과 스크립트 버퍼(PSRAM, **2.2.10~2.2.12 최대 512 KiB**, 실행할 때 실제 파일 크기 + 1 B만 할당 — 2.2.5는 128 KiB, 2.2.1은 64 KiB, `ADDON_SCRIPT_MAX`)는 여유가 있지만, 병목은 애드온 FreeRTOS 태스크 스택입니다. 이 스택은 **내부 RAM**에서 잡아야 합니다. `addons.c`는 **16 KB → 12 KB → 10 KB** 순서로 시도하고, 모두 실패하면 `LOW MEM: task (16K need, free N, blk M)`를 띄우고 실행하지 않습니다.
 - 2.2.2의 `addons_run_path()`는 이전 `addon_app` 태스크가 실제로 회수(`vTaskDelete` → idle 태스크)되고 내부 RAM 가장 큰 빈 블록이 **16 KB**에 이를 때까지 최대 **400 ms** 기다린 뒤 다음 태스크를 만듭니다. 그래도 부족하면 스택 사다리를 타고, 실패 안내에 실제 free·가장 큰 블록 바이트를 표시합니다.
 - 내부 RAM은 여전히 비동기로 돌아옵니다. 스크립트가 작아도 애드온을 연달아 빠르게 실행하거나 Wi-Fi/BLE를 내린 직후에 바로 실행하면 이 오류가 날 수 있습니다. 실행 사이에 잠깐 쉬세요(펌웨어도 Wi-Fi/BLE를 내린 뒤 50 ms 쉽니다).
-- 스크립트는 작게 유지하고(128 KiB보다 넉넉히 작게), 그리기 루프 안에서는 메모리를 새로 만들지 마세요. 표는 한 번 만들어 재사용하고, 문자열 연결이 많은 반복은 피하세요. 한 번 실행에 **8,000,000 명령** 예산이 있으며, 넘으면 `E_BUDGET`으로 끝납니다.
+- 스크립트는 작게 유지하고(2.2.10부터 상한 512 KiB, 2.2.5는 128 KiB — 상한 근처까지 채우지 말 것), 그리기 루프 안에서는 메모리를 새로 만들지 마세요. 표는 한 번 만들어 재사용하고, 문자열 연결이 많은 반복은 피하세요. 한 번 실행에 **8,000,000 명령** 예산이 있으며, 넘으면 `E_BUDGET`으로 끝납니다.
 
 ## 7. 하드웨어 한계와 공개 배포 규칙
 
-- **Lua에서는 오디오를 읽을 수 없습니다.** 기본 보드에서 SI4732의 오디오 출력은 앰프로 바로 가고 ESP32-S3의 ADC 입력에 연결돼 있지 않아, 애드온이 오디오를 샘플링할 수 없습니다. Lua로 오디오 FFT나 디지털 모드 디코더를 만들 수 없으며, 스펙트럼·워터폴·VU 도구는 오디오가 아니라 RF 값(`mr.read_rsq()`의 RSSI/SNR)으로 그립니다.
+- **Lua에서는 오디오를 읽을 수 없습니다.** 기본 보드에서 SI4732의 오디오 출력은 앰프로 바로 가고 ESP32-S3의 ADC 입력에 연결돼 있지 않아, 애드온이 오디오를 샘플링할 수 없습니다. Lua로 오디오 FFT나 디지털 모드 디코더를 만들 수 없으며, 스펙트럼·워터폴·VU 도구는 오디오가 아니라 RF 값(`mr.read_rsq()`의 RSSI/SNR)으로 그립니다. 반대로 외부 I²S DAC(MAX98357A 등)으로의 HTTP MP3 **재생**은 2.2.12부터 실험적으로 열려 있습니다(12.3, 기본 OFF · 하드웨어 미검증).
 - **GPIO (Root 전용).** 쓸 수 있는 핀은 11, 12, 13, 14, 22, 23, 24, 25입니다.
 - **ADC2 테스트 샘플러 (Root 전용, EXPERIMENTAL / UNVERIFIED — 이론·호스트 테스트만).** 2.2.2의 `mr.adc_sample(pin[, count, rate_hz])`는 GPIO 11~14(`GPIO11 = ADC2_CH0`)에서 12비트 ADC2 원시값을 읽습니다. `count` 16~1024, `rate_hz` 100~20000(자동 클램프, 최대 약 1초). ADC2는 Wi-Fi 무선과 공유하므로 Wi-Fi가 켜져 있으면 `nil, "wifi active (ADC2 conflict)"`로 거부합니다. Wi-Fi를 끄거나 `-- @wifi`를 쓰지 않는 상태에서만 시도하세요. 실기 타이밍·정확도는 아직 검증되지 않았습니다.
 - **출처 불명 허용.** 서드파티 `.lua`를 받아 쓰는 사람은 먼저 **애드온 → 애드온 설정 → 출처 불명 허용**을 켜야 합니다. 꺼져 있으면 `Unknown sources is off` 안내와 함께 차단됩니다. 예제들은 Root가 필요 없고, Root 전용 API는 스크립트를 멈추지 않고 `nil, "root required: <api>"`를 돌려줍니다.
 - **공유 스크립트에 개인 정보를 넣지 마세요.** 공개하는 애드온에 자신의 GPS 좌표·주소·호출부호를 박아 두지 마세요. `fox_weather_dx.lua`처럼 파일 위쪽에 표시가 분명한 상수(기본 서울 `LAT` / `LON`)로 두어 각 사용자가 자기 위치를 넣게 하세요. 2.2.2에는 라디오에 저장된 날씨/위치 설정을 돌려주는 `mr.get_location()`(`{ lat, lon, name }`)이 있어 하드코딩 기본값 자체를 없앨 수 있습니다.
-- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요. 실패한 애드온은 재부팅 없이 **비치명 전체 화면 오류 화면**(검은 배경, 빨간 `! ERROR !` / `ADD-ON ERROR`, 흰 줄바꿈 메시지 최대 160 B·6줄, 회색 `Press button to close`)을 띄웁니다. **2.2.5**부터 이 화면은 라디오 소리를 그대로 두고, 자동으로 사라지지 않으며 새 버튼 입력(짧게/길게)으로만 닫힙니다. 예전의 0.6초 토스트(39자 잘림)는 더 이상 오류 표시에 쓰지 않습니다. 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
+- **깔끔하게 종료하세요.** 입력 루프에서 `"long"`을 처리하거나 스크립트를 끝까지 실행하고, 위험한 호출은 `pcall`로 감싸세요(`-- @hold`를 선언했다면 `"long"`에서 `mr.exit()` 또는 `return`으로 직접 빠져나와야 합니다 — 12.1). 실패한 애드온은 재부팅 없이 **비치명 전체 화면 오류 화면**을 띄웁니다. **2.2.10**부터 4테마 색을 따르는 차분한 카드 디자인에 원형 `!` 아이콘, 두 줄 안내("애드온 실행 중 문제가 발생하여 / 잠시 중단했습니다."), Lua 오류의 `위치`(파일·줄, 예: `addons/yuri_meteor3.lua (line 97)`)·`코드`(`E_RUNTIME`)·`내용` 세 줄, 하단 10px 안내를 보여 줍니다. 이 화면은 라디오 소리를 그대로 두고, 자동으로 사라지지 않으며 새 버튼 입력으로만 닫힙니다(2.2.5부터). 예전의 0.6초 토스트(39자 잘림)는 더 이상 오류 표시에 쓰지 않습니다. 라디오 상태(주파수·음소거) 복원은 스크립트가 해야 합니다.
 - **2.2.2의 설정 저장.** 애드온이 실행 중일 때는 `mr.set_freq`, `mr.set_band`, `mr.set_mode`, `mr.set_vol` 같은 잦은 조작이 자동 NVS 저장을 켜지 않습니다(플래시 수명 보호, 애드온 화면 위에 `SAVE` 칩이 덮이지 않음). 애드온 중 저장되는 것은 명시적 `mr.save_settings()`와 `mr.preset_save()`뿐이고, 자동 저장은 애드온이 끝난 뒤로 미뤄집니다.
 
 ## 8. 2.2.2 새로 추가된 API 7종 한눈에 보기
@@ -220,9 +223,80 @@ local b = math.atan(dy, dx)   -- 좋은 예 (math.atan2 는 nil)
 local r = x ^ 2               -- math.pow 대신
 ```
 
+## 11. 2.2.10에서 추가된 한도·API 한눈에 보기
+
+FoxClover **2.2.10**에서 바뀐 애드온 한도와 새 Lua API 입니다. 자세한 규격은 [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)에 있습니다.
+
+| 항목 | 돌려주는 값 | 한 줄 설명 |
+|---|---|---|
+| 스크립트 상한 | **512 KiB** (`ADDON_SCRIPT_MAX`) | 2.2.5의 128 KiB → 512 KiB. 실행할 때 상한만큼 통째로 잡지 않고 **실제 파일 크기 + 1 B**만 PSRAM 에서 할당하며, 부족하면 `E_NOMEM` |
+| Lua 힙 상한 | **2 MiB** (`LUA_MEM_LIMIT`) | 2.2.5의 1 MiB → 2 MiB. PSRAM 전용, 내부 RAM 폴백 없음 |
+| 화면 페이싱 | 30 fps (33 ms) 상한 | 애드온이 화면을 소유한 동안 라디오 메인 루프가 33 ms 주기로 상한을 걸어 배터리·발열·명령 큐를 차분하게 유지 |
+| `mr.bitmap(x, y, w, h, data[, fg[, bg]])` | — | **1비트 스프라이트**를 지연 명령 **1개**로 그린다. `data` 는 행 우선 MSB-first 바이트 문자열, 행마다 `(w+7)/8` 바이트(총 `((w+7)/8)*h` 바이트 이상). 비트 1 = `fg`(기본 `COLOR_TEXT`), 0 = `bg`(기본 `COLOR_BG`). `w<=320, h<=170`, 데이터가 짧으면 `pcall` 가능한 Lua 오류 |
+| `mr.get_palette()` | 테이블 | 현재 활성 테마의 RGB565 색 표 `{bg, panel, cell, hl, hsel, line, track, fg, muted, accent, accent_hi, gold, ok, warn, red, blue, alt, on_accent}`. 색을 하드코딩하지 않고 테마에 맞출 때 쓴다 |
+| `mr.http_post(url, body[, content_type])` | 본문, 상태, 사유 | POST 요청. 응답 본문 최대 4 KiB, 성공이면 사유 `nil`. `content_type` 기본 `"application/json"`, `body` 상한 **8 KiB**(넘으면 `nil, 0, "body too large (max 8192)"`), 타임아웃 10초, 리다이렉트 최대 3회(307/308 POST 유지, 301/302/303 GET 전환), 종료 요청 시 `E_EXIT` |
+| `mr.json_decode(str)` | 값 또는 `nil, 사유` | 경량 C JSON 파서. 테이블·문자열·숫자·불리언·`nil` 로 돌려준다. 입력 상한 **16 KiB**, 중첩 **16단계**, 실패 시 `nil, "json: ..."` (`pcall` 안전) |
+
+- **2.2.10 오류 화면:** 7장 참고 — 4테마 카드 디자인, `위치`·`코드`·`내용` 세 줄, 라디오 소리 유지, 새 버튼 입력으로만 닫힘.
+- **2.2.10 `mr.http_get()` 종료:** `http_get` / `http_post` 도중 길게 눌러 애드온을 나가면 빈 본문 대신 `E_EXIT` 로 깔끔하게 끝납니다(가짜 `E_RUNTIME` 오류 화면 방지).
+
+## 12. 2.2.12에서 추가된 기능 — `-- @hold`, 애드온 웹 페이지, (실험) 외부 I²S 오디오
+
+### 12.1 `-- @hold` — 길게 누름을 직접 처리하기
+
+- 기본은 그대로 **길게 누름 = 애드온 즉시 종료**입니다. 동작은 바뀌지 않았습니다.
+- 파일 맨 위 주석 블록의 줄 맨 앞에 `-- @hold` 를 선언하면(규칙은 `-- @wifi` 와 같습니다) 길게 누름이 자동 종료를 하지 않고 `mr.poll_input()` 큐에 `"long"` 이벤트로 들어옵니다. 이때는 **애드온이 직접 종료(`mr.exit()` 또는 `main()` 에서 `return`)를 구현해야 합니다** — 없으면 스스로 끝날 때까지 길게 눌러도 빠져나갈 수 없습니다(전원 버튼·시스템 종료는 그대로 동작).
+- `-- @hold` 를 쓰지 않은 애드온은 100% 이전과 같습니다.
+
+```lua
+-- @name Hold demo
+-- @hold
+
+while true do
+  local ev = mr.poll_input()
+  if ev == "long" then mr.exit() end   -- 필수: 직접 종료
+  mr.sleep(33)
+end
+```
+
+### 12.2 애드온 전용 웹 페이지 — `mr.web_html` / `mr.web_json` / `mr.web_url`
+
+실행 중인 애드온이 폰·PC 브라우저용 HTML 과 JSON 을 라디오 웹 서버로 제공합니다. 같은 네트워크의 브라우저에서 `http://<라디오 IP>/addon` 을 열면 됩니다. 기존 웹 화면처럼 **HTTP Basic Auth 를 그대로 상속**하고 응답은 모두 `Cache-Control: no-store`, Root 는 필요 없습니다.
+
+| API | 돌려주는 값 | 한 줄 설명 |
+|---|---|---|
+| `mr.web_html(html)` | `true` 또는 `false, 사유` | `GET /addon` 으로 서빌할 HTML(UTF-8, `text/html; charset=utf-8`)을 PSRAM 에 복사한다. 상한 **64 KiB** — 넘으면 `false, "html too large (max 65536)"`. `nil`/빈 문자열이면 지운다 |
+| `mr.web_json(tbl_or_str)` | `true` 또는 `false, 사유` | `GET /addon/data` 로 서빌할 JSON(`application/json`)을 PSRAM 에 복사한다. 테이블이면 직렬화(문자열·숫자·불리언·배열·객체, 중첩 12단계·순환 참조 거부), 문자열이면 그대로. 상한 **8 KiB** — 넘으면 `false, "json too large (max 8192)"`. `nil`/빈 문자열이면 지운다 |
+| `mr.web_url()` | 문자열 또는 `nil` | `"http://<IP>/addon"`. Wi-Fi 가 꺼져 있으면 `nil` |
+
+- 페이지와 JSON 은 **애드온이 실행 중일 때만** 존재합니다. 애드온이 끝나거나 오류로 종료되면 자동으로 해제되고(메모리 누수·잔상 없음), 그 뒤 `GET /addon` 은 `No add-on web page active` 상태 페이지를, `GET /addon/data` 는 `{"ok":false,"error":"no add-on json"}` 를 돌려줍니다.
+- 페이지 안에서는 기존 웹 API(`/api/status`, `/api/cmd`, `/api/presets`, …)를 그대로 쓸 수 있습니다(같은 출처).
+- 예제: [`v2/docs/fox_websdr.lua`](../v2/docs/fox_websdr.lua) — 60 fps 캔버스 RSSI 워터폴, 실시간 RSSI/SNR, 주파수·밴드·모드 조작, 현재 주파수로 맞춘 `Listen on KiwiSDR ↗` 버튼을 제공하는 `-- @wifi` · `-- @hold` 애드온입니다.
+
+### 12.3 외부 I²S DAC · HTTP MP3 — `mr.audio_*` (EXPERIMENTAL · 하드웨어 미검증, 기본 OFF)
+
+> **EXPERIMENTAL / UNVERIFIED ON HARDWARE.** 순정 ATS-Mini 의 소리는 SI4732 아날로그 경로뿐이라 외부 I²S DAC(MAX98357A 등) 재생은 **실기에서 검증되지 않았습니다**(이론·호스트 테스트만). 기본값은 **OFF** 이고 핀이 `-1` 인 동안에는 I²S 주변장치·스트림 태스크·DMA 메모리를 전혀 만들지 않습니다(순정 동작·RAM 영향 0).
+
+- 켜기: 설정 웹 화면(System ▸ Settings 의 *EXTERNAL I2S DAC*) 또는 `POST /api/settings` 로 `i2s_bclk`, `i2s_lrc`, `i2s_dout` 세 핀을 저장합니다(NVS `foxclover` 네임스페이스의 `i2sbclk`·`i2slrc`·`i2sdout`, 기본 -1). 세 값 모두 `-1` 이면 꺼진 상태입니다.
+- 핀은 서로 달라야 하고 LCD·SI4732(I²C/리셋)·엔코더·전원/앰프 제어·배터리 ADC·USB Serial/JTAG·옥탈 PSRAM·UART0·부트 스트랩 핀과 겹치면 400 으로 거부됩니다(ESP32-S3 에 없는 22~25 도 거부). 잘못된 핀은 저장되지 않습니다.
+- 핀이 저장돼 있어도 애드온이 `mr.audio_play()` 를 부를 때만 I²S 를 열고, 애드온이 끝나면 I²S 는 자동으로 닫혀 `"off"` 로 돌아갑니다.
+- 내부 버퍼: 스트림 RX 4096 B / TX 2048 B, MP3 디코드는 `minimp3`, 출력은 16-bit 스테레오 I²S(샘플레이트 자동 전환).
+
+| API | 돌려주는 값 | 한 줄 설명 |
+|---|---|---|
+| `mr.audio_play(url)` | `true` 또는 `false, 사유` | HTTP/HTTPS MP3 스트림(ICECAST 포함) 재생 시작. 실패 예: `"I2S DAC not configured (pins -1)"`, `"i2s init failed"`, `"stream task create failed"` |
+| `mr.audio_stop()` | — | 재생 정지. 상태는 `"idle"`(I²S 가 열려 있으면) 또는 `"off"` 로 돌아가고 오류를 지운다 |
+| `mr.audio_vol(0..100)` | — | 소프트웨어 게인(0~100). 예전 이름 `mr.audio_volume(pct)` 도 그대로 동작한다 |
+| `mr.audio_state()` | 상태 문자열 + (오류가 있으면) 사유 또는 `nil` | `"off" \| "idle" \| "connecting" \| "playing" \| "error"` |
+| `mr.audio_active()` | bool | 실제로 스트림 태스크가 돌고 있으면 `true` |
+| `mr.i2s_setup(bclk, lrck, din[, mclk, rate])` | `true` 또는 실패 시 `audio_state()` 가 `"error"` + 사유 | **Root 전용** — 저장된 핀 설정 없이 직접 I²S 를 연다. 핀 충돌 검사는 같다 |
+
+- 상태 흐름: `off` → `idle`(I²S 준비) → `connecting` → `playing` → (정지) `idle` / (실패) `error`.
+- **2.2.12 핫픽스:** SI4732 I²C 접근에 재귀 뮤텍스가 들어가 애드온의 잦은 `mr.get_rssi()` / `mr.get_snr()` 폴링과 웹 명령이 겹쳐도 칩이 멈추지 않습니다. `-- @wifi` 애드온 종료 시 Wi-Fi 복원과 음소거 복원도 정리됐습니다.
+
 ## 참고
 
-- API 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md)
+- API 문서: [`v2/docs/lua-api.md`](../v2/docs/lua-api.md) (English: [`v2/docs/lua-api.en.md`](../v2/docs/lua-api.en.md))
 - 글꼴 규격: [`v2/docs/ui.md`](../v2/docs/ui.md) (Typography & icons)
 - 언어팩: [`example-lang-packs/GUIDE.ko.md`](../example-lang-packs/GUIDE.ko.md)
-- 펌웨어 소스: `v2/components/display/display.cpp` + `scroll_rect_math.h` (명령 큐, 스크롤), `v2/main/lua_mr.c` (Lua 바인딩), `v2/main/addons.c` (태스크 스택, 스크립트 상한, 종료 복원), `v2/main/adc_theory.h` (ADC2 샘플러 경계)
+- 펌웨어 소스: `v2/components/display/display.cpp` + `scroll_rect_math.h` (명령 큐, 스크롤), `v2/main/lua_mr.c` (Lua 바인딩), `v2/main/addons.c` (태스크 스택, 스크립트 상한, 종료 복원), `v2/main/addon_web.c` (애드온 웹 페이지 버퍼), `v2/main/main.c` (30 fps 애드온 페이싱), `v2/main/adc_theory.h` (ADC2 샘플러 경계)

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C141F">
+<title data-i18n="hub.title">스튜디오 허브 — FoxClover</title>
+<meta name="description" content="FoxClover 스튜디오 허브 — 라디오 화면을 꾸미는 레이아웃 에디터와, 블록으로 Lua 애드온을 만드는 애드온 스튜디오를 한곳에서 골라 보세요." data-i18n-attrs="content:hub.desc">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../site.css">
+<script src="../site-i18n.js" defer></script>
+<style>
+  /* ---------- studio hub ---------- */
+  .hub-section{padding-top:34px}
+  .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+  .hub-card{
+    position:relative;display:flex;flex-direction:column;min-width:0;isolation:isolate;
+    border:1px solid var(--line);border-radius:26px;padding:30px 30px 26px;overflow:hidden;
+    background:linear-gradient(155deg,rgba(21,33,48,.95),rgba(14,23,36,.98));
+    transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+  }
+  .hub-card:before{
+    content:"";position:absolute;z-index:-1;pointer-events:none;
+    width:420px;height:260px;top:-140px;right:-120px;border-radius:50%;
+  }
+  .hub-card.hub-ed:before{background:radial-gradient(closest-side,rgba(186,172,240,.22),transparent)}
+  .hub-card.hub-st:before{background:radial-gradient(closest-side,rgba(102,201,115,.18),transparent)}
+  .hub-card:hover{transform:translateY(-3px);box-shadow:0 26px 60px rgba(0,0,0,.42)}
+  .hub-card.hub-ed:hover{border-color:rgba(186,172,240,.55)}
+  .hub-card.hub-st:hover{border-color:rgba(102,201,115,.55)}
+  .hub-card:focus-visible{outline:2px solid var(--lavender);outline-offset:3px}
+  .hub-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .hub-ico{
+    width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:28px;line-height:1;flex:none;
+    border:1px solid var(--line);background:rgba(12,20,31,.6);
+  }
+  .hub-ed .hub-ico{box-shadow:0 0 0 1px rgba(186,172,240,.12) inset,0 10px 30px rgba(186,172,240,.12)}
+  .hub-st .hub-ico{box-shadow:0 0 0 1px rgba(102,201,115,.12) inset,0 10px 30px rgba(102,201,115,.10)}
+  .hub-card .kicker{display:block}
+  .hub-card h2{font-size:clamp(26px,3.2vw,34px);line-height:1.15;letter-spacing:-.035em;margin:8px 0 12px;font-weight:800}
+  .hub-desc{display:block;color:var(--muted);font-size:14.5px;line-height:1.75;margin:0 0 18px}
+  .hub-desc b{color:var(--fg);font-weight:650}
+  .hub-desc code,.hub-note code{
+    color:var(--fg);font-family:var(--mono);font-size:12px;border:1px solid var(--line);
+    border-radius:5px;padding:1px 5px;background:rgba(12,20,31,.6);
+  }
+  .hub-desc code{white-space:nowrap}
+  .hub-note code{overflow-wrap:break-word}
+  .hub-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+  .hub-chip{
+    font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;
+    padding:5px 11px;background:rgba(12,20,31,.55);white-space:nowrap;
+  }
+  .hub-btn{width:100%;min-height:50px;font-size:15px;margin-top:auto}
+  .hub-btn .arrow{font-weight:800;transition:transform .18s ease}
+  .hub-card:hover .hub-btn .arrow{transform:translateX(3px)}
+  .hub-note{
+    display:block;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);
+    font-size:12px;color:var(--dim);line-height:1.65;
+  }
+  .hub-note b{color:var(--muted);font-weight:650}
+  .hub-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+  @media(max-width:860px){
+    .hub-grid{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:620px){
+    .hub-card{padding:22px 20px 20px;border-radius:22px}
+    .hub-quick{grid-template-columns:minmax(0,1fr)}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../" aria-label="FoxClover 홈" data-i18n-attrs="aria-label:nav.brandAria">
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#66C973"><circle cx="9" cy="9" r="4.4"/><circle cx="15" cy="9" r="4.4"/><circle cx="9" cy="15" r="4.4"/><circle cx="15" cy="15" r="4.4"/></g><circle cx="12" cy="12" r="3" fill="#BAACF0"/></svg></span>
+        <span class="brand-text"><span class="t-fox">Fox</span><span class="t-clover">Clover</span></span>
+      </a>
+      <div class="nav-right">
+        <div class="navlinks">
+          <a href="../" data-i18n="nav.home">홈</a>
+          <a href="../install.html" data-i18n="nav.install">설치</a>
+          <a href="../docs.html" data-i18n="nav.docs">문서</a>
+          <a href="../changelog.html" data-i18n="nav.changelog">변경 기록</a>
+          <a class="nav-ed active" href="../studio-hub/" aria-current="page" data-i18n="nav.editor">스튜디오</a>
+          <a class="nav-gh" href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.7 1 .7 2v3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+        </div>
+        <div class="lang-switch" role="group" aria-label="언어" data-i18n-attrs="aria-label:nav.langAria">
+          <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+          <span class="lang-sep" aria-hidden="true"></span>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap page-head">
+    <div class="kicker">FoxClover Studio</div>
+    <h1 data-i18n="hub.h1">스튜디오 허브</h1>
+    <p class="lede" data-i18n="hub.lede">라디오 화면을 꾸미는 레이아웃 에디터와, 블록으로 Lua 애드온을 만드는 스튜디오를 한곳에서 골라 보세요.</p>
+  </div>
+
+  <section class="wrap hub-section">
+    <div class="hub-grid">
+      <a class="hub-card hub-ed" href="../editor/">
+        <span class="hub-top">
+          <span class="hub-ico" aria-hidden="true">🎨</span>
+          <span class="tag lav" data-i18n="hub.ed.tag">WEB · /editor/</span>
+        </span>
+        <span class="kicker">Layout Editor</span>
+        <h2 data-i18n="hub.ed.h2">레이아웃 에디터</h2>
+        <span class="hub-desc" data-i18n-html="hub.ed.p">메인 화면의 <b>배치 · 색상 · 테마</b>를 320×170 캔버스에서 직접 디자인합니다. 위젯을 끌어 놓고, 템플릿 3종과 팔레트 4종(Clover · Lavender · Blue · Amber)으로 꾸민 뒤 <code>.layout</code>으로 내보냅니다.</span>
+        <span class="hub-chips">
+          <span class="hub-chip" data-i18n="hub.ed.c1">320×170 캔버스</span>
+          <span class="hub-chip" data-i18n="hub.ed.c2">템플릿 3종 · 팔레트 4종</span>
+          <span class="hub-chip" data-i18n="hub.ed.c3">.layout 내보내기</span>
+        </span>
+        <span class="hub-btn btn lav"><span data-i18n="hub.ed.btn">웹 에디터 열기</span> <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="hub-note" data-i18n-html="hub.ed.note"><b>로컬 에디터</b> <code>http://&lt;라디오 IP&gt;/ui</code> — Wi-Fi로 연결하면 저장한 레이아웃이 라디오에 바로 적용됩니다.</span>
+      </a>
+
+      <a class="hub-card hub-st" href="../studio/">
+        <span class="hub-top">
+          <span class="hub-ico" aria-hidden="true">🧩</span>
+          <span class="tag lav" data-i18n="hub.st.badge">BETA · WIP</span>
+        </span>
+        <span class="kicker">Visual Add-on Builder</span>
+        <h2 data-i18n="hub.st.h2">애드온 스튜디오</h2>
+        <span class="hub-desc" data-i18n-html="hub.st.p">코딩 없이 블록을 조립해 <b>FoxClover 애드온(<code>.lua</code>)</b>을 만들고, <b>320×170 실행 미리보기</b>에서 노브·클릭 동작을 확인한 뒤 바로 내려받습니다.</span>
+        <span class="hub-chips">
+          <span class="hub-chip" data-i18n="hub.st.c1">블록 조립 → .lua 생성</span>
+          <span class="hub-chip" data-i18n="hub.st.c2">320×170 실행 미리보기</span>
+          <span class="hub-chip" data-i18n="hub.st.c3">템플릿 3종</span>
+        </span>
+        <span class="hub-btn btn primary"><span data-i18n="hub.st.btn">스튜디오 열기</span> <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="hub-note" data-i18n-html="hub.st.note">결과물은 <code>.lua</code> 파일 하나 — <code>Files</code>에 올리면 FoxClover v2.2.11+ 에서 바로 실행됩니다.</span>
+      </a>
+    </div>
+
+    <div class="hub-quick">
+      <a class="cta-card" href="../docs.html#resources">
+        <span class="kicker">References</span>
+        <b><span data-i18n="hub.q1.title">Lua API · 애드온 가이드</span> <span class="arrow">→</span></b>
+        <span data-i18n="hub.q1.text">애드온·언어팩에서 쓰는 mr.* API 레퍼런스와 애드온 만들기 가이드로 바로 이동합니다.</span>
+      </a>
+      <a class="cta-card" href="../docs.html">
+        <span class="kicker">Documentation</span>
+        <b><span data-i18n="hub.q2.title">문서 전체 보기</span> <span class="arrow">→</span></b>
+        <span data-i18n="hub.q2.text">레이아웃 에디터 사용법, 리소스, 라이선스와 데이터 출처까지 한곳에 모았습니다.</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footer-row">
+    <span>© 2026–2027 GNBD · MIT License · miniradio Contributors &amp; FoxClover</span>
+    <span class="footer-links">
+      <a href="https://github.com/GNBD/FoxClover" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="../docs.html" data-i18n="foot.docs">문서</a>
+      <a href="../changelog.html" data-i18n="foot.changelog">변경 기록</a>
+      <a href="../editor/" data-i18n="foot.editor">웹 에디터</a>
+      <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
+    </span>
+  </div>
+  <div class="wrap footer-credits">Credits: Galmuri · Noto Sans CJK · Open-Meteo (CC BY 4.0) · NOAA SWPC · EiBi · ESP Web Tools (Apache-2.0) — <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">licenses/THIRD_PARTY_NOTICES.md</a></div>
+</footer>
+</body>
+</html>

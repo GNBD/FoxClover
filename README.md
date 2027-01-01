@@ -162,7 +162,7 @@ And why the name **FoxClover**? Simply because we love foxes and four-leaf clove
 
 ### Extensibility & Languages
 
-- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (1 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Six Fox add-ons ship built in (restored to `/flash/addons/` on first boot) and **Settings ▸ Add-ons ▸ Get Add-ons** installs more from the verified catalog. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
+- **Lua 5.4.7 add-ons** — execution-only apps declared with `-- @name` (optional `-- @wifi`). PSRAM-only heap (2 MiB cap, 128 KiB script, 512-command display queue), 8M-instruction budget and `pcall` isolation: a failing add-on returns to the radio with a visible reason instead of rebooting. BLE and Wi-Fi are paused while an add-on owns the screen and restored afterwards. Six Fox add-ons ship built in (restored to `/flash/addons/` on first boot) and **Settings ▸ Add-ons ▸ Get Add-ons** installs more from the verified catalog. Example add-ons and developer guide: [`example-addons/`](example-addons/README.md).
 - **Built-in Layout Editor (`/ui`)** — design your own 320×170 radio screen in the browser served by the radio: live canvas, drag/resize, layers, friendly properties, 3 templates, 4 palette presets + custom colour pickers, one-click Save / Apply / Reset, plus JSON `/api/ui/*` endpoints. Saved `.layout` files also work from the `/flash` file manager and Theme ▸ Custom Layout.
 - **Multilingual support** — **English / 한국어 / Русский / Deutsch / Português** built in, plus `.lua` language packs in `/flash/lang` (5×2 flag picker, PT/BR flags, Latin-1 + Cyrillic + Korean glyphs) with English fallback for missing keys. Language pack guide: [`example-lang-packs/GUIDE.md`](example-lang-packs/GUIDE.md).
 
@@ -277,8 +277,8 @@ python3 v2/test/host/test_v2211.py
 
 ## License & Credits
 
-FoxClover is released under the **MIT License** — see [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE). Third-party notices are in [`licenses/`](https://github.com/GNBD/FoxClover/tree/main/licenses).
+FoxClover is released under the **MIT License** — see [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE). Full third-party notices, license texts and data attributions are in [`licenses/THIRD_PARTY_NOTICES.md`](https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md).
 
 **MIT License · Copyright (c) miniradio Contributors & FoxClover**
 
-Thanks to: the `miniradio` contributors, **EiBi** (shortwave schedule), **NOAA SWPC** (space weather), **Open-Meteo** (weather and air quality), **LovyanGFX**, **Lua**, **Galmuri** (Lee Minseo, SIL OFL 1.1) and **Noto Sans CJK** (SIL OFL 1.1) fonts.
+Thanks to: the `miniradio` contributors, **Galmuri** (Lee Minseo, SIL OFL 1.1), **Noto Sans CJK** (SIL OFL 1.1), **Liberation Sans** (SIL OFL 1.1), **NanumGothic** (SIL OFL 1.1), **Open-Meteo** (weather and air quality, CC BY 4.0), **NOAA SWPC** (space weather, public domain), **EiBi** (shortwave schedule), **ESP Web Tools** (Apache-2.0), **LovyanGFX** and **Lua**.

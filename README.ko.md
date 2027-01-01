@@ -162,7 +162,7 @@ FoxClover는 CW, RTTY, PSK31, SSTV, FT8 같은 디지털 텍스트 디코더를 
 
 ### 확장성과 언어
 
-- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 1 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 내장 Fox 애드온 6종이 들어 있고(첫 부팅 때 `/flash/addons/` 에 복원), **Settings ▸ Add-ons ▸ Get Add-ons** 로 검증된 카탈로그에서 더 받을 수 있습니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
+- **Lua 5.4.7 애드온** — `-- @name`(선택 `-- @wifi`)으로 선언하는 실행형 앱. 힙은 PSRAM 전용(상한 2 MiB, 스크립트 128 KiB, 화면 명령 큐 512개), 8M 명령 예산, `pcall` 격리로 실패한 애드온은 재부팅 없이 사유를 보여 주고 라디오로 돌아옵니다. 애드온이 화면을 쓰는 동안 BLE · Wi-Fi를 잠시 내렸다가 끝나면 되돌립니다. 내장 Fox 애드온 6종이 들어 있고(첫 부팅 때 `/flash/addons/` 에 복원), **Settings ▸ Add-ons ▸ Get Add-ons** 로 검증된 카탈로그에서 더 받을 수 있습니다. 예제 애드온과 설치 방법: [`example-addons/`](example-addons/README.ko.md).
 - **내장 레이아웃 에디터(`/ui`)** — 라디오가 띄우는 웹 페이지에서 320×170 화면을 직접 디자인합니다: 실시간 캔버스, 끌어서 이동 / 크기 조절, 레이어, 쉬운 속성 패널, 템플릿 3종, 팔레트 프리셋 4종 + 색 선택기, 원클릭 저장 / 적용 / 초기화, JSON `/api/ui/*` API까지. 저장한 `.layout` 파일은 `/flash` 파일 관리자와 Theme ▸ Custom Layout에서도 쓸 수 있습니다.
 - **다국어 지원** — **English / 한국어 / Русский / Deutsch / Português** 내장, `/flash/lang`의 `.lua` 언어팩 추가 로드(5×2 국기 선택, PT/BR 국기, Latin-1·키릴·한글 글리프)와 빠진 키의 English 폴백. 언어팩 가이드: [`example-lang-packs/GUIDE.ko.md`](example-lang-packs/GUIDE.ko.md).
 
@@ -277,8 +277,8 @@ python3 v2/test/host/test_v2211.py
 
 ## 라이선스 및 크레딧
 
-FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE)를 보세요. 서드파티 고지는 [`licenses/`](https://github.com/GNBD/FoxClover/tree/main/licenses)에 있습니다.
+FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE)를 보세요. 서드파티 고지와 라이선스 전문, 데이터 출처는 [`licenses/THIRD_PARTY_NOTICES.md`](https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md)에 정리했습니다.
 
 **MIT License · Copyright (c) miniradio Contributors & FoxClover**
 
-감사합니다: `miniradio` 기여자들, **EiBi**(단파 방송 시간표), **NOAA SWPC**(우주 날씨), **Open-Meteo**(날씨 · 대기질), **LovyanGFX**, **Lua**, **Galmuri**(Lee Minseo, SIL OFL 1.1), **Noto Sans CJK**(SIL OFL 1.1) 폰트.
+감사합니다: `miniradio` 기여자들, **Galmuri**(Lee Minseo, SIL OFL 1.1), **Noto Sans CJK**(SIL OFL 1.1), **Liberation Sans**(SIL OFL 1.1), **NanumGothic**(SIL OFL 1.1), **Open-Meteo**(날씨 · 대기질, CC BY 4.0), **NOAA SWPC**(우주 날씨, 퍼블릭 도메인), **EiBi**(단파 방송 시간표), **ESP Web Tools**(Apache-2.0), **LovyanGFX**, **Lua**.

@@ -54,6 +54,7 @@
 #include "weather.h"
 #include "hmi.h"
 #include "ui_files.h"
+#include "ui_addons.h"
 
 
 /* 키패드를 연 화면을 기억한다: Back 은 항상 그 화면으로 돌아간다 */
@@ -157,6 +158,20 @@ void keypad_act(void)
                 *--e = '\0';
             }
             files_apply_name(p);
+            return;
+        }
+        if (s_kp_mode == KP_MODE_ADDON_NAME) {
+            char t[UI_KEY_TEXT_MAX];
+            snprintf(t, sizeof(t), "%s", s_kp.text);
+            char *p = t;
+            while (*p == ' ') {
+                ++p;
+            }
+            char *e = p + strlen(p);
+            while (e > p && e[-1] == ' ') {
+                *--e = '\0';
+            }
+            addons_rename_begin(p);
             return;
         }
         if (s_kp_mode == KP_MODE_WEATHER) {

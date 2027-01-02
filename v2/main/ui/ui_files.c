@@ -36,6 +36,11 @@ static flashfs_entry_t s_list[FLASHFS_MAX_ENTRIES];
 static bool s_confirm_yes;
 static char s_pending[64];
 static int  s_pending_kind;   /* 0 = new folder, 1 = rename */
+/* 2.2.13: LittleFS usage is expensive (esp_littlefs_info walks the whole
+   5.6 MB filesystem), so it is cached here and only read once per reload().
+   Scrolling the list never calls flashfs_info() or flashfs_list(). */
+static size_t s_fs_tot;
+static size_t s_fs_used;
 
 const char *files_dir(void)
 {
@@ -45,6 +50,7 @@ const char *files_dir(void)
 static void reload(void)
 {
     s_count = flashfs_list(s_dir, s_list, FLASHFS_MAX_ENTRIES);
+    flashfs_info(&s_fs_tot, &s_fs_used);
     int rows = s_count + (s_dir[0] ? 1 : 0) + 1;
     if (s_cur >= rows) {
         s_cur = rows > 0 ? rows - 1 : 0;
@@ -186,8 +192,7 @@ static void files_draw(void)
              s_dir);
     ui_page_header(tr("Files"), right);
 
-    size_t tot = 0, used = 0;
-    flashfs_info(&tot, &used);
+    size_t tot = s_fs_tot, used = s_fs_used;
 
     int base = s_dir[0] ? 1 : 0;
     int rows = list_rows();
@@ -307,7 +312,13 @@ void files_move(int d)
         return;
     }
     s_cur = (s_cur + d + rows) % rows;
-    reload();
+    /* 2.2.13: only move the 4-row window — no flash scan per encoder step */
+    if (s_cur < s_top) {
+        s_top = s_cur;
+    }
+    if (s_cur >= s_top + FILES_ROWS) {
+        s_top = s_cur - FILES_ROWS + 1;
+    }
     files_draw();
 }
 

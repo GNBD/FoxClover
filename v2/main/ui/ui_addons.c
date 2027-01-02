@@ -24,12 +24,15 @@
 #include "lang.h"
 #include "ui_addons.h"
 #include "ui_shell.h"
+#include "addons_sheet_layout.h"
+#include "addons_prefs.h"
 
 /* ---- /flash/addons 의 .lua 자동 목록 (Add-ons 메뉴, FoxClover 2.2.0) ---- */
 static struct {
     char     name[ADDONS_MENU_NAME_MAX];
     uint32_t size;
 } s_menu[ADDONS_MENU_MAX];
+static bool s_pinned[ADDONS_MENU_MAX];
 static int s_menu_n;
 
 static int menu_name_cmp(const char *a, const char *b)
@@ -38,7 +41,7 @@ static int menu_name_cmp(const char *a, const char *b)
     return c ? c : strcmp(a, b);
 }
 
-/* /flash/addons/ 를 스캔해 *.lua 만 알파벳순으로 보관한다. .trust 같은
+/* /flash/addons/ 를 스캔해 *.lua 만 보관한다. .trust 같은
    숨김 파일과 디렉터리·비-lua 파일은 제외. 임시 flashfs_entry_t 버퍼는
    PSRAM 에서 잡고 바로 해제해 내부 RAM 을 건드리지 않는다. */
 int addons_menu_scan(void)
@@ -68,13 +71,17 @@ int addons_menu_scan(void)
         }
         snprintf(s_menu[s_menu_n].name, sizeof(s_menu[0].name), "%s", nm);
         s_menu[s_menu_n].size = list[i].size;
+        s_pinned[s_menu_n] = addons_pin_is(nm);
         ++s_menu_n;
     }
     heap_caps_free(list);
-    /* 알파벳순 삽입 정렬 (대소문자 무시) */
+    /* 핀 먼저 + 각 그룹 안은 알파벋순 삽입 정렬 */
     for (int i = 1; i < s_menu_n; ++i) {
         int j = i - 1;
-        while (j >= 0 && menu_name_cmp(s_menu[j].name, s_menu[j + 1].name) > 0) {
+        while (j >= 0 && ((s_pinned[j + 1] != s_pinned[j])
+                              ? s_pinned[j + 1]
+                              : menu_name_cmp(s_menu[j + 1].name,
+                                              s_menu[j].name) < 0)) {
             char tn[ADDONS_MENU_NAME_MAX];
             memcpy(tn, s_menu[j].name, sizeof(tn));
             memcpy(s_menu[j].name, s_menu[j + 1].name, sizeof(tn));
@@ -82,6 +89,9 @@ int addons_menu_scan(void)
             uint32_t ts = s_menu[j].size;
             s_menu[j].size = s_menu[j + 1].size;
             s_menu[j + 1].size = ts;
+            bool tp = s_pinned[j];
+            s_pinned[j] = s_pinned[j + 1];
+            s_pinned[j + 1] = tp;
             --j;
         }
     }
@@ -107,6 +117,14 @@ uint32_t addons_menu_size(int idx)
         return 0;
     }
     return s_menu[idx].size;
+}
+
+bool addons_menu_is_pinned(int idx)
+{
+    if (idx < 0 || idx >= s_menu_n) {
+        return false;
+    }
+    return s_pinned[idx];
 }
 
 bool addons_menu_run(int idx)
@@ -138,30 +156,41 @@ void addons_settings_draw(void)
     display_fill_screen(UI_BG);
     ui_page_header(tr("Add-on Settings"), "");
 
-    static const char *const keys[2] = {"Unknown sources", "Root"};
-    for (int i = 0; i < 3; ++i) {
-        int y = 30 + i * 30;
+    char auto_name[ADDONS_PREFS_NAME_MAX];
+    bool auto_on = addons_autorun_get(auto_name, sizeof(auto_name));
+
+    static const char *const keys[3] = {"Unknown sources", "Root", "Auto-run"};
+    for (int i = 0; i < 4; ++i) {
+        int y = 26 + i * 28;
         bool cur = (i == s_set_cur);
         uint16_t fill = cur ? UI_HSEL : UI_PANEL;
-        display_fill_round_rect(6, (int16_t)y, UI_W - 12, 26, 11, fill);
+        display_fill_round_rect(6, (int16_t)y, UI_W - 12, 25, 10, fill);
         if (cur) {
-            display_draw_round_rect(6, (int16_t)y, UI_W - 12, 26, 11, UI_ACC);
+            display_draw_round_rect(6, (int16_t)y, UI_W - 12, 25, 10, UI_ACC);
         }
-        if (i < 2) {
-            display_draw_text(18, (int16_t)(y + 6), tr(keys[i]),
+        if (i < 3) {
+            display_draw_text(18, (int16_t)(y + 5), tr(keys[i]),
                               DISPLAY_FONT_SMALL, cur ? UI_ACC_HI : UI_FG,
                               fill, DISPLAY_DATUM_TL);
-            bool on = (i == 0) ? addons_unknown_sources() : addons_root();
-            draw_switch(UI_W - 50, y + 5, on);
+            if (i == 2) {
+                char v[32];
+                fit_text(v, sizeof(v), auto_on ? auto_name : "OFF",
+                         DISPLAY_FONT_TINY, 150);
+                display_draw_text(UI_W - 14, (int16_t)(y + 9), v,
+                                  DISPLAY_FONT_TINY,
+                                  auto_on ? UI_ACC_HI : UI_MUTED, fill,
+                                  DISPLAY_DATUM_TR);
+            } else {
+                bool on = (i == 0) ? addons_unknown_sources() : addons_root();
+                draw_switch(UI_W - 50, y + 5, on);
+            }
         } else {
-            display_draw_text(18, (int16_t)(y + 6), tr("Back"),
+            display_draw_text(18, (int16_t)(y + 5), tr("Back"),
                               DISPLAY_FONT_SMALL, cur ? UI_ACC_HI : UI_FG,
                               fill, DISPLAY_DATUM_TL);
         }
     }
-    display_draw_text(UI_W / 2, 128, tr("Put .lua in /addons"),
-                      DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
-    display_draw_text(UI_W / 2, 140, tr("they appear above automatically"),
+    display_draw_text(UI_W / 2, 144, tr("Put .lua in /addons"),
                       DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
     display_draw_text(UI_W / 2, UI_H - 10,
                       tr("turn: move   press: change   hold: back"),
@@ -178,7 +207,7 @@ void addons_settings_open(void)
 
 void addons_settings_move(int d)
 {
-    s_set_cur = (s_set_cur + d + 3) % 3;
+    s_set_cur = (s_set_cur + d + 4) % 4;
     addons_settings_draw();
 }
 
@@ -188,11 +217,291 @@ void addons_settings_press(void)
         addons_set_unknown_sources(!addons_unknown_sources());
     } else if (s_set_cur == 1) {
         addons_set_root(!addons_root());
+    } else if (s_set_cur == 2) {
+        char cur[ADDONS_PREFS_NAME_MAX];
+        if (addons_autorun_get(cur, sizeof(cur))) {
+            addons_autorun_clear();
+            toast("AUTO-RUN OFF");
+        } else {
+            toast("SET FROM ADD-ONS LIST");
+        }
     } else {
         shell_return();
         return;
     }
     addons_settings_draw();
+}
+
+/* ------------------------------------- 2.2.13 Add-ons 항목 동작 시트 ----
+ * 목록에서 .lua 를 누르면 열리는 6줄 시트(상단바 0..17, 힌트 y=160,
+ * 버튼은 addons_sheet_layout.h 의 계산으로 겹치지 않게 배치):
+ *   0 Run (기본 선택)   1 Auto-run ON / OFF   2 Pin / Unpin
+ *   3 Rename             4 Delete             5 Back
+ */
+enum {
+    AA_RUN = 0, AA_AUTORUN, AA_PIN, AA_RENAME, AA_DELETE, AA_BACK
+};
+
+static char s_aa_name[ADDONS_MENU_NAME_MAX];
+static int  s_aa_idx;              /* addons_menu index at open time */
+static int  s_aa_cur;
+
+/* Rename/Delete confirm state (see HMI_ADDON_CONFIRM below). */
+static int  s_cf_kind;             /* 1 = delete, 2 = rename */
+static bool s_cf_yes;
+static char s_rn_old[ADDONS_MENU_NAME_MAX];
+static char s_rn_new[ADDONS_MENU_NAME_MAX];
+
+static bool aa_autorun_is_here(void)
+{
+    char cur[ADDONS_PREFS_NAME_MAX];
+    return addons_autorun_get(cur, sizeof(cur)) &&
+           strcmp(cur, s_aa_name) == 0;
+}
+
+static void aa_label(int i, char *out, size_t n)
+{
+    switch (i) {
+    case AA_RUN:     snprintf(out, n, "Run"); break;
+    case AA_AUTORUN: snprintf(out, n, "%s", aa_autorun_is_here()
+                                                 ? "Auto-run OFF"
+                                                 : "Auto-run ON"); break;
+    case AA_PIN:     snprintf(out, n, "%s", addons_pin_is(s_aa_name)
+                                                 ? "Unpin" : "Pin"); break;
+    case AA_RENAME:  snprintf(out, n, "Rename"); break;
+    case AA_DELETE:  snprintf(out, n, "Delete"); break;
+    default:         snprintf(out, n, "Back"); break;
+    }
+}
+
+void addons_act_draw(void)
+{
+    display_fill_screen(UI_BG);
+    display_fill_round_rect(ADDONS_SHEET_LEFT, ADDONS_SHEET_PANEL_Y,
+                            ADDONS_SHEET_PANEL_W, ADDONS_SHEET_PANEL_H,
+                            14, UI_PANEL);
+    display_draw_round_rect(ADDONS_SHEET_LEFT, ADDONS_SHEET_PANEL_Y,
+                            ADDONS_SHEET_PANEL_W, ADDONS_SHEET_PANEL_H,
+                            14, UI_LINE);
+    for (int i = 0; i < ADDONS_SHEET_ROWS; ++i) {
+        int y = addons_sheet_row_y(i);
+        bool on = (i == s_aa_cur);
+        uint16_t bg = on ? UI_ACC : UI_CELL;
+        display_fill_round_rect(ADDONS_SHEET_BTN_X, (int16_t)y,
+                                ADDONS_SHEET_BTN_W, ADDONS_SHEET_ROW_H, 8, bg);
+        if (!on) {
+            display_draw_round_rect(ADDONS_SHEET_BTN_X, (int16_t)y,
+                                    ADDONS_SHEET_BTN_W, ADDONS_SHEET_ROW_H, 8,
+                                    UI_LINE);
+        }
+        char raw[32], lab[32];
+        aa_label(i, raw, sizeof(raw));
+        fit_text(lab, sizeof(lab), tr(raw), DISPLAY_FONT_SMALL, 240);
+        display_draw_text(UI_W / 2, (int16_t)(y + 1), lab, DISPLAY_FONT_SMALL,
+                          on ? UI_ON_ACC : UI_FG, bg, DISPLAY_DATUM_TC);
+    }
+    display_draw_text(UI_W / 2, ADDONS_HINT_Y,
+                      "turn: select   press: ok   hold: back",
+                      DISPLAY_FONT_TINY, UI_MUTED, UI_BG, DISPLAY_DATUM_TC);
+    ui_topbar_draw(tr("Add-ons"), s_aa_name);
+}
+
+void addons_act_redraw(void)
+{
+    addons_act_draw();
+}
+
+void addons_act_open(int idx)
+{
+    const char *nm = addons_menu_name(idx);
+    if (!nm || !nm[0]) {
+        shell_return();
+        return;
+    }
+    snprintf(s_aa_name, sizeof(s_aa_name), "%s", nm);
+    s_aa_idx = idx;
+    s_aa_cur = AA_RUN;
+    s_hmi = HMI_ADDON_ACT;
+    s_nav_ms = now_ms();
+    addons_act_draw();
+}
+
+void addons_act_move(int d)
+{
+    s_aa_cur = (s_aa_cur + d + ADDONS_SHEET_ROWS) % ADDONS_SHEET_ROWS;
+    addons_act_draw();
+}
+
+void addons_act_back(void)
+{
+    shell_return();
+}
+
+void addons_act_press(void)
+{
+    switch (s_aa_cur) {
+    case AA_RUN: {
+        char path[80];
+        snprintf(path, sizeof(path), "addons/%s", s_aa_name);
+        if (addons_run_path(path)) {
+            s_hmi = HMI_LUA;
+            display_fill_screen(UI_BG);
+            display_flush();
+            return;
+        }
+        toast(addons_last_error());
+        shell_return();
+        return;
+    }
+    case AA_AUTORUN: {
+        if (aa_autorun_is_here()) {
+            addons_autorun_clear();
+            toast("AUTO-RUN OFF");
+        } else if (addons_autorun_set(s_aa_name)) {
+            toast("AUTO-RUN ON");
+        } else {
+            toast("AUTO-RUN FAILED");
+        }
+        addons_act_draw();
+        return;
+    }
+    case AA_PIN: {
+        bool now = addons_pin_toggle(s_aa_name);
+        toast(now ? "PINNED" : "UNPINNED");
+        addons_act_draw();
+        return;
+    }
+    case AA_RENAME: {
+        s_kp_return = HMI_ADDON_ACT;
+        s_kp_mode = KP_MODE_ADDON_NAME;
+        memset(&s_kp, 0, sizeof(s_kp));
+        s_kp.title = "RENAME";
+        s_kp.subtitle = "/addons";
+        snprintf(s_kp.text, sizeof(s_kp.text), "%s", s_aa_name);
+        size_t l = strlen(s_kp.text);
+        if (l > 4) {
+            s_kp.text[l - 4] = '\0';    /* show the stem; .lua is forced back */
+        }
+        s_kp.len = (int)strlen(s_kp.text);
+        s_hmi = HMI_KEYPAD;
+        s_nav_ms = now_ms();
+        ui_draw_keypad(&s_kp);
+        return;
+    }
+    case AA_DELETE:
+        s_cf_kind = 1;                  /* 1 = delete, 2 = rename */
+        s_cf_yes = false;
+        s_hmi = HMI_ADDON_CONFIRM;
+        s_nav_ms = now_ms();
+        addons_confirm_draw();
+        return;
+    default:
+        shell_return();
+        return;
+    }
+}
+
+/* ---- Rename / Delete confirm (HMI_ADDON_CONFIRM) ---- */
+
+void addons_confirm_draw(void)
+{
+    char msg[112];
+    if (s_cf_kind == 2) {
+        snprintf(msg, sizeof(msg), "%.47s -> %.47s", s_rn_old, s_rn_new);
+        ui_draw_confirm(tr("Rename"), msg, s_cf_yes);
+    } else {
+        snprintf(msg, sizeof(msg), "%.79s", s_aa_name);
+        ui_draw_confirm(tr("Delete"), msg, s_cf_yes);
+    }
+}
+
+void addons_confirm_move(int d)
+{
+    s_cf_yes = (d > 0);
+    addons_confirm_draw();
+}
+
+void addons_confirm_back(void)
+{
+    shell_return();
+}
+
+/* Keypad OK (KP_MODE_ADDON_NAME): trim/force .lua/check collision, then ask
+   one more time on the confirm screen. */
+void addons_rename_begin(const char *input)
+{
+    char out[ADDONS_MENU_NAME_MAX];
+    s_hmi = HMI_ADDON_ACT;
+    s_nav_ms = now_ms();
+    if (!addons_rename_normalize(input, out, sizeof(out))) {
+        toast("BAD NAME");
+        addons_act_draw();
+        return;
+    }
+    if (strcmp(out, s_aa_name) == 0) {
+        addons_act_draw();
+        return;
+    }
+    char path[80];
+    snprintf(path, sizeof(path), "addons/%s", out);
+    if (flashfs_size(path) >= 0) {
+        toast("NAME EXISTS");
+        addons_act_draw();
+        return;
+    }
+    snprintf(s_rn_old, sizeof(s_rn_old), "%s", s_aa_name);
+    snprintf(s_rn_new, sizeof(s_rn_new), "%s", out);
+    s_cf_kind = 2;
+    s_cf_yes = false;
+    s_hmi = HMI_ADDON_CONFIRM;
+    s_nav_ms = now_ms();
+    addons_confirm_draw();
+}
+
+void addons_confirm_press(void)
+{
+    if (!s_cf_yes) {
+        shell_return();
+        return;
+    }
+    if (s_cf_kind == 2) {
+        char from[80], to[80];
+        snprintf(from, sizeof(from), "addons/%s", s_rn_old);
+        snprintf(to, sizeof(to), "addons/%s", s_rn_new);
+        if (!flashfs_rename(from, to)) {
+            toast("RENAME FAILED");
+            shell_return();
+            return;
+        }
+        char an[ADDONS_PREFS_NAME_MAX];
+        if (addons_autorun_get(an, sizeof(an)) &&
+            addons_autorun_after_rename(an, sizeof(an), s_rn_old, s_rn_new)) {
+            addons_autorun_set(an);
+        }
+        addons_pins_rename_entry(s_rn_old, s_rn_new);
+        addons_trust_rename(s_rn_old, s_rn_new);
+        addons_store_rename(s_rn_old, s_rn_new);
+        toast("RENAMED");
+        shell_return();
+        return;
+    }
+    char path[80];
+    snprintf(path, sizeof(path), "addons/%s", s_aa_name);
+    if (!flashfs_remove(path)) {
+        toast("DELETE FAILED");
+        shell_return();
+        return;
+    }
+    char an[ADDONS_PREFS_NAME_MAX];
+    if (addons_autorun_get(an, sizeof(an)) &&
+        addons_autorun_after_delete(an, s_aa_name)) {
+        addons_autorun_clear();
+    }
+    addons_pins_remove_entry(s_aa_name);
+    addons_trust_remove(s_aa_name);
+    addons_store_remove(s_aa_name);
+    toast("DELETED");
+    shell_return();
 }
 
 /* ------------------------------------------- Get Add-ons (2.2.3) --------

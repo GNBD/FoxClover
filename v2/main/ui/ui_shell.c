@@ -939,8 +939,15 @@ static void cat_draw(bool clear_bg, int dx)
                 cur ? UI_ACC_HI : icon_color(s_cats[s_cat].icon));
 
         char lbl[24];
-        fit_text(lbl, sizeof(lbl), tr(e->label), DISPLAY_FONT_SMALL,
-                 w - 120);
+        if (e->kind == SH_ADDON && addons_menu_is_pinned((int)e->arg)) {
+            /* 핀된 항목은 이름 앞에 '*' 표식 */
+            char raw[40];
+            snprintf(raw, sizeof(raw), "* %s", e->label);
+            fit_text(lbl, sizeof(lbl), raw, DISPLAY_FONT_SMALL, w - 120);
+        } else {
+            fit_text(lbl, sizeof(lbl), tr(e->label), DISPLAY_FONT_SMALL,
+                     w - 120);
+        }
         display_draw_text((int16_t)(x0 + dx + 40), (int16_t)(y + 3), lbl,
                           DISPLAY_FONT_SMALL, cur ? UI_ACC_HI : UI_FG, fill,
                           DISPLAY_DATUM_TL);
@@ -1220,17 +1227,11 @@ static void entry_activate(const sh_entry_t *e)
         theme_pick_open();
         break;
     case SH_ADDON:
-        /* /flash/addons/<name> 를 바로 실행 (Unknown sources/trust/-- @wifi
-           검사는 addons_run_path 가 그대로 한다 — Files 실행과 동일) */
+        /* 2.2.13: 바로 실행하지 않고 6줄 동작 시트를 연다 (첫 항목 Run 이
+           기본 선택이라 두 번 누르면 그대로 실행된다). Unknown sources /
+           trust / -- @wifi 검사는 실행 시 addons_run_path 가 그대로 한다. */
         anim_cancel();
-        if (addons_menu_run((int)e->arg)) {
-            s_hmi = HMI_LUA;
-            display_fill_screen(UI_BG);
-            display_flush();
-        } else {
-            toast(addons_last_error());
-            cat_draw(true, 0);
-        }
+        addons_act_open((int)e->arg);
         break;
     default:
         break;

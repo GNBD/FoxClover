@@ -98,7 +98,7 @@ void html_escape(char *dst, size_t n, const char *src)
     dst[o] = '\0';
 }
 
-#define WEB_UI_VERSION "2.2.12"
+#define WEB_UI_VERSION "2.2.13"
 
 #define WEB_THEME_HEAD \
     "<meta name='color-scheme' content='dark'>" \
@@ -451,7 +451,7 @@ esp_err_t http_docs_handler(httpd_req_t *req)
         "<a class='pill' href='/'>Docs</a></div>"
         "<main class='wrap doc'>"
 
-        "<section class='card banner'><div><b>FoxClover 2.2.12 &middot; Layout Editor</b>"
+        "<section class='card banner'><div><b>FoxClover 2.2.13 &middot; Layout Editor</b>"
         "<span>320x170 layouts &middot; built-in editor at /ui &middot; JSON API /api/ui/*</span></div></section>"
 
         "<section class='card'>"
@@ -2560,6 +2560,65 @@ static esp_err_t http_addon_data_handler(httpd_req_t *req)
     return err;
 }
 
+/* POST /addon/cmd — browser -> running add-on message, drained by the Lua
+   add-on with mr.web_poll(). JSON or plain text body, max 2048 B, queued
+   in the 8-slot PSRAM ring. 413 when the body is empty or too large,
+   503 when the 8-slot ring is full. */
+static esp_err_t http_addon_cmd_handler(httpd_req_t *req)
+{
+    if (!web_authorized(req)) {
+        return web_require_auth(req);
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    if (req->content_len <= 0 || req->content_len > ADDON_WEB_CMD_MAX) {
+        httpd_resp_set_status(req, "413 Payload Too Large");
+        return httpd_resp_sendstr(req,
+                                  "{\"ok\":false,\"error\":\"size\"}");
+    }
+    char *buf = (char *)heap_caps_malloc((size_t)req->content_len + 1,
+                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) {
+        httpd_resp_set_status(req, "500 Internal Server Error");
+        return httpd_resp_sendstr(req,
+                                  "{\"ok\":false,\"error\":\"mem\"}");
+    }
+    int left = req->content_len;
+    int got_total = 0;
+    bool ok = true;
+    int timeouts = 0;
+    const uint32_t deadline = now_ms() + 5000u;
+    while (left > 0) {
+        int got = httpd_req_recv(req, buf + got_total, (size_t)left);
+        if (got <= 0) {
+            if (got == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= 3 &&
+                (int32_t)(now_ms() - deadline) < 0) {
+                continue;
+            }
+            ok = false;
+            break;
+        }
+        timeouts = 0;
+        got_total += got;
+        left -= got;
+    }
+    if (!ok || got_total <= 0) {
+        heap_caps_free(buf);
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_sendstr(req,
+                                  "{\"ok\":false,\"error\":\"body\"}");
+    }
+    buf[got_total] = '\0';
+    if (!addon_web_cmd_push(buf, (size_t)got_total)) {
+        heap_caps_free(buf);
+        httpd_resp_set_status(req, "503 Service Unavailable");
+        return httpd_resp_sendstr(req,
+                                  "{\"ok\":false,\"error\":\"queue full\"}");
+    }
+    heap_caps_free(buf);
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 /* GET /api/settings — 2.2.12: optional external I2S DAC pins (default -1 =
    disabled). EXPERIMENTAL / UNVERIFIED ON HARDWARE: the stock ATS-Mini has
    only the SI4732 analog audio path. */
@@ -2888,6 +2947,12 @@ void http_start(void)
         .handler = http_addon_data_handler,
         .user_ctx = NULL,
     };
+    httpd_uri_t addon_cmd = {
+        .uri = "/addon/cmd",
+        .method = HTTP_POST,
+        .handler = http_addon_cmd_handler,
+        .user_ctx = NULL,
+    };
     httpd_uri_t settings_api_get = {
         .uri = "/api/settings",
         .method = HTTP_GET,
@@ -2913,6 +2978,7 @@ void http_start(void)
     httpd_register_uri_handler(s_http, &flashweb);
     httpd_register_uri_handler(s_http, &addon_page);
     httpd_register_uri_handler(s_http, &addon_data);
+    httpd_register_uri_handler(s_http, &addon_cmd);
     httpd_register_uri_handler(s_http, &settings_api_get);
     httpd_register_uri_handler(s_http, &settings_api_post);
     httpd_register_uri_handler(s_http, &root);

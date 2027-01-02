@@ -458,11 +458,11 @@ def test_about_and_version():
         check("miniradio Contributors &amp; FoxClover" in src,
               "%s user-facing copyright is miniradio Contributors & FoxClover" % label)
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+    check('set(PROJECT_VER "2.2.13")' in cm and "project(foxclover VERSION 2.2.13)" in cm,
           "CMake version 2.2.12")
-    check('#define WEB_UI_VERSION "2.2.12"' in webc, "WEB_UI_VERSION 2.2.12")
-    check("<span class='fver'>2.2.12</span>" in webui and
-          "<span class='v'>2.2.12</span>" in webui, "web_ui.h shows 2.2.12")
+    check('#define WEB_UI_VERSION "2.2.13"' in webc, "WEB_UI_VERSION 2.2.13")
+    check("<span class='fver'>2.2.13</span>" in webui and
+          "<span class='v'>2.2.13</span>" in webui, "web_ui.h shows 2.2.13")
     check("#include \"ui_editor_page.h\"" in webu, "ui_web.c serves the built-in editor (ui_editor_page.h)")
     # single exception audit in firmware/docs/examples
     hits = []
@@ -600,7 +600,7 @@ int main(void) {
 def test_docs():
     print("[10] docs/lua-api.md + example-lang-packs + example-addons guides")
     doc = read(os.path.join(V2, "docs", "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.12"), "lua-api.md title is FoxClover v2.2.12")
+    check(doc.startswith("# FoxClover v2.2.13"), "lua-api.md title is FoxClover v2.2.13")
     for token in ("128 KiB", "1 MiB", "65536", "10초", "512개 / 8,192자",
                   "16 KiB, 실패 시 12 KiB → 10 KiB", "example-lang-packs/GUIDE.ko.md"):
         check(token in doc, "lua-api.md mentions %r" % token)

@@ -1,4 +1,4 @@
-# FoxClover v2.2.12 — Lua Add-on API (the `mr` module)
+# FoxClover v2.2.13 — Lua Add-on API (the `mr` module)
 
 [한국어](lua-api.md) · English
 
@@ -68,6 +68,11 @@ end
    - The `sha256` in `index.json` is checked with mbedTLS SHA-256; a mismatch is discarded.
    - Only on a match is it installed to `/flash/addons/<file>` through a temporary file → rename, and its CRC registered in `.trust`. **It never auto-runs right after download.**
    - If it is already present it is shown as `Installed` and can be downloaded again. If Wi-Fi is off, it raises STA to a saved AP (or the selected SSID) and tries; while you stay on the Get Add-ons screen Wi-Fi stays up so refreshing the list and installing several items does not toggle it every time. On leaving the screen it turns back off as before. If there is no Wi-Fi network to connect to, it shows a `Wi-Fi is off` notice. All buffers are allocated in PSRAM and freed on the success, HTTP error, size over cap, SHA mismatch, out of memory and cancel paths.
+6. **Settings ▸ Add-ons list** (2.2.13) — shows up to **64** `.lua` files in `/flash/addons`. Pressing an entry opens a 6-row action sheet: `Run` (default — press twice to run straight away) / `Auto-run ON·OFF` / `Pin·Unpin` / `Rename` (keypad, then one more confirm; keeps `.lua`, blocks duplicates) / `Delete` (one more confirm) / `Back` (long press closes too).
+   - `Auto-run`: at most **one** boot auto-run add-on (`/flash/addons/.autorun`); turning it on for another entry replaces the old one. It runs once at boot after the splash, radio init and `setup_mode()` have all finished, returns to the radio screen when done, and the setting stays. `Unknown sources`/`trust`/`-- @wifi` checks are the same as a normal run. **Skipped for this boot only**: right after an abnormal reset (panic, WDT, brownout) or a coredump, and when the boot `RECOVERY` menu ended with `CONTINUE BOOT`.
+   - `Pin`: pinned entries are grouped at the top (alphabetical inside each group) and get a `*` marker before the name. The list lives in `/flash/addons/.pins`.
+   - `Rename`/`Delete` also update/clean `Auto-run`, `Pin`, `.trust` and the per-add-on store (`.data/<stem>.kv`).
+   - **Add-on Settings** (2.2.13) has 4 rows: `Unknown sources`, `Root`, `Auto-run` (shows the current name, press to clear), `Back`.
 
 ---
 
@@ -439,6 +444,13 @@ same network as the radio. Just like the existing web admin screens it
 | `mr.web_html(html)` | copies HTML (UTF-8, `text/html; charset=utf-8`) to be served at `GET /addon` into PSRAM. Cap **64 KiB** — over it: `false, "html too large (max 65536)"`. `nil` or an empty string clears it → `true` |
 | `mr.web_json(tbl_or_str)` | copies JSON (`application/json`) to be served at `GET /addon/data` into PSRAM. A table is serialised to JSON (strings, numbers, booleans, arrays, objects; nesting 12 levels, cycles refused); a string is used as it is. Cap **8 KiB** — over it: `false, "json too large (max 8192)"`. `nil`/empty string clears it |
 | `mr.web_url()` | the `"http://<IP>/addon"` string. `nil` when Wi-Fi is off |
+| `mr.web_poll()` | (2.2.13) returns the **oldest** message the browser posted to `POST /addon/cmd` as a string, or `nil` when the queue is empty. One message per call, max 2 KiB |
+
+**Browser → add-on (`POST /addon/cmd`, 2.2.13)** — the body (JSON or plain text) is
+delivered as it is, max **2048 B**. Success `{"ok":true}`, empty or too large `413`,
+full 8-slot × 2 KiB PSRAM ring `503`. Basic Auth and `Cache-Control: no-store` match
+`/addon`. The add-on drains it with `mr.web_poll()`; the queue is cleared together
+with the page buffers when the add-on exits or errors.
 
 - The page and JSON **exist only while the add-on is running**. When the add-on
   ends or exits with an error, everything is released automatically (no memory
@@ -460,11 +472,15 @@ same network as the radio. Just like the existing web admin screens it
 
 function main()
   mr.web_html("<html><body style='background:#0B121C;color:#E8EDF5'>" ..
-              "<h1>hello from the radio</h1></body></html>")
+              "<h1>hello from the radio</h1>" ..
+              "<button onclick=\"fetch('/addon/cmd',{method:'POST',body:'ping'})\">ping</button>" ..
+              "</body></html>")
   mr.web_json({ rssi = mr.get_rssi(), freq = mr.get_freq() })
   while true do
     local ev = mr.poll_input()
     if ev == "long" then mr.exit() end   -- @hold: exit yourself (required)
+    local cmd = mr.web_poll()            -- browser button/text (nil when empty)
+    if cmd then mr.log("got: " .. cmd) end
     mr.web_json({ rssi = mr.get_rssi(), snr = mr.get_snr() })
     mr.sleep(500)
   end
@@ -553,6 +569,64 @@ duplicated to stereo from the back), and no stack is used. `mr.i2s_setup()`
 is Root-only from 2.2.5. External I²S DAC playback has not been verified on
 hardware yet (theory and host tests only), so try it at low volume first.
 
+- From 2.2.13 `audio_i2s_pin_reserved()` also reserves the ESP32-S3 internal
+  flash pins **26–32** (alongside the 33–37 PSRAM pins).
+
+### 8.1 EXPERIMENTAL · NOT WORKING WELL: internal RF/EMI coupled melody — `mr.rf_*` (2.2.13)
+
+> **EXPERIMENTAL · NOT WORKING WELL · Root only · OFF by default.** The
+> stock unit has no speaker DAC, so this drives one spare case-internal pin (GPIO
+> **11–14** only) with a square-wave LW/MW/SW carrier and keys it on and off at
+> audio tone rates (`hz`, 50% square-wave OOK/AM) to see whether a very weak
+> chiptune melody reaches an AM/SW receiver or the radio's own antenna. **Do not attach an external antenna
+> or wire** — case-internal weak coupling experiment only (observe local radio
+> regulations).
+>
+> **Device result (2027-01-02): not working well.** On LW (200 kHz) it is heard
+> only as a **single high-tone noise** and pitches are not distinguishable
+> (440/880/1500 Hz all sound the same). The backlight stays normal after the RF
+> carrier was moved to `LEDC timer 1 / channel 1` — separate from the backlight's
+> timer 0 / channel 0 — and that was confirmed on the device.
+
+| Function | Description |
+|---|---|
+| `mr.rf_tone(hz, ms[, pin, carrier_hz])` | Root only. Single tone: `hz` 0 (rest) or 1–20000, `ms` 1–60000. `pin` omitted picks the first free GPIO 11–14. `carrier_hz` omitted/0 = **200000 Hz (LW)**. `true` on success, `nil, err` on failure |
+| `mr.rf_play(notes[, pin, carrier_hz])` | Root only. `notes = { {hz=440, ms=200}, {0, 100}, ... }` (positional `{hz, ms}` accepted), max **64 notes**, 600 s total. Asynchronous — never blocks the Lua task |
+| `mr.rf_stop()` | Stops the carrier, stops LEDC and returns the pin to input (high impedance). Also cleaned up automatically on add-on exit/error |
+
+- Only **GPIO 11–14** are allowed. A pin used by I2S TX (configured or open), the
+  I2S microphone or another active RF carrier is refused.
+- Carrier range **100 kHz – 30 MHz** (LW 153–279 kHz / MW 520–1710 kHz / SW 2.3–26.1 MHz
+  direct match). LEDC duty resolution is chosen automatically (1–10 bits at an
+  80 MHz APB source).
+- Implementation: LEDC timer 1 / channel 1 PWM carrier (backlight PWM keeps
+  timer 0 / channel 0) + `esp_timer` one-shot note durations + a **1 MHz
+  `gptimer` alarm ISR (OOK)** that toggles the pad output enable (OEN_SEL=1,
+  `GPIO_ENABLE_REG[n]`) every half audio period `1,000,000 / (2 × hz)` µs to
+  produce 50% square-wave OOK (AM) modulation (440 Hz → 1,136 µs, 880 Hz →
+  568 µs). A rest (`hz=0`) stops the alarm and turns the output off. The pitch
+  is clamped to **20–5000 Hz** for the AM audio band (20000 Hz request →
+  5000 Hz, 5 Hz request → 20 Hz). On exit `rf_tone_cleanup()` stops, disables
+  and deletes the `gptimer`, stops and deletes the `esp_timer`, calls
+  `ledc_stop()` and restores the GPIO to input.
+- Without Root: `nil, "root required: rf_tone"` etc. Phantom pins 22–25 (they do
+  not exist on ESP32-S3) were also removed from the `gpio_mode/read/write` allow
+  list (allowed: 11–14).
+
+### 8.2 EXPERIMENTAL · UNVERIFIED ON HARDWARE: external I2S microphone RX — `mr.mic_*` (2.2.13)
+
+> **EXPERIMENTAL · UNVERIFIED ON HARDWARE · Root only · OFF by default.** A
+> standalone **RX** channel for a digital I2S microphone such as INMP441 (no
+> full-duplex with the TX MAX98357A yet — `mic_setup` refuses while the TX path
+> is configured or open). The stock ATS-Mini has no I2S microphone, so this has
+> not been verified on real hardware (theory and host tests only).
+
+| Function | Description |
+|---|---|
+| `mr.mic_setup(bclk, lrck, din[, rate])` | Root only. Three distinct **GPIO 11–14** pins only (reserved / I2S TX / RF carrier collisions refused). `rate` 8000–48000, default 16000. `true` on success, `nil, err` on failure |
+| `mr.mic_level()` | Returns `rms, peak` (integers 0–1000). Reads 32-bit left-slot mono (24-bit sample) and computes RMS/peak. `nil, err` when not set up or on read failure |
+| `mr.mic_stop()` | Disables and deletes the I2S channel and returns the pins to input. Also cleaned up automatically on add-on exit/error |
+
 ---
 
 ## 9. GPIO · I²C (Root only)
@@ -561,9 +635,9 @@ hardware yet (theory and host tests only), so try it at low volume first.
 -- @name SHT sensor probe
 
 function main()
-  mr.gpio_mode(23, "in")
-  mr.gpio_mode(22, "out")
-  mr.gpio_write(22, 1)
+  mr.gpio_mode(13, "in")
+  mr.gpio_mode(14, "out")
+  mr.gpio_write(14, 1)
   local ok = mr.i2c_write(0x44, {0x24, 0x00})
   mr.sleep(20)
   local raw = mr.i2c_read(0x44, 6)

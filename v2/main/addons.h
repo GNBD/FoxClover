@@ -28,6 +28,7 @@
 #include <stddef.h>
 
 #include "addon_catalog.h"
+#include "addons_prefs.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -98,6 +99,31 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err,
 bool addons_catalog_installed(const char *file);
 /* Releases the temporary Wi-Fi STA that the downloader brought up (if any). */
 void addons_catalog_end(void);
+
+/* ---- FoxClover 2.2.13: boot auto-run (.autorun) + pins (.pins) ---- */
+/* Reads /flash/addons/.autorun. Returns true with the valid .lua name in out
+   (empty/invalid/missing file -> false). */
+bool addons_autorun_get(char *out, size_t n);
+/* Saves (or clears when name is NULL/"") the single boot auto-run add-on. */
+bool addons_autorun_set(const char *name);
+void addons_autorun_clear(void);
+/* Loaded pin list (PSRAM, lazy). Never NULL after the first call. */
+const addons_pins_t *addons_pins_get(void);
+bool addons_pin_is(const char *name);
+/* Toggles a pin, saves .pins and returns the new pinned state. */
+bool addons_pin_toggle(const char *name);
+bool addons_pins_rename_entry(const char *old_name, const char *new_name);
+bool addons_pins_remove_entry(const char *name);
+/* Runs the saved auto-run add-on once at boot after splash/radio/setup.
+   Skips this boot only (setting kept) on an abnormal reset / coredump or
+   after the boot RECOVERY menu's CONTINUE BOOT. */
+bool addons_boot_autorun(bool abnormal_reset, bool recovery_continue);
+/* Keep /flash/addons/.trust in sync with Rename / Delete. */
+bool addons_trust_rename(const char *old_name, const char *new_name);
+bool addons_trust_remove(const char *name);
+/* Rename / remove the per-add-on store file addons/.data/<stem>.kv. */
+void addons_store_rename(const char *old_name, const char *new_name);
+void addons_store_remove(const char *name);
 
 #ifdef __cplusplus
 }

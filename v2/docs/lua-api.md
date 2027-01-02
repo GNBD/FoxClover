@@ -1,4 +1,4 @@
-# FoxClover v2.2.12 — Lua 애드온 API (`mr` 모듈)
+# FoxClover v2.2.13 — Lua 애드온 API (`mr` 모듈)
 
 한국어 · [English](lua-api.en.md)
 
@@ -104,6 +104,23 @@ end
      하나도 없으면 `Wi-Fi is off` 안내를 띄운다. 모든 버버는 PSRAM 에서
      잡고 성공·HTTP 오류·크기 초과·SHA 불일치·메모리 부족·취소 경로에서 모두
      해제한다.
+6. **Settings ▸ Add-ons 목록** (2.2.13) — `/flash/addons` 의 `.lua` 를 최대 **64개**까지
+   보여 준다(`ADDONS_MENU_MAX` 32 → 64). 항목을 누르면 6줄 동작 시트가 열린다:
+   `Run` (기본 선택 — 두 번 누르면 바로 실행) / `Auto-run ON·OFF` / `Pin·Unpin` /
+   `Rename` (키패드 입력 후 한 번 더 확인, `.lua` 확장자 유지·중복 차단) /
+   `Delete` (한 번 더 확인) / `Back` (길게 누르기로도 닫기).
+   - `Auto-run`: 부팅 자동실행 애드온은 **최대 1개**(`/flash/addons/.autorun`).
+     다른 항목에서 켜면 기존 지정이 자동 교체된다. 스플래시·라디오 초기화·
+     `setup_mode()` 가 모두 끝난 뒤 부팅 최초 1회만 실행되고, 끝나면 라디오 화면으로
+     돌아오며 설정은 유지된다. `Unknown sources`/`trust`/`-- @wifi` 검사는 일반 실행과
+     동일하다. **이번 부팅만 건너뛰기**: 비정상 재부팅(패닉·WDT·브라운아웃) 또는
+     coredump 가 있던 직후, 부팅 중 `RECOVERY` 메뉴에서 `CONTINUE BOOT` 를 고른 경우.
+   - `Pin`: 핀된 항목은 맨 위에 모아 보여 주고(각 그룹 안은 알파벳순), 이름 앞에 `*`
+     표식이 붙는다. 목록은 `/flash/addons/.pins` 에 저장된다.
+   - `Rename`/`Delete` 는 `Auto-run`·`Pin`·`.trust`·저장소(`.data/<stem>.kv`) 를 함께
+     갱신/정리한다.
+   - **Add-on Settings** (2.2.13) 는 `Unknown sources` · `Root` · `Auto-run` (현재 지정
+     이름 표시, 누르면 해제) · `Back` 4줄이다.
 
 ---
 
@@ -477,6 +494,13 @@ end
 | `mr.web_html(html)` | `GET /addon` 으로 서빌할 HTML(UTF-8, `text/html; charset=utf-8`)을 PSRAM 에 복사해 둔다. 상한 **64 KiB** — 넘으면 `false, "html too large (max 65536)"`. `nil` 또는 빈 문자열이면 지운다 → `true` |
 | `mr.web_json(tbl_or_str)` | `GET /addon/data` 로 서빌할 JSON(`application/json`)을 PSRAM 에 복사해 둔다. 테이블이면 JSON 으로 직렬화(문자열·숫자·불리언·배열·객체, 중첩 12단계·순환 참조 거부), 문자열이면 그대로. 상한 **8 KiB** — 넘으면 `false, "json too large (max 8192)"`. `nil`/빈 문자열이면 지운다 |
 | `mr.web_url()` | `"http://<IP>/addon"` 문자열. Wi-Fi 가 꺼져 있으면 `nil` |
+| `mr.web_poll()` | (2.2.13) 브라우저가 `POST /addon/cmd` 로 보낸 메시지 중 **가장 오래된 1건**을 문자열로 돌려준다. 큐가 비면 `nil`. 한 번에 1건씩, 최대 2 KiB |
+
+**브라우저 → 애드온 (`POST /addon/cmd`, 2.2.13)** — 본문은 JSON 이든 일반 문자열이든
+그대로 전달된다(최대 **2048 B**). 성공 `{"ok":true}`, 본문이 비거나 초과하면 `413`,
+큐(8칸 × 2 KiB PSRAM 링)가 가득 차면 `503`. 기본 인증·`Cache-Control: no-store` 는
+`/addon` 과 같다. 애드온이 `mr.web_poll()` 로 꺼내며, 애드온 종료·오류 시 큐도 함께
+비워진다.
 
 - 페이지와 JSON 은 **애드온이 실행 중일 때만** 존재한다. 애드온이 끝나거나
   오류로 종료되면 자동으로 모두 해제되고(메모리 누수·이전 페이지 잔상 없음)
@@ -496,11 +520,15 @@ end
 
 function main()
   mr.web_html("<html><body style='background:#0B121C;color:#E8EDF5'>" ..
-              "<h1>hello from the radio</h1></body></html>")
+              "<h1>hello from the radio</h1>" ..
+              "<button onclick=\"fetch('/addon/cmd',{method:'POST',body:'ping'})\">ping</button>" ..
+              "</body></html>")
   mr.web_json({ rssi = mr.get_rssi(), freq = mr.get_freq() })
   while true do
     local ev = mr.poll_input()
     if ev == "long" then mr.exit() end   -- @hold: 직접 종료 (필수)
+    local cmd = mr.web_poll()            -- 브라우저 버튼/텍스트 (없으면 nil)
+    if cmd then mr.log("got: " .. cmd) end
     mr.web_json({ rssi = mr.get_rssi(), snr = mr.get_snr() })
     mr.sleep(500)
   end
@@ -576,6 +604,82 @@ end
 
 애드온이 끝나면 재생과 I²S 는 자동으로 정리된다.
 
+- `audio_i2s_pin_reserved()` 는 2.2.13 부터 ESP32-S3 내부 플래시 핀 **26~32** 도
+  예약으로 막는다(기존 33~37 PSRAM 과 함께). I²S·RF 실험 핀으로 쓸 수 없다.
+
+### 8.1 실험 · 잘 작동 안 함: 내부 RF/EMI 결합 멜로디 — `mr.rf_*` (2.2.13)
+
+> **EXPERIMENTAL · 잘 작동 안 함 · Root 전용 · 기본 OFF.** 스피커 DAC 가 없는
+> 순정 기기에서 케이스 내부의 빈 핀(GPIO **11~14** 중 하나)에 LW/MW/SW 대역
+> 사각파 반송파를 걸고, 음정(`hz`)으로 ON/OFF(50% 구형파 OOK·AM) 변조해 AM/SW 수신기나 라디오
+> 자체 안테나로 아주 약한 칩튠 멜로디가 들어오는지 보는 실험이다.
+> **외부 안테나·배선 연결 금지** — 케이스 내부 극미약 결합 전용(국내 전파 관련
+> 법규 준수). 다른 부하·회로에 선을 잇지 말 것.
+>
+> **실기 결과 (2027-01-02): 잘 작동 안 함.** LW(200 kHz)에서는 신호가 잡히지만
+> **단일 하이톤 노이즈**로만 들리고 음정 구분은 되지 않는다(440/880/1500 Hz 가 같은 소리).
+> 백라이트 PWM(`LEDC 타이머 0/채널 0`)과 분리해 `LEDC 타이머 1/채널 1` 로 옮긴 뒤
+> 백라이트가 정상 유지되는 것은 실기에서 확인했다.
+
+| 함수 | 설명 |
+|---|---|
+| `mr.rf_tone(hz, ms[, pin, carrier_hz])` | Root 전용. 단일 음: `hz` 0(쉼)·1~20000, `ms` 1~60000. `pin` 생략 시 GPIO 11~14 중 비어 있는 첫 핀. `carrier_hz` 생략/0 이면 **200000 Hz (LW)**. 성공 `true`, 실패 `nil, err` |
+| `mr.rf_play(notes[, pin, carrier_hz])` | Root 전용. `notes = { {hz=440, ms=200}, {0, 100}, ... }` (위치 인자 `{hz, ms}` 도 허용), 최대 **64음**·총 600초. 비동기 재생 — Lua 태스크를 블로킹하지 않는다 |
+| `mr.rf_stop()` | 반송파 정지 + LEDC 정지 + 핀을 입력(하이임피던스)으로 복원. 애드온 종료·오류 시에도 자동 정리된다 |
+
+- 허용 핀은 **GPIO 11~14 뿐**이다. I²S TX(설정·열림)나 I²S 마이크가 쓰는 핀, 다른
+  RF 반송파가 쓰는 핀과 겹치면 거부된다.
+- 반송파 범위 **100 kHz ~ 30 MHz** (LW 153~279 kHz / MW 520~1710 kHz / SW 2.3~26.1 MHz
+  직접 매칭). APB 80 MHz 기준 LEDC 듀티 해상도는 1~10비트로 자동 선택된다.
+- 구현: LEDC 타이머 1/채널 1 PWM 반송파(백라이트 PWM 은 타이머 0/채널 0 로 분리) + `esp_timer` 원샷으로
+  음 길이 진행 + **1 MHz `gptimer` 알람 ISR(OOK)** 이 음정 반주기 `1,000,000 / (2 × hz)` µs 마다
+  패드 출력 인에이블(OEN_SEL=1, `GPIO_ENABLE_REG[n]`)을 토글해 50% 구형파 OOK(AM) 변조를 만든다
+  (예: 440 Hz → 1,136 µs, 880 Hz → 568 µs). 쉼표(`hz=0`)는 알람 정지·출력 OFF.
+  음정은 AM 오디오 대역에 맞춰 **20~5000 Hz** 로 클램프된다(20000 Hz 요청 → 5000 Hz, 5 Hz 요청 → 20 Hz).
+  애드온 종료 시 `rf_tone_cleanup()` 이 `gptimer` stop·disable·delete, `esp_timer` 정지·삭제,
+  `ledc_stop()`·GPIO 입력 복원을 수행한다.
+- 루트가 아니면 `nil, "root required: rf_tone"` 등. GPIO 22~25(ESP32-S3 에 없는 핀)는
+  기존 `gpio_mode/read/write` 허용 목록에서도 제거됐다(허용: 11~14).
+
+```lua
+-- @name RF melody experiment (Root, experimental — not working well on hardware)
+function main()
+  if not mr.rf_play({ {660, 150}, {880, 150}, {0, 80}, {990, 250} }, 11, 200000) then
+    mr.toast("RF FAILED")
+  end
+  mr.sleep(2000)
+  mr.rf_stop()
+end
+```
+
+### 8.2 실험 · 실기기 미검증: 외부 I²S 마이크 RX — `mr.mic_*` (2.2.13)
+
+> **EXPERIMENTAL · 실기기 미검증 · Root 전용 · 기본 OFF.** INMP441 같은 디지털
+> I²S 마이크 입력을 받는 **단독 RX** 채널이다(TX MAX98357A 와의 풀듀플렉스는
+> 아직 지원하지 않는다 — TX 가 설정/열림 상태면 `mic_setup` 이 거부된다).
+> 순정 ATS-Mini 에는 I²S 마이크가 없어 실제 하드웨어 검증은 하지 않았다(이론·호스트
+> 테스트만).
+
+| 함수 | 설명 |
+|---|---|
+| `mr.mic_setup(bclk, lrck, din[, rate])` | Root 전용. 세 핀은 서로 다른 **GPIO 11~14** 만 허용(예약·I²S TX·RF 반송파 충돌 거부). `rate` 8000~48000, 기본 16000. 성공 `true`, 실패 `nil, err` |
+| `mr.mic_level()` | 현재 레벨을 `rms, peak` (각각 0~1000 정수)로 돌려준다. 32비트 슬롯(24비트 샘플)을 좌측 슬롯 모노로 읽어 RMS/피크를 계산. 설정 전·읽기 실패면 `nil, err` |
+| `mr.mic_stop()` | I²S 채널 비활성·삭제 + 핀을 입력으로 복원. 애드온 종료·오류 시에도 자동 정리된다 |
+
+```lua
+-- @name I2S mic level (Root, hardware unverified)
+function main()
+  local ok, err = mr.mic_setup(11, 12, 13, 16000)
+  if not ok then mr.toast("MIC: " .. tostring(err)); return end
+  for i = 1, 20 do
+    local rms, peak = mr.mic_level()
+    mr.log("rms=" .. tostring(rms) .. " peak=" .. tostring(peak))
+    mr.sleep(100)
+  end
+  mr.mic_stop()
+end
+```
+
 **2.2.5 `audio_stream` 수정 메모:** 예전 스트림 태스크는 9,216 B 짜리 `int32`
 임시 버퍼를 8 KiB 스택 위에 잡아 두어 스택 오버플로가 났고, 스테레오에서
 `int32` 단어를 `int16` 처럼 읽어 소리가 깨졌다. 이제 임시 버퍼 없이 `pcm[]`
@@ -592,9 +696,9 @@ end
 -- @name SHT sensor probe
 
 function main()
-  mr.gpio_mode(23, "in")
-  mr.gpio_mode(22, "out")
-  mr.gpio_write(22, 1)
+  mr.gpio_mode(13, "in")
+  mr.gpio_mode(14, "out")
+  mr.gpio_write(14, 1)
   local ok = mr.i2c_write(0x44, {0x24, 0x00})
   mr.sleep(20)
   local raw = mr.i2c_read(0x44, 6)

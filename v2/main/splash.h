@@ -7,6 +7,8 @@
  */
 #pragma once
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -26,6 +28,11 @@ void splash_replay_cfox(void);
 /** @brief 스플래시 중 인코더 클릭을 감지해 복구 메뉴를 띄운다.
  *  계속/공장초기화(NVS 삭제 후 재부팅) 선택 가능. */
 void splash_service_input(void);
+
+/** @brief FoxClover 2.2.13: true when the boot RECOVERY menu ended with
+ *  CONTINUE BOOT (consumes the flag). Used to skip the boot auto-run add-on
+ *  for this boot only. */
+bool splash_take_recovery_continue(void);
 
 /** @brief 부팅 진행 단계 (label: 화면에 표시할 단계 이름) */
 void splash_progress(const char *label, int pct);

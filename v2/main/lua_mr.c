@@ -48,6 +48,8 @@
 #include "wifi.h"
 #include "audio_stream.h"
 #include "addon_web.h"
+#include "rf_tone.h"
+#include "mic_input.h"
 #include "eibi.h"
 #include "hmi.h"
 #include "solar.h"
@@ -1083,7 +1085,7 @@ static int l_power_off(lua_State *L)
 
 /* ------------------------------------------------------------- GPIO */
 
-static const int s_gpio_allow[] = {11, 12, 13, 14, 22, 23, 24, 25};
+static const int s_gpio_allow[] = {11, 12, 13, 14};
 
 static bool gpio_allowed(int pin)
 {
@@ -1816,6 +1818,186 @@ static int l_web_url(lua_State *L)
     char url[48];
     snprintf(url, sizeof(url), "http://%s/addon", ip);
     lua_pushstring(L, url);
+    return 1;
+}
+
+/* mr.web_poll() -> oldest POST /addon/cmd message (string) or nil when the
+   queue is empty. One message per call, max 2 KiB. */
+static int l_web_poll(lua_State *L)
+{
+    size_t len = 0;
+    char *msg = addon_web_cmd_pop(&len);
+    if (!msg) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushlstring(L, msg, len);
+    addon_web_cmd_free(msg);
+    return 1;
+}
+
+/* ------------------------------------- 2.2.13: 실험 RF/EMI 결합 멜로디 ----
+ * Root 전용. 허용 핀 GPIO 11..14, 케이스 내부 극미약 결합 실험 전용. */
+static int l_rf_tone(lua_State *L)
+{
+    if (!ctx(L)->root) {
+        return deny_root(L, "rf_tone");
+    }
+    lua_Integer hz = luaL_checkinteger(L, 1);
+    lua_Integer ms = luaL_checkinteger(L, 2);
+    int pin;
+    if (lua_isnoneornil(L, 3)) {
+        pin = rf_tone_free_pin();
+        if (pin < 0) {
+            lua_pushnil(L);
+            lua_pushstring(L, "no free GPIO 11..14");
+            return 2;
+        }
+    } else {
+        pin = (int)luaL_checkinteger(L, 3);
+    }
+    lua_Integer carrier = luaL_optinteger(L, 4, 0);
+    if (hz < 0 || hz > RF_TONE_MAX_HZ || ms < 1 || ms > RF_TONE_MAX_MS) {
+        return luaL_error(L, "E_ARG: rf_tone hz/ms");
+    }
+    if (carrier < 0 || carrier > (lua_Integer)RF_TONE_CARRIER_MAX) {
+        return luaL_error(L, "E_ARG: carrier");
+    }
+    char err[48];
+    err[0] = '\0';
+    if (!rf_tone_tone((uint16_t)hz, (uint16_t)ms, pin, (uint32_t)carrier,
+                      err, sizeof(err))) {
+        lua_pushnil(L);
+        lua_pushstring(L, err[0] ? err : "rf_tone failed");
+        return 2;
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+/* mr.rf_play(notes [, pin [, carrier_hz]]): notes = { {hz=440, ms=200}, ... }
+   (positional {hz, ms} also accepted; hz 0 = rest). Non-blocking. */
+static int l_rf_play(lua_State *L)
+{
+    if (!ctx(L)->root) {
+        return deny_root(L, "rf_play");
+    }
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua_Integer n = (lua_Integer)luaL_len(L, 1);
+    if (n < 1 || n > RF_TONE_MAX_NOTES) {
+        return luaL_error(L, "E_ARG: 1..%d notes", RF_TONE_MAX_NOTES);
+    }
+    int pin;
+    if (lua_isnoneornil(L, 2)) {
+        pin = rf_tone_free_pin();
+        if (pin < 0) {
+            lua_pushnil(L);
+            lua_pushstring(L, "no free GPIO 11..14");
+            return 2;
+        }
+    } else {
+        pin = (int)luaL_checkinteger(L, 2);
+    }
+    lua_Integer carrier = luaL_optinteger(L, 3, 0);
+    if (carrier < 0 || carrier > (lua_Integer)RF_TONE_CARRIER_MAX) {
+        return luaL_error(L, "E_ARG: carrier");
+    }
+    rf_note_t notes[RF_TONE_MAX_NOTES];
+    uint32_t total = 0;
+    for (lua_Integer i = 1; i <= n; ++i) {
+        lua_rawgeti(L, 1, (lua_Integer)i);
+        if (!lua_istable(L, -1)) {
+            lua_pop(L, 1);
+            return luaL_error(L, "notes must be {hz, ms} tables");
+        }
+        lua_getfield(L, -1, "hz");
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            lua_rawgeti(L, -1, 1);
+        }
+        lua_Integer hz = luaL_checkinteger(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, -1, "ms");
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            lua_rawgeti(L, -1, 2);
+        }
+        lua_Integer ms = luaL_checkinteger(L, -1);
+        lua_pop(L, 1);
+        lua_pop(L, 1);              /* the note table */
+        if (hz < 0 || hz > RF_TONE_MAX_HZ || ms < 1 || ms > RF_TONE_MAX_MS) {
+            return luaL_error(L, "E_ARG: note hz/ms");
+        }
+        total += (uint32_t)ms;
+        if (total > RF_TONE_TOTAL_MS_MAX) {
+            return luaL_error(L, "E_ARG: melody too long");
+        }
+        notes[i - 1].hz = (uint16_t)hz;
+        notes[i - 1].ms = (uint16_t)ms;
+    }
+    char err[48];
+    err[0] = '\0';
+    if (!rf_tone_play(notes, (int)n, pin, (uint32_t)carrier, err,
+                      sizeof(err))) {
+        lua_pushnil(L);
+        lua_pushstring(L, err[0] ? err : "rf_play failed");
+        return 2;
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+static int l_rf_stop(lua_State *L)
+{
+    rf_tone_stop();
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+/* ------------------- 2.2.13: 실험 외부 I2S 마이크 입력 (실기기 미검증) ----
+ * Root 전용, GPIO 11..14, 단독 RX 채널. */
+static int l_mic_setup(lua_State *L)
+{
+    if (!ctx(L)->root) {
+        return deny_root(L, "mic_setup");
+    }
+    int bclk = (int)luaL_checkinteger(L, 1);
+    int lrck = (int)luaL_checkinteger(L, 2);
+    int din = (int)luaL_checkinteger(L, 3);
+    int rate = (int)luaL_optinteger(L, 4, MIC_RATE_DEFAULT);
+    char err[48];
+    err[0] = '\0';
+    if (!mic_input_setup(bclk, lrck, din, rate, err, sizeof(err))) {
+        lua_pushnil(L);
+        lua_pushstring(L, err[0] ? err : "mic_setup failed");
+        return 2;
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+
+/* mr.mic_level() -> rms, peak (each 0..1000) | nil, err */
+static int l_mic_level(lua_State *L)
+{
+    if (!ctx(L)->root) {
+        return deny_root(L, "mic_level");
+    }
+    int rms = 0, peak = 0;
+    if (!mic_input_level(&rms, &peak)) {
+        lua_pushnil(L);
+        lua_pushstring(L, mic_input_active() ? "mic read failed"
+                                             : "mic not set up");
+        return 2;
+    }
+    lua_pushinteger(L, rms);
+    lua_pushinteger(L, peak);
+    return 2;
+}
+
+static int l_mic_stop(lua_State *L)
+{
+    mic_input_stop();
+    lua_pushboolean(L, true);
     return 1;
 }
 
@@ -2937,7 +3119,11 @@ static const luaL_Reg s_radio_funcs[] = {
     {"audio_volume", l_audio_volume},
     {"audio_active", l_audio_active}, {"audio_state", l_audio_state},
     {"web_html", l_web_html}, {"web_json", l_web_json},
-    {"web_url", l_web_url},
+    {"web_url", l_web_url}, {"web_poll", l_web_poll},
+    {"rf_tone", l_rf_tone}, {"rf_play", l_rf_play},
+    {"rf_stop", l_rf_stop},
+    {"mic_setup", l_mic_setup}, {"mic_level", l_mic_level},
+    {"mic_stop", l_mic_stop},
     {"wifi_status", l_wifi_status}, {"http_get", l_http_get},
     {"http_post", l_http_post},
     {"wifi_on", l_wifi_on}, {"wifi_off", l_wifi_off},

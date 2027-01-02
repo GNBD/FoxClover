@@ -49,6 +49,9 @@ static int  s_cfg_dout = AUDIO_I2S_PIN_OFF;
 static bool s_cfg_loaded;
 
 static i2s_chan_handle_t s_tx;
+static int s_open_bclk = AUDIO_I2S_PIN_OFF;
+static int s_open_lrc  = AUDIO_I2S_PIN_OFF;
+static int s_open_dout = AUDIO_I2S_PIN_OFF;
 static TaskHandle_t      s_task;
 static volatile bool     s_run;
 static char              s_url[256];
@@ -207,6 +210,9 @@ esp_err_t audio_stream_setup(int bclk, int lrck, int din, int mclk, int rate)
         return e;
     }
     s_rate = rate;
+    s_open_bclk = bclk;
+    s_open_lrc = lrck;
+    s_open_dout = din;
     set_state(AUDIO_STREAM_IDLE, NULL);
     ESP_LOGI(TAG, "I2S ready bclk=%d lrck=%d din=%d mclk=%d %d Hz",
              bclk, lrck, din, mclk, rate);
@@ -395,6 +401,7 @@ void audio_stream_release(void)
         i2s_del_channel(s_tx);
         s_tx = NULL;
     }
+    s_open_bclk = s_open_lrc = s_open_dout = AUDIO_I2S_PIN_OFF;
     s_vol = 100;
     set_state(AUDIO_STREAM_OFF, NULL);
 }
@@ -407,4 +414,29 @@ void audio_stream_set_volume(int pct)
 bool audio_stream_active(void)
 {
     return s_task != NULL && s_run;
+}
+
+bool audio_stream_i2s_open(void)
+{
+    return s_tx != NULL;
+}
+
+/* True when the pin belongs to the optional I2S TX path: either configured
+   (NVS pins, reserved for the DAC) or currently opened. Used by the RF
+   tone / I2S mic setup to refuse conflicting pins. */
+bool audio_stream_pin_busy(int pin)
+{
+    if (pin < 0) {
+        return false;
+    }
+    config_load();
+    if (s_cfg_bclk >= 0 && (pin == s_cfg_bclk || pin == s_cfg_lrc ||
+                            pin == s_cfg_dout)) {
+        return true;
+    }
+    if (s_tx && (pin == s_open_bclk || pin == s_open_lrc ||
+                 pin == s_open_dout)) {
+        return true;
+    }
+    return false;
 }

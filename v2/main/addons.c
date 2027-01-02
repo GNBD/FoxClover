@@ -41,6 +41,9 @@
 #include "ui_queue.h"
 #include "audio_stream.h"
 #include "addon_web.h"
+#include "addon_store.h"
+#include "rf_tone.h"
+#include "mic_input.h"
 #include "wifi_restore_plan.h"
 #include "ble.h"
 #include "wifi.h"
@@ -2530,8 +2533,8 @@ static bool trust_has(const char *file, uint32_t crc)
                 memcpy(line, p, n);
                 line[n] = '\0';
                 unsigned c = 0;
-                char name[40];
-                if (sscanf(line, "%x %39s", &c, name) == 2 &&
+                char name[48];
+                if (sscanf(line, "%x %47s", &c, name) == 2 &&
                     strcmp(name, base) == 0 && c == crc) {
                     found = true;
                     break;
@@ -2574,8 +2577,8 @@ static void trust_register(const char *file, uint32_t crc)
             memcpy(line, buf + pos, cn);
             line[cn] = '\0';
             unsigned c = 0;
-            char name[40];
-            bool same = (sscanf(line, "%x %39s", &c, name) == 2 &&
+            char name[48];
+            bool same = (sscanf(line, "%x %47s", &c, name) == 2 &&
                          strcmp(name, file) == 0);
             if (!same) {
                 memmove(buf + o, buf + pos, n);
@@ -2991,6 +2994,9 @@ static void wifi_restore_after_addon(void)
 
 void addons_restore_system(void)
 {
+    /* 2.2.13: 실험 하드웨어(외부 I2S 마이크 RX, RF/EMI 반송파) 정리 */
+    mic_input_stop();
+    rf_tone_cleanup();
     if (s_prev_ble) {
         ble_set_enabled(true);
     }
@@ -3092,7 +3098,9 @@ done:
         heap_caps_free(src);
     }
     audio_stream_release();   /* 애드온이 연 웹 라디오/I2S 도 함께 끈다 */
-    addon_web_clear();        /* 2.2.12: /addon · /addon/data 페이지 해제 */
+    mic_input_stop();         /* 2.2.13: 실험 I2S 마이크 RX 해제 */
+    rf_tone_cleanup();        /* 2.2.13: 실험 RF/EMI 반송파 정지 + 핀 복원 */
+    addon_web_clear();        /* 2.2.12: /addon · /addon/data 페이지 + /addon/cmd 큐 해제 */
     s_app_hold = false;
     heap_caps_free(job);
     s_app_done = true;
@@ -3625,6 +3633,294 @@ int addons_catalog_install(const addon_remote_item_t *it, char *err, size_t n)
     ESP_LOGI(TAG, "installed %s (%d B, crc %08x)", it->file, got,
              (unsigned)crc);
     return 0;
+}
+
+/* ------------------------------------- 2.2.13: .autorun / .pins ---- */
+
+#define AUTORUN_FILE "addons/.autorun"
+#define PINS_FILE    "addons/.pins"
+#define PINS_BUF_CAP (ADDONS_PINS_MAX * (ADDONS_PREFS_NAME_MAX + 1) + 1)
+
+static addons_pins_t *s_pins;
+static bool s_pins_loaded;
+
+static addons_pins_t *pins_ensure(void)
+{
+    if (!s_pins) {
+        s_pins = (addons_pins_t *)heap_caps_calloc(
+            1, sizeof(addons_pins_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        s_pins_loaded = false;
+    }
+    if (!s_pins) {
+        return NULL;
+    }
+    if (!s_pins_loaded) {
+        addons_pins_init(s_pins);
+        if (flashfs_ready()) {
+            char *buf = heap_caps_malloc(PINS_BUF_CAP,
+                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            if (buf) {
+                size_t len = 0;
+                if (flashfs_read_file(PINS_FILE, buf, PINS_BUF_CAP, &len)) {
+                    addons_pins_parse(s_pins, buf, len);
+                }
+                heap_caps_free(buf);
+            }
+        }
+        s_pins_loaded = true;
+    }
+    return s_pins;
+}
+
+static bool pins_save(const addons_pins_t *p)
+{
+    if (!p || !flashfs_ready()) {
+        return false;
+    }
+    flashfs_mkdir(ADDON_DIR);
+    char *buf = heap_caps_malloc(PINS_BUF_CAP,
+                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) {
+        return false;
+    }
+    int n = addons_pins_serialize(p, buf, PINS_BUF_CAP);
+    bool ok = (n >= 0) && flashfs_write_file(PINS_FILE, buf, (size_t)n, false);
+    heap_caps_free(buf);
+    return ok;
+}
+
+const addons_pins_t *addons_pins_get(void)
+{
+    return pins_ensure();
+}
+
+bool addons_pin_is(const char *name)
+{
+    const addons_pins_t *p = pins_ensure();
+    return p && addons_pins_contains(p, name);
+}
+
+bool addons_pin_toggle(const char *name)
+{
+    addons_pins_t *p = pins_ensure();
+    if (!p || !addons_name_valid(name)) {
+        return false;
+    }
+    bool now;
+    if (addons_pins_contains(p, name)) {
+        addons_pins_remove(p, name);
+        now = false;
+    } else {
+        if (!addons_pins_add(p, name)) {
+            return false;
+        }
+        now = true;
+    }
+    pins_save(p);
+    return now;
+}
+
+bool addons_pins_rename_entry(const char *old_name, const char *new_name)
+{
+    addons_pins_t *p = pins_ensure();
+    if (!p || !addons_name_valid(new_name)) {
+        return false;
+    }
+    if (!addons_pins_rename(p, old_name, new_name)) {
+        return true;                /* not pinned: nothing to change */
+    }
+    return pins_save(p);
+}
+
+bool addons_pins_remove_entry(const char *name)
+{
+    addons_pins_t *p = pins_ensure();
+    if (!p) {
+        return false;
+    }
+    if (!addons_pins_remove(p, name)) {
+        return true;                /* not pinned: nothing to change */
+    }
+    return pins_save(p);
+}
+
+bool addons_autorun_get(char *out, size_t n)
+{
+    if (out && n) {
+        out[0] = '\0';
+    }
+    if (!flashfs_ready() || !out || n < 6) {
+        return false;
+    }
+    char buf[128];
+    size_t len = 0;
+    if (!flashfs_read_file(AUTORUN_FILE, buf, sizeof(buf), &len)) {
+        return false;
+    }
+    return addons_autorun_parse(buf, len, out, n);
+}
+
+bool addons_autorun_set(const char *name)
+{
+    if (!flashfs_ready()) {
+        return false;
+    }
+    flashfs_mkdir(ADDON_DIR);
+    if (!name || !name[0]) {
+        return flashfs_write_file(AUTORUN_FILE, "", 0, false);
+    }
+    if (!addons_name_valid(name)) {
+        return false;
+    }
+    char line[ADDONS_PREFS_NAME_MAX + 2];
+    int ln = snprintf(line, sizeof(line), "%s\n", name);
+    if (ln <= 0 || ln >= (int)sizeof(line)) {
+        return false;
+    }
+    return flashfs_write_file(AUTORUN_FILE, line, (size_t)ln, false);
+}
+
+void addons_autorun_clear(void)
+{
+    (void)addons_autorun_set(NULL);
+}
+
+bool addons_boot_autorun(bool abnormal_reset, bool recovery_continue)
+{
+    char name[ADDONS_PREFS_NAME_MAX];
+    bool have = addons_autorun_get(name, sizeof(name));
+    char path[80];
+    path[0] = '\0';
+    bool exists = false;
+    if (have) {
+        snprintf(path, sizeof(path), "addons/%s", name);
+        exists = flashfs_ready() && flashfs_size(path) > 0;
+    }
+    addons_boot_decision_t d = addons_autorun_decide(
+        have, exists, abnormal_reset, recovery_continue);
+    if (d != ADDONS_BOOT_RUN) {
+        if (have) {
+            ESP_LOGI(TAG, "autorun %s skipped this boot (reason %d)",
+                     name, (int)d);
+        }
+        return false;
+    }
+    ESP_LOGI(TAG, "autorun %s", path);
+    if (!addons_run_path(path)) {
+        ESP_LOGW(TAG, "autorun failed: %s", addons_last_error());
+        return false;
+    }
+    return true;
+}
+
+/* ---- /flash/addons/.trust name sync on Rename / Delete ---- */
+
+/* Rewrites the trust list: rename_op=true replaces old_name with new_name,
+   otherwise removes the entry for old_name. CRC values are preserved. */
+static bool trust_edit(bool rename_op, const char *old_name,
+                       const char *new_name)
+{
+    if (!old_name || !old_name[0] || !flashfs_ready()) {
+        return false;
+    }
+    if (flashfs_size(TRUST_FILE) < 0) {
+        return true;                /* no trust list: nothing to update */
+    }
+    const size_t cap = 4096;
+    char *in = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    char *out = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!in || !out) {
+        if (in) {
+            heap_caps_free(in);
+        }
+        if (out) {
+            heap_caps_free(out);
+        }
+        return false;
+    }
+    size_t len = 0;
+    size_t o = 0;
+    bool changed = false;
+    if (flashfs_read_file(TRUST_FILE, in, cap, &len)) {
+        size_t pos = 0;
+        while (pos < len && o + 80 < cap) {
+            const char *nl = memchr(in + pos, '\n', len - pos);
+            size_t n = nl ? (size_t)(nl - (in + pos) + 1) : (len - pos);
+            char line[96];
+            size_t cn = n < sizeof(line) ? n : sizeof(line) - 1;
+            memcpy(line, in + pos, cn);
+            line[cn] = '\0';
+            unsigned c = 0;
+            char nm[48];
+            if (sscanf(line, "%x %47s", &c, nm) == 2 &&
+                strcmp(nm, old_name) == 0) {
+                changed = true;
+                if (rename_op && new_name && new_name[0]) {
+                    int w = snprintf(out + o, cap - o, "%08x %s\n", c,
+                                     new_name);
+                    if (w > 0 && o + (size_t)w < cap) {
+                        o += (size_t)w;
+                    }
+                }
+            } else if (o + n < cap) {
+                memcpy(out + o, in + pos, n);
+                o += n;
+            }
+            pos += n;
+        }
+    }
+    bool ok = true;
+    if (changed) {
+        ok = flashfs_write_file(TRUST_FILE, out, o, false);
+    }
+    heap_caps_free(in);
+    heap_caps_free(out);
+    return ok;
+}
+
+bool addons_trust_rename(const char *old_name, const char *new_name)
+{
+    return trust_edit(true, old_name, new_name);
+}
+
+bool addons_trust_remove(const char *name)
+{
+    return trust_edit(false, name, NULL);
+}
+
+/* ---- per-add-on store file (addons/.data/<stem>.kv) sync ---- */
+
+static void store_kv_of(const char *name, char *out, size_t n)
+{
+    char stem[ADDON_STORE_STEM_MAX + 1];
+    as_stem_from_path(name ? name : "", stem, sizeof(stem));
+    snprintf(out, n, "addons/.data/%s.kv", stem);
+}
+
+void addons_store_rename(const char *old_name, const char *new_name)
+{
+    if (!old_name || !new_name || !flashfs_ready()) {
+        return;
+    }
+    char a[64], b[64];
+    store_kv_of(old_name, a, sizeof(a));
+    store_kv_of(new_name, b, sizeof(b));
+    if (strcmp(a, b) == 0 || flashfs_size(a) < 0) {
+        return;
+    }
+    (void)flashfs_rename(a, b);
+}
+
+void addons_store_remove(const char *name)
+{
+    if (!name || !flashfs_ready()) {
+        return;
+    }
+    char a[64];
+    store_kv_of(name, a, sizeof(a));
+    if (flashfs_size(a) >= 0) {
+        (void)flashfs_remove(a);
+    }
 }
 
 /* ------------------------------------------------------------- 초기화 */

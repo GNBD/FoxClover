@@ -3,7 +3,7 @@
  * Copyright (c) miniradio Contributors
  * Copyright (c) 2026 GNBD
  *
- * Embedded single-page web UI — FoxClover 2.2.12 (all-in-one SPA).
+ * Embedded single-page web UI — FoxClover 2.2.13 (all-in-one SPA).
  * Served at /, /app and /radio unless a user file (flash web/index.html) overrides.
  * Plain inline HTML/CSS/JS/SVG, no external assets or CDNs, wired only to the
  * real endpoints:
@@ -138,7 +138,7 @@ static const char WEB_UI_HTML[] =
 ".links{grid-template-columns:1fr 1fr}\n"
 "}\n"
 "</style></head><body><div class='wrap'>\n"
-"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.12</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
+"<div class='top'><span class='fmark'><svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='#BAACF0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 11L8 4L12 8L16 4L19 11'/><circle cx='7.5' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='14' r='2.4' fill='#66C973' stroke='none'/><circle cx='10' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='14' cy='17' r='2.4' fill='#66C973' stroke='none'/><circle cx='12' cy='15.5' r='2.2' fill='#66C973' stroke='none'/></svg></span><span class='fword'><span class='ffox'>Fox</span><span class='fclov'>Clover</span></span><span class='fver'>2.2.13</span><span class='sp'></span><span class='pill'><span class='dot' id='wdot'></span><span id='wifi'>Offline</span></span></div>\n"
 "<nav><button class='on' data-t='radio'>Radio</button><button data-t='presets'>Presets</button><button data-t='addons'>Add-ons</button><button data-t='files'>Files</button><button data-t='system'>System</button></nav>\n"
 "\n"
 "<section id='tab-radio' class='tab on'><div class='card hero'>\n"
@@ -168,7 +168,8 @@ static const char WEB_UI_HTML[] =
 "<div class='tile'><div class='k'>/flash Used</div><div class='v' id='aFl'>--</div><div class='bar8'><i id='aFlBar'></i></div></div></div></div>\n"
 "<div class='card'><div class='sec'>UPLOAD &middot; /flash/addons</div>\n"
 "<input type='file' id='afile' accept='.lua' multiple><button class='btn pri' style='width:100%;margin-top:10px' onclick='uploadAddons()'>Upload .lua</button>\n"
-"<div class='hint'>Any .lua in /flash/addons appears on the radio under Add-ons.</div></div>\n"
+"<div class='hint'>Any .lua in /flash/addons appears on the radio under Add-ons.</div>\n"
+"<div class='btnRow'><a class='btn soft' href='/addon' target='_blank' rel='noopener' style='width:100%'>Open /addon page</a></div></div>\n"
 "<div class='card'><div class='sec'>INSTALLED</div><div id='alist' class='empty'>Loading...</div></div></section>\n"
 "\n"
 "<section id='tab-files' class='tab'>\n"
@@ -223,7 +224,7 @@ static const char WEB_UI_HTML[] =
 "<div class='hint' id='i2sHint'>Optional MAX98357A etc. Default -1 = off (no I2S, no DMA). Not verified on stock ATS-Mini hardware.</div></div>\n"
 "\n"
 "<div class='card' id='sec-info'><div class='sec'>INFO</div>\n"
-"<div class='row'><span class='k'>Version</span><span class='v'>2.2.12</span></div>\n"
+"<div class='row'><span class='k'>Version</span><span class='v'>2.2.13</span></div>\n"
 "<div class='row'><span class='k'>Firmware</span><span class='v'>FoxClover</span></div>\n"
 "<div class='row'><span class='k'>Chip</span><span class='v'>ESP32-S3 + SI4732</span></div>\n"
 "<div class='row'><span class='k'>Access point</span><span class='v'>FoxClover</span></div>\n"
@@ -234,7 +235,8 @@ static const char WEB_UI_HTML[] =
 "<a href='/setup'><span>Setup</span></a>\n"
 "<a href='/ui' target='_blank' rel='noopener'><span>UI Editor</span></a>\n"
 "<a href='/licenses'><span>Licenses</span></a>\n"
-"</div><div class='hint'>Built-in layout editor: /ui &middot; guides: gnbdatsmini.netlify.app</div></div></section>\n"
+"<a href='/addon' target='_blank' rel='noopener'><span>/addon</span></a>\n"
+"</div><div class='hint'>Built-in layout editor: /ui &middot; guides: gnbd.github.io/FoxClover/</div></div></section>\n"
 "\n"
 "<div class='foot'>AP: FoxClover &middot; MIT &middot; miniradio Contributors &amp; FoxClover<br>MIT License. Copyright (c) miniradio Contributors &amp; FoxClover\n"
 "<div class='sws'><button class='sw1' data-a='clover' title='Clover' onclick='setAccent(\"clover\")'></button><button class='sw2' data-a='lavender' title='Lavender' onclick='setAccent(\"lavender\")'></button><button class='sw3' data-a='blue' title='Blue' onclick='setAccent(\"blue\")'></button><button class='sw4' data-a='amber' title='Amber' onclick='setAccent(\"amber\")'></button></div></div></div>\n"

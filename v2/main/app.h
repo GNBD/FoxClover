@@ -125,7 +125,9 @@ typedef enum {
     /* FoxClover 2.2.5: non-fatal fullscreen error (add-on errors; radio keeps playing) */
     HMI_ERROR,
     /* FoxClover 2.2.10: Hidden Menu easter egg (About screen x 7 clicks) */
-    HMI_HIDDEN
+    HMI_HIDDEN,
+    /* FoxClover 2.2.13: Add-ons action sheet (6 rows) + rename/delete confirm */
+    HMI_ADDON_ACT, HMI_ADDON_CONFIRM
 } hmi_t;
 
 /* 퀵 메뉴 동작 */

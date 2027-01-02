@@ -1,4 +1,4 @@
-# FoxClover 2.2.12 — prebuilt images
+# FoxClover 2.2.13 — prebuilt images
 
 Every file here is built from this folder's sources with ESP-IDF v5.5.2
 (`idf.py build` + merged at `0x0`, target `esp32s3`). Nothing else is flashed:
@@ -6,27 +6,108 @@ no eFuse, Secure Boot or Flash Encryption settings are involved.
 
 | File | Flash offset | Size (B) | SHA-256 |
 |---|---|---|---|
-| `foxclover-merged.bin` | `0x0` (one-click) | 2,846,016 | `780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812` |
-| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,780,480 | `35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902` |
+| `foxclover-merged.bin` | `0x0` (one-click) | 2,863,424 | `bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35` |
+| `foxclover.bin` | `0x10000` (app0 / ota_0) | 2,797,888 | `4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7` |
 | `bootloader.bin` | `0x0` | 22,496 | `ab55aec52826d5ed52b45c8c38f173905298aa7155721166078396bddbdc13a3` |
 | `partition-table.bin` | `0x8000` | 3,072 | `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c` |
 
-App version: `2.2.12` (CMake project `foxclover`; app descriptor
-`project_name = "foxclover"`, `version = "2.2.12"`). Build number embedded in
-this image: `270101153230` (shown on the splash and About pages; hotfix build
-replacing `270101150009`). CPU default clock: 160 MHz (80 / 160 / 240
-selectable). **app0 remaining space: 889,536 B (`0xD92C0`)** — 8,096 B smaller
-than 2.2.11 (+656 B vs the first 2.2.12 RC build: the hotfix below).
-`sdkconfig` unchanged (`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash
-Encryption / eFuse off; `partition-table.bin` unchanged, `bootloader.bin`
-rebuilt for this image (same 22,496 B configuration, only its embedded build
-timestamp and checksum changed). `foxclover-merged.bin` is assembled at `0x0`
-from `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000)
-and `foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
+App version: `2.2.13` (CMake project `foxclover`; app descriptor
+`project_name = "foxclover"`, `version = "2.2.13"`). Build number embedded in
+this image: `270102120525` (shown on the splash and About pages). CPU default
+clock: 160 MHz (80 / 160 / 240 selectable). **app0 remaining space: 872,128 B
+(`0xD4EC0`)** — 17,408 B smaller than 2.2.12. `sdkconfig` unchanged
+(`sha256 bdfe37a0…53eb71f976`); Secure Boot / Flash Encryption / eFuse off;
+`partition-table.bin` and `bootloader.bin` unchanged (same as 2.2.12:
+`ab55aec5…`, 22,496 B). `foxclover-merged.bin` is assembled at `0x0` from
+`bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin` (0xE000) and
+`foxclover.bin` at `0x10000` (gaps filled with `0xFF`).
 `lobject.c.obj` keeps `%d` / `%.7g` (`LUA_32BITS=1`, no `%lld` / `%.14g`).
-**GitHub Release:** [FoxClover v2.2.12](https://github.com/GNBD/FoxClover/releases/tag/v2.2.12)
+**GitHub Release:** [FoxClover v2.2.13](https://github.com/GNBD/FoxClover/releases/tag/v2.2.13)
 
-## FoxClover 2.2.12 changes
+## FoxClover 2.2.13 changes
+
+* **`/addon` two-way communication — `POST /addon/cmd` + `mr.web_poll()`** —
+  the Lua add-on web page API from 2.2.12 was one-way (`Lua → browser`).
+  Browsers can now send a command back to the running add-on: `POST /addon/cmd`
+  (same Basic Auth as the other web routes; 1..2048 B per message; `413 Payload
+  Too Large` when empty or over 2 KiB; `503 Service Unavailable` when the
+  8-slot ring is full; returns `{"ok":true}`) pushes the body into an
+  **8-slot × 2 KiB PSRAM ring** (`ADDON_WEB_CMD_MAX 2048`, `ADDON_WEB_CMD_SLOTS
+  8`, no internal RAM). `mr.web_poll()` pops the oldest message as a string
+  (PSRAM copy, freed after the push) or returns `nil` when the queue is empty.
+  `addon_web_clear()` (add-on exit/error and before every run) now frees the
+  page buffers and empties the command ring together.
+* **Built-in Web UI `/addon` shortcuts + guides link** — the `Add-ons` tab and
+  `System → Links` now have an `Open /addon page` button (`href='/addon'`), and
+  the old `gnbdatsmini.netlify.app` guides hint in `web_ui.h` points to
+  `gnbd.github.io/FoxClover/`.
+* **Add-ons list limit 32 → 64 (`ADDONS_MENU_MAX`)** — the radio `Add-ons`
+  menu now lists up to 64 `.lua` files (`ui_addons.h`; `ui_shell.c` list entry
+  argument is `uint8_t`). Hidden files (`.trust`, `.autorun`, `.pins`, …) are
+  still skipped before counting.
+* **`Files` screen encoder lag fix** — every encoder detent used to call
+  `reload()` → `flashfs_list()` (folder reopen + `stat()` per file + `qsort()`)
+  and every redraw called `flashfs_info()` (`esp_littlefs_info()` over the
+  whole 5.6 MB LittleFS). `ui_files.c` now caches `s_fs_tot` / `s_fs_used`
+  (one `flashfs_info()` inside `reload()` only), `files_move()` just moves the
+  `s_cur` / `s_top` scroll window and redraws with zero flash calls, and
+  `reload()` runs only for folder open/up, new folder, rename and delete.
+* **Boot auto-run (`Auto-run`, max 1) + Add-ons action sheet + `Pin`** — a new
+  pure header `addons_prefs.h` (`.autorun`, `.pins`, name rules, boot policy)
+  and `addons_sheet_layout.h` (6-row sheet geometry for 320×170, no overlap with
+  the top bar or bottom hint). Stored at `/flash/addons/.autorun` and
+  `/flash/addons/.pins`. The chosen add-on runs once at boot, after the
+  splash, radio init and `setup_mode()` (`addons_boot_autorun()` in `main.c`);
+  when it ends or errors, the normal radio screen returns and the setting
+  stays for the next normal boot. This boot skips it when `RECOVERY → CONTINUE
+  BOOT` was chosen (`splash_take_recovery_continue()`) or after an abnormal
+  reset / coredump (`s_reset_bad || boot_core`) — the saved setting itself is
+  kept. `Add-ons → Settings` has 4 rows: `Unknown sources`, `Root`, `Auto-run`
+  (shows the current name; pressing clears it) and `Back`. Selecting an add-on
+  opens the 6-row action sheet: `Run`, `Auto-run ON/OFF`, `Pin/Unpin`,
+  `Rename` (one more NO/YES confirm), `Delete` (one more NO/YES confirm),
+  `Back` (hold also closes). Pinned add-ons sort to the top with a `* ` marker
+  (`addons_menu_is_pinned()`); Rename/Delete also sync Auto-run, pins, `.trust`
+  and the add-on `.data` kv key.
+* **[EXPERIMENTAL · NOT WORKING WELL] internal RF/EMI coupled melody —
+  `mr.rf_tone`, `mr.rf_play`, `mr.rf_stop`** — drives one spare case-internal
+  pin (GPIO **11–14** only) with an LEDC square-wave carrier (100 kHz–30 MHz,
+  default 200 kHz LW) keyed at the audio pitch by a 1 MHz `gptimer` alarm ISR
+  (50% OOK/AM, 20–5000 Hz clamp) + `esp_timer` one-shot note durations; 64
+  notes / 600 s, asynchronous, Root only, off by default, cleaned up on exit.
+  `rf_tone.c` uses `LEDC timer 1 / channel 1` — **separate from the backlight's
+  timer 0 / channel 0** (sharing them switched the backlight off) — and that
+  separation was confirmed on hardware. Phantom GPIO 22–25 (not present on
+  ESP32-S3) were removed from the `gpio_mode/read/write` allow list. **Device
+  result: not working well** — on LW it is heard only as a single high-tone
+  noise and pitches (440/880/1500 Hz) are not distinguishable.
+* **[EXPERIMENTAL · UNVERIFIED ON HARDWARE] external I²S microphone RX —
+  `mr.mic_setup`, `mr.mic_level`, `mr.mic_stop`** — standalone RX channel
+  (INMP441 etc., no full-duplex with the TX DAC) on three distinct GPIO 11–14
+  pins, `rate` 8000–48000 (default 16000), `mr.mic_level()` → `rms, peak`
+  (0–1000), Root only, off by default, full release on exit. Not verified on
+  real hardware (the stock ATS-Mini has no I²S microphone).
+  `audio_i2s_pin_reserved()` now also reserves the ESP32-S3 internal flash
+  pins **26–32** (alongside the 33–37 PSRAM pins); `audio_stream_pin_busy()`
+  blocks the configured/open TX pins for RF/mic setups.
+* **Version & docs** — 2.2.13 (CMake, `WEB_UI_VERSION`, Web UI version rows,
+  `/docs` banner). `v2/docs/lua-api.md` and `lua-api.en.md` document
+  `POST /addon/cmd` + `mr.web_poll()`, the 64-entry Add-ons list, Auto-run /
+  Pin, `mr.rf_*` (experimental · not working well) and `mr.mic_*`
+  (experimental · unverified on hardware).
+* **Build stats** — build `270102120525`; `foxclover.bin` 2,797,888 B
+  (+17,408 B vs 2.2.12) · sha256 `4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7`;
+  `foxclover-merged.bin` 2,863,424 B · sha256
+  `bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35`;
+  `bootloader.bin` 22,496 B (unchanged) · sha256
+  `ab55aec52826d5ed52b45c8c38f173905298aa7155721166078396bddbdc13a3`;
+  `partition-table.bin` unchanged · sha256
+  `b143c29658b58b6d8681876d40ee89a3914d88aacf7f263151a33c2051f7de1c`;
+  app0 free 872,128 B (`0xD4EC0`); `sdkconfig` unchanged; Secure Boot / Flash
+  Encryption / eFuse off; `LUA_32BITS=1`; host suite `test_v2213.py` added —
+  all suites pass.
+
+## FoxClover 2.2.12 changes (previous)
 
 * **Hotfix from the first device test (`fox_websdr.lua`) — SI4732 I²C
   serialization** — the SI4732 was driven from two FreeRTOS tasks without a

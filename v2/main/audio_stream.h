@@ -48,6 +48,9 @@ void audio_stream_stop(void);
 void audio_stream_release(void);         /* 정지 + I2S 해제 (애드온 종료 시) */
 void audio_stream_set_volume(int pct);   /* 0..100 */
 bool audio_stream_active(void);
+/* 2.2.13: I2S TX pin/channel state for RF-tone / mic conflict checks. */
+bool audio_stream_i2s_open(void);
+bool audio_stream_pin_busy(int pin);
 
 const char *audio_stream_state_name(void);   /* off|idle|connecting|playing|error */
 const char *audio_stream_last_error(void);   /* "" or short reason */

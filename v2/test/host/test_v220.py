@@ -390,7 +390,7 @@ def test_web_ui():
     check('Mini Radio Hub' not in wc and 'MINI-radio' not in wc and
           'Mini Radio' not in wc and 'Mini-radio' not in wc,
           "no legacy branding strings left in web.c")
-    check("WEB_UI_VERSION \"2.2.12\"" in wc or 'WEB_UI_VERSION "2.2.12"' in wc,
+    check("WEB_UI_VERSION \"2.2.13\"" in wc or 'WEB_UI_VERSION "2.2.13"' in wc,
           "web brand version chip is 2.2.12")
     check("WEB_ROOT_MAIN" not in wc and "WEB_ROOT_JS" not in wc,
           "legacy light radio page removed (/radio serves the SPA)")
@@ -424,8 +424,10 @@ def test_addons_menu():
     i = sh.find("/* Back(0), Add-on Settings(1)")
     check("addons_menu_count()" in sh and "addons_menu_name(d)" in sh,
           "rows after Back + Add-on Settings come from addons_menu_*")
-    check("addons_menu_run((int)e->arg)" in sh and "HMI_LUA" in sh,
-          "SH_ADDON press runs addons/<name> and enters HMI_LUA")
+    # 2.2.13: pressing a row opens the action sheet (Run is the default
+    # row, so a second press runs); the sheet's Run action calls addons_run_path.
+    check("addons_act_open((int)e->arg)" in sh and "HMI_LUA" in sh,
+          "SH_ADDON press opens the action sheet (2.2.13)")
     check("entry_value(e, v, sizeof(v));" in sh and "SH_ADDON" in sh.split(
         "entry_value")[2] if sh.count("entry_value") > 2 else False,
         "SH_ADDON shows file size badge via entry_value")
@@ -453,8 +455,8 @@ def test_lua_32bits():
 def test_version_and_safety():
     print("[build] version, prebuilt, safety")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.12")' in cm and
-          "project(foxclover VERSION 2.2.12)" in cm,
+    check('set(PROJECT_VER "2.2.13")' in cm and
+          "project(foxclover VERSION 2.2.13)" in cm,
           "CMakeLists version 2.2.12 / project foxclover")
     cfg = read(os.path.join(V2, "sdkconfig"))
     check("# CONFIG_SECURE_BOOT is not set" in cfg and
@@ -474,8 +476,8 @@ def test_version_and_safety():
         magic, = struct.unpack_from("<I", d, 32)
         ver = d[48:80].split(b"\0")[0].decode()
         proj = d[80:112].split(b"\0")[0].decode()
-        check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
-              "prebuilt foxclover.bin app descriptor: 2.2.12 / foxclover")
+        check(magic == 0xABCD5432 and ver == "2.2.13" and proj == "foxclover",
+              "prebuilt foxclover.bin app descriptor: 2.2.13 / foxclover")
         check(len(d) > 0 and os.path.getsize(p) < 0x380000,
               "app fits app0 with %d B remaining" %
               (0x380000 - os.path.getsize(p)))

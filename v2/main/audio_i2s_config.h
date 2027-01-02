@@ -49,6 +49,9 @@ static inline bool audio_i2s_pin_reserved(int pin)
     case 16: case 17: case 18:
     /* USB Serial/JTAG console */
     case 19: case 20:
+    /* internal SPI flash (SPI0/1): SPICS1, SPIHD, SPIWP, SPICS0, SPICLK,
+       SPIQ, SPID — GPIO 26..32 must never be reused */
+    case 26: case 27: case 28: case 29: case 30: case 31: case 32:
     /* octal PSRAM (N16R8): SPIIO4..7 + DQS */
     case 33: case 34: case 35: case 36: case 37:
     /* LCD backlight (38) + parallel D0..D7 (39..42, 45..48) */

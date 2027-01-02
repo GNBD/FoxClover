@@ -304,6 +304,14 @@ void on_encoder(int d)
         s_nav_ms = now;
         addons_settings_move(d);
         break;
+    case HMI_ADDON_ACT:
+        s_nav_ms = now;
+        addons_act_move(d);
+        break;
+    case HMI_ADDON_CONFIRM:
+        s_nav_ms = now;
+        addons_confirm_move(d);
+        break;
     case HMI_ADDON_GET:
         s_nav_ms = now;
         addons_get_move(d);
@@ -677,6 +685,22 @@ void on_button(bool long_press)
         }
         return;
     }
+    if (s_hmi == HMI_ADDON_ACT) {
+        if (long_press) {
+            addons_act_back();
+        } else {
+            addons_act_press();
+        }
+        return;
+    }
+    if (s_hmi == HMI_ADDON_CONFIRM) {
+        if (long_press) {
+            addons_confirm_back();
+        } else {
+            addons_confirm_press();
+        }
+        return;
+    }
     if (s_hmi == HMI_ADDON_GET) {
         if (long_press) {
             addons_get_back();
@@ -867,6 +891,8 @@ void on_button(bool long_press)
     case HMI_FILES_LUA:
     case HMI_FILES_ACTION:
     case HMI_ADDON_SET:
+    case HMI_ADDON_ACT:
+    case HMI_ADDON_CONFIRM:
     case HMI_ADDON_GET:
     case HMI_LANG:
     case HMI_LUA:

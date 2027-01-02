@@ -90,6 +90,9 @@ RTC_NOINIT_ATTR static uint32_t s_splash_skip_magic;
 static bool s_cfox_active;
 static int  s_cfox_used_ms;
 static bool s_splash_called_once;
+/* 2.2.13: true when the boot RECOVERY menu was answered with CONTINUE BOOT.
+   main.c uses it to skip the boot auto-run add-on for this boot only. */
+static bool s_recovery_continue;
 
 static bool splash_btn_down(void);
 static void splash_wait_btn_release(void);
@@ -402,6 +405,7 @@ static void splash_recovery_menu(void)
         if (splash_btn_down()) {
             splash_wait_btn_release();
             if (cur == 0) {
+                s_recovery_continue = true;   /* CONTINUE BOOT: skip auto-run */
                 return;
             }
             break;
@@ -450,4 +454,12 @@ void splash_service_input(void)
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+}
+
+/* 2.2.13: consume the "RECOVERY menu -> CONTINUE BOOT" flag for this boot. */
+bool splash_take_recovery_continue(void)
+{
+    bool v = s_recovery_continue;
+    s_recovery_continue = false;
+    return v;
 }

@@ -56,6 +56,7 @@
 #include "hmi.h"
 #include "ui_shell.h"
 #include "ui_files.h"
+#include "ui_addons.h"
 #include "wifi_ui.h"
 #include "ui_queue.h"
 #include "ui_quick.h"
@@ -161,6 +162,12 @@ void page_restore(void)
         break;
     case HMI_FILES_ACTION:
         files_action_draw();
+        break;
+    case HMI_ADDON_ACT:
+        addons_act_draw();
+        break;
+    case HMI_ADDON_CONFIRM:
+        addons_confirm_draw();
         break;
     case HMI_QUICK:
         quick_draw();
@@ -360,6 +367,12 @@ void ui_refresh_top(void)
         break;
     case HMI_FILES_ACTION:
         files_action_draw();
+        break;
+    case HMI_ADDON_ACT:
+        addons_act_draw();
+        break;
+    case HMI_ADDON_CONFIRM:
+        addons_confirm_draw();
         break;
     case HMI_QUICK:
         quick_draw();

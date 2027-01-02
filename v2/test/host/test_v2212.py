@@ -233,10 +233,13 @@ ADDON_WEB_HARNESS_HEAD = r'''
 #include <string.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #define MALLOC_CAP_SPIRAM 1
 #define MALLOC_CAP_8BIT 2
 #define ADDON_WEB_HTML_MAX (64 * 1024)
 #define ADDON_WEB_JSON_MAX (8 * 1024)
+#define ADDON_WEB_CMD_MAX 2048
+#define ADDON_WEB_CMD_SLOTS 8
 typedef int *SemaphoreHandle_t;
 #define portMAX_DELAY 0xFFFFFFFFu
 static int g_sem = 1;
@@ -514,7 +517,10 @@ int main(void)
     char err[96];
     expect(audio_i2s_config_check(-1, -1, -1, err, sizeof(err)), "OFF_OK");
     expect(audio_i2s_config_check(11, 12, 13, err, sizeof(err)), "VALID_OK");
-    expect(audio_i2s_config_check(26, 27, 32, err, sizeof(err)), "VALID_2_OK");
+    expect(audio_i2s_config_check(11, 12, 14, err, sizeof(err)), "VALID_2_OK");
+    expect(!audio_i2s_config_check(26, 27, 28, err, sizeof(err)), "FLASH_REJECT_26");
+    expect(!audio_i2s_config_check(11, 12, 30, err, sizeof(err)), "FLASH_REJECT_30");
+    expect(!audio_i2s_config_check(11, 12, 32, err, sizeof(err)), "FLASH_REJECT_32");
     expect(!audio_i2s_config_check(11, -1, 13, err, sizeof(err)), "MIXED_REJECT");
     expect(!audio_i2s_config_check(-1, -1, 13, err, sizeof(err)), "MIXED_REJECT2");
     expect(!audio_i2s_config_check(5, 12, 13, err, sizeof(err)), "LCD_REJECT");
@@ -542,7 +548,9 @@ int main(void)
     expect(audio_i2s_pins_ready(11, 12, 13), "READY_VALID");
     expect(!audio_i2s_pins_ready(-1, -1, -1), "NOT_READY_DISABLED");
     expect(!audio_i2s_pin_reserved(11) && !audio_i2s_pin_reserved(12) &&
-           !audio_i2s_pin_reserved(13) && !audio_i2s_pin_reserved(26),
+           !audio_i2s_pin_reserved(13) && !audio_i2s_pin_reserved(14) &&
+           audio_i2s_pin_reserved(26) && audio_i2s_pin_reserved(30) &&
+           audio_i2s_pin_reserved(32),
            "FREE_PINS_NOT_RESERVED");
 __BOARD_CHECKS__
     printf("fails=%%d\n", fails);
@@ -565,7 +573,7 @@ __BOARD_CHECKS__
                 for tag, label in (
                         ("OFF_OK", "(-1,-1,-1) = disabled is a valid configuration"),
                         ("VALID_OK", "(11,12,13) free pins accepted"),
-                        ("VALID_2_OK", "(26,27,32) free pins accepted"),
+                        ("VALID_2_OK", "(11,12,14) free pins accepted"),
                         ("MIXED_REJECT", "partially -1 pin set rejected"),
                         ("MIXED_REJECT2", "single -1 pin rejected"),
                         ("LCD_REJECT", "LCD RST pin 5 rejected"),
@@ -592,7 +600,10 @@ __BOARD_CHECKS__
                         ("ERR_MESSAGE_SET", "a short error reason is returned"),
                         ("READY_VALID", "pins_ready(11,12,13) = true"),
                         ("NOT_READY_DISABLED", "pins_ready(-1,-1,-1) = false"),
-                        ("FREE_PINS_NOT_RESERVED", "pins 11/12/13/26 are not reserved")):
+                        ("FREE_PINS_NOT_RESERVED", "pins 11..14 free; flash 26..32 reserved"),
+                        ("FLASH_REJECT_26", "internal flash pin 26 rejected (2.2.13)"),
+                        ("FLASH_REJECT_30", "internal flash pin 30 rejected (2.2.13)"),
+                        ("FLASH_REJECT_32", "internal flash pin 32 rejected (2.2.13)")):
                     check(tag + " OK" in lines, label)
                 # every BOARD_*_GPIO from board.h must be reserved
                 missing = [p for p in sorted(set(pins)) if ("BOARD_RESERVED_%d OK" % p) not in lines]
@@ -1508,12 +1519,12 @@ def test_wifi_restore_plan():
 def test_build_docs_hygiene():
     print("[8] version 2.2.12, sdkconfig, prebuilt, docs, hygiene")
     cm = read(os.path.join(V2, "CMakeLists.txt"))
-    check('set(PROJECT_VER "2.2.12")' in cm and "project(foxclover VERSION 2.2.12)" in cm,
+    check('set(PROJECT_VER "2.2.13")' in cm and "project(foxclover VERSION 2.2.13)" in cm,
           "CMakeLists 2.2.12 / foxclover")
     wc = read(os.path.join(MAIN, "web.c"))
     wu = read(os.path.join(MAIN, "web_ui.h"))
-    check('#define WEB_UI_VERSION "2.2.12"' in wc and "<span class='fver'>2.2.12</span>" in wu and
-          "<span class='v'>2.2.12</span>" in wu, "web UI version 2.2.12")
+    check('#define WEB_UI_VERSION "2.2.13"' in wc and "<span class='fver'>2.2.13</span>" in wu and
+          "<span class='v'>2.2.13</span>" in wu, "web UI version 2.2.13")
     h = hashlib.sha256(open(os.path.join(V2, "sdkconfig"), "rb").read()).hexdigest()
     check(h == "bdfe37a0b83d32ce8dbcce968cdf9fc651c07bdda80409f8ea7ddf53eb71f976",
           "sdkconfig sha256 unchanged")
@@ -1529,7 +1540,7 @@ def test_build_docs_hygiene():
 
     # docs
     doc = read(os.path.join(DOCS, "lua-api.md"))
-    check(doc.startswith("# FoxClover v2.2.12"), "lua-api.md title 2.2.12")
+    check(doc.startswith("# FoxClover v2.2.13"), "lua-api.md title 2.2.13")
     for token in ("-- @hold", '`"long"`', "mr.web_html(", "mr.web_json(", "mr.web_url()",
                   "mr.audio_play(", "mr.audio_stop()", "mr.audio_vol(", "mr.audio_state()",
                   "EXPERIMENTAL", "UNVERIFIED", "/addon/data", "i2s_bclk"):
@@ -1550,29 +1561,29 @@ def test_build_docs_hygiene():
     proj = pb[80:112].split(b"\0")[0].decode()
     tstr = pb[112:128].split(b"\0")[0].decode()
     dstr = pb[128:144].split(b"\0")[0].decode()
-    check(magic == 0xABCD5432 and ver == "2.2.12" and proj == "foxclover",
-          "prebuilt foxclover.bin descriptor 2.2.12 / foxclover")
+    check(magic == 0xABCD5432 and ver == "2.2.13" and proj == "foxclover",
+          "prebuilt foxclover.bin descriptor 2.2.13 / foxclover")
     mon = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
            "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
     m = re.match(r"(\w{3})\s+(\d+)\s+(\d{4})", dstr)
     bno = "27%02d%02d%s" % (mon.get(m.group(1), 0) if m else 0,
                             int(m.group(2)) if m else 0, tstr.replace(":", ""))
     check(len(bno) == 12 and bno.isdigit(), "descriptor build number %s" % bno)
-    check(len(pb) == 2780480, "prebuilt foxclover.bin size 2,780,480 B (%d)" % len(pb))
+    check(len(pb) == 2797888, "prebuilt foxclover.bin size 2,797,888 B (%d)" % len(pb))
     merged = open(os.path.join(PRE, "foxclover-merged.bin"), "rb").read()
-    check(len(merged) == 2846016 and len(merged) == 0x10000 + len(pb),
-          "prebuilt foxclover-merged.bin size 2,846,016 B = 0x10000 + app")
+    check(len(merged) == 2863424 and len(merged) == 0x10000 + len(pb),
+          "prebuilt foxclover-merged.bin size 2,863,424 B = 0x10000 + app")
     bl = open(os.path.join(PRE, "bootloader.bin"), "rb").read()
     pt = open(os.path.join(PRE, "partition-table.bin"), "rb").read()
     check(merged[:len(bl)] == bl and merged[0x8000:0x8000 + len(pt)] == pt and
           merged[0x10000:] == pb,
           "merged = bootloader@0 + partition-table@0x8000 + app@0x10000")
     check(hashlib.sha256(pb).hexdigest() ==
-          "35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902",
-          "foxclover.bin sha256 35f12aee…")
+          "4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7",
+          "foxclover.bin sha256 4522dbad…")
     check(hashlib.sha256(merged).hexdigest() ==
-          "780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812",
-          "foxclover-merged.bin sha256 780034e5…")
+          "bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35",
+          "foxclover-merged.bin sha256 bdcd906a…")
     sums = {}
     for ln in read(os.path.join(PRE, "SHA256SUMS.txt")).splitlines():
         if ln.strip():
@@ -1585,16 +1596,16 @@ def test_build_docs_hygiene():
              for fn, hh in sums.items())
     check(ok, "prebuilt binaries match SHA256SUMS.txt")
     pre_rd = read(os.path.join(PRE, "README.md"))
-    check("FoxClover 2.2.12 — prebuilt images" in pre_rd and bno in pre_rd and
+    check("FoxClover 2.2.13 — prebuilt images" in pre_rd and bno in pre_rd and
           sums["foxclover.bin"] in pre_rd and sums["foxclover-merged.bin"] in pre_rd and
-          "889,536" in pre_rd and "not been verified" in pre_rd,
-          "prebuilt/README.md records 2.2.12, build %s, hashes, app0 free, I2S unverified" % bno)
+          "872,128" in pre_rd and "not been verified" in pre_rd,
+          "prebuilt/README.md records 2.2.13, build %s, hashes, app0 free, I2S unverified" % bno)
     check("2.2.12 changes" in pre_rd and "-- @hold" in pre_rd and "mr.web_html" in pre_rd and
           "mr.audio_state" in pre_rd and "UNVERIFIED" in pre_rd,
           "prebuilt/README.md 2.2.12 section covers @hold, /addon, I2S unverified")
 
     # app0 free space from partition table (3,670,016 - app size)
-    check(0x380000 - len(pb) == 889536, "app0 free space 889,536 B (0xD92C0)")
+    check(0x380000 - len(pb) == 872128, "app0 free space 872,128 B (0xD4EC0)")
 
     # hygiene on the new / changed files
     forbidden = ["배성진", "baeseongjin", "iOS", "One UI", "OpenAI", "Claude", "ChatGPT",

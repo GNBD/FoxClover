@@ -1152,6 +1152,8 @@ void reload_state_after_import(void)
 
 void app_main(void)
 {
+    bool boot_core = false;        /* coredump image left by a crash */
+    bool recovery_continue = false;/* RECOVERY menu -> CONTINUE BOOT */
     ESP_ERROR_CHECK(board_power_init());
     {
         esp_reset_reason_t rr = esp_reset_reason();
@@ -1280,11 +1282,13 @@ void app_main(void)
         brightness_apply();
         splash_show();
         splash_service_input();
+        recovery_continue = splash_take_recovery_continue();
         {
             /* recovery 부트로더를 거치면 reset reason 이 PANIC(4) 대신
                SOFTWARE(3) 로 보인다. 그래서 coredump 존재로도 판단한다. */
             size_t ca = 0, cs = 0;
             bool core = (esp_core_dump_image_get(&ca, &cs) == ESP_OK && cs > 0);
+            boot_core = core;
             if (s_reset_bad || core) {
                 crash_report_screen();
             }
@@ -1438,6 +1442,12 @@ void app_main(void)
 #endif
 
     s_last_tune_ms = now_ms();
+
+    /* 2.2.13: boot auto-run add-on — runs once on a normal boot after the
+       splash, radio init and setup are done. Skipped for THIS boot only
+       (the saved setting stays) after an abnormal reset / coredump or a
+       RECOVERY menu -> CONTINUE BOOT. */
+    addons_boot_autorun(s_reset_bad || boot_core, recovery_continue);
 
     while (1) {
         /* 메뉴 우선 렌더: 라디오 UI가 다시 그려지면 오버레이를 위에 재draw */

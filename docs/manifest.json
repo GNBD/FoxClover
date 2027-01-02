@@ -1,6 +1,6 @@
 {
   "name": "FoxClover",
-  "version": "2.2.12",
+  "version": "2.2.13",
   "new_install_prompt_erase": true,
   "builds": [
     {

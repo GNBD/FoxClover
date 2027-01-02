@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title data-i18n="cl.title">변경 기록 — FoxClover</title>
-<meta name="description" content="FoxClover 변경 기록 — v2.2.12부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다." data-i18n-attrs="content:cl.desc">
+<meta name="description" content="FoxClover 변경 기록 — v2.2.13부터 v2.2.0까지의 주요 릴리스 노트. 전체 노트는 CHANGELOG.md에 있습니다." data-i18n-attrs="content:cl.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
 <script src="site-i18n.js" defer></script>
@@ -41,11 +41,21 @@
   <div class="wrap page-head">
     <div class="kicker">Changelog</div>
     <h1 data-i18n="cl.h1">변경 기록.</h1>
-    <p class="lede" data-i18n-html="cl.lede">v2.2.12부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
+    <p class="lede" data-i18n-html="cl.lede">v2.2.13부터 v2.2.0까지의 주요 변경입니다. 모든 릴리스의 전체 노트는 <a href="https://github.com/GNBD/FoxClover/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>와 <a href="https://github.com/GNBD/FoxClover/releases" target="_blank" rel="noopener">GitHub Releases</a>에 있습니다.</p>
   </div>
 
   <section class="wrap" id="releases">
     <div class="rel-list">
+      <article class="dl-extra">
+        <div class="rel-head"><h3 data-i18n="cl.v2213.t">FoxClover 2.2.13 주요 변경</h3><span class="ver">v2.2.13</span></div>
+        <ul class="whats-list">
+        <li><b data-i18n="cl.v2213.b1.t">/addon 양방향 통신</b><span data-i18n-html="cl.v2213.b1.d"><code>POST /addon/cmd</code>(메시지 최대 2048 B, 8칸 PSRAM 대기줄)로 브라우저 명령을 애드온에 보내고, 애드온은 <code>mr.web_poll()</code>로 꺼냅니다. 웹 UI <code>Add-ons</code> 탭과 <code>System → Links</code>에 <code>/addon</code> 버튼을 추가하고 안내 링크를 <code>gnbd.github.io/FoxClover/</code>로 바꿨습니다.</span></li>
+        <li><b data-i18n="cl.v2213.b2.t">애드온 목록 64개 · Files 렉 수정</b><span data-i18n-html="cl.v2213.b2.d"><code>Add-ons</code> 목록 한도를 32개에서 64개로 올렸습니다. <code>Files</code>는 용량·목록을 한 번만 읽어 캐시하고 인코더를 돌릴 때는 커서만 옮겨 렉을 없앴습니다.</span></li>
+        <li><b data-i18n="cl.v2213.b3.t">부팅 Auto-run · 액션 시트 · Pin</b><span data-i18n-html="cl.v2213.b3.d">부팅 최초 1회 실행할 애드온 하나를 지정(<code>Add-ons → Settings → Auto-run</code>)하고, 항목을 누르면 <code>Run · Auto-run ON/OFF · Pin · Rename · Delete · Back</code> 6줄 시트가 열립니다. <code>RECOVERY → CONTINUE BOOT</code>·비정상 재시작 직후에는 이번 부팅만 건너뜁니다.</span></li>
+        <li><b data-i18n="cl.v2213.b4.t">실험 — 내부 RF/EMI 멜로디 (잘 작동 안 함)</b><span data-i18n-html="cl.v2213.b4.d"><code>mr.rf_tone()</code> · <code>mr.rf_play()</code> · <code>mr.rf_stop()</code>: 실기에서는 LW에서만 단일 하이톤 노이즈로 들리고 음정 구분이 되지 않습니다. RF를 <code>LEDC 타이머 1/채널 1</code>로 분리해 백라이트 정상 유지는 확인했습니다.</span></li>
+        <li><b data-i18n="cl.v2213.b5.t">실험 — 외부 I²S 마이크 RX (실기기 미검증)</b><span data-i18n-html="cl.v2213.b5.d"><code>mr.mic_setup()</code> · <code>mr.mic_level()</code> · <code>mr.mic_stop()</code>: GPIO 11~14 단독 RX, Root 전용, 기본 OFF. 내부 플래시 핀 GPIO 26~32도 예약으로 차단했습니다.</span></li>
+      </ul>
+      </article>
       <article class="dl-extra">
         <div class="rel-head"><h3 data-i18n="cl.v2212.t">FoxClover 2.2.12 주요 변경</h3><span class="ver">v2.2.12</span></div>
         <ul class="whats-list">
@@ -157,7 +167,7 @@
       </ul>
       </article>
     </div>
-    <p class="changelog-note" data-i18n-html="cl.note">최신 릴리스 v2.2.12 · BUILD 270101153230 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
+    <p class="changelog-note" data-i18n-html="cl.note">최신 릴리스 v2.2.13 · BUILD 270102120525 · DBFM v4.3.8 — 설치와 다운로드는 <a href="install.html">설치 페이지</a>에 있습니다.</p>
   </section>
 </main>
 

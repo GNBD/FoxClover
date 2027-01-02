@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C141F">
 <title data-i18n="ins.title">설치 — FoxClover</title>
-<meta name="description" content="FoxClover 2.2.12 설치 — Chrome·Edge 브라우저 Web Serial 설치, 16 MB 전체 백업, foxclover.bin / foxclover-merged.bin 다운로드와 SHA-256, esptool.py 명령." data-i18n-attrs="content:ins.desc">
+<meta name="description" content="FoxClover 2.2.13 설치 — Chrome·Edge 브라우저 Web Serial 설치, 16 MB 전체 백업, foxclover.bin / foxclover-merged.bin 다운로드와 SHA-256, esptool.py 명령." data-i18n-attrs="content:ins.desc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%2366C973'%3E%3Ccircle cx='9' cy='9' r='4.4'/%3E%3Ccircle cx='15' cy='9' r='4.4'/%3E%3Ccircle cx='9' cy='15' r='4.4'/%3E%3Ccircle cx='15' cy='15' r='4.4'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3' fill='%23BAACF0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="site.css">
 <script src="site-i18n.js" defer></script>
@@ -49,7 +49,7 @@
       <article class="installer-card">
         <div class="kicker">Browser installer · Web Serial</div>
         <h3 data-i18n="ins.card1.h3">브라우저에서 설치</h3>
-        <p data-i18n="ins.card1.p">기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.12과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.</p>
+        <p data-i18n="ins.card1.p">기기를 USB로 연결한 뒤 버튼을 누르면 부트매니저가 자동으로 다운로드 모드로 전환하고 FoxClover 2.2.13과 DBFM v4.3.8 복구 이미지를 함께 기록합니다.</p>
 
         <esp-web-install-button manifest="manifest.json">
           <button slot="activate" class="btn primary">
@@ -117,18 +117,18 @@
         <div class="dl-top">
           <div>
             <h3>foxclover.bin</h3>
-            <div class="dl-meta" data-i18n="ins.bin.meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,780,480 B</div>
+            <div class="dl-meta" data-i18n="ins.bin.meta">앱 영역만 · 0x10000 (app0 / ota_0) · 2,797,888 B</div>
           </div>
           <span class="tag green">app-only</span>
         </div>
-        <p data-i18n="ins.bin.p">앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.12 · BUILD 270101153230.</p>
+        <p data-i18n="ins.bin.p">앱 영역만 교체합니다. 파티션 테이블 · 부트로더 · DBFM 복구 이미지는 그대로 둡니다. FoxClover 2.2.13 · BUILD 270102120525.</p>
         <div class="dl-actions">
           <a class="btn primary" href="download/foxclover.bin" download>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg> <span data-i18n="ins.bin.btn">foxclover.bin 다운로드</span></a>
         </div>
         <div class="sha">
-          <code>35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902</code>
-          <button class="copy" type="button" data-copy="35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902" data-i18n="ins.copy">복사</button>
+          <code>4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7</code>
+          <button class="copy" type="button" data-copy="4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7" data-i18n="ins.copy">복사</button>
         </div>
       </article>
 
@@ -136,7 +136,7 @@
         <div class="dl-top">
           <div>
             <h3>foxclover-merged.bin</h3>
-            <div class="dl-meta" data-i18n="ins.merged.meta">원클릭 전체 이미지 · 0x0 · 2,846,016 B</div>
+            <div class="dl-meta" data-i18n="ins.merged.meta">원클릭 전체 이미지 · 0x0 · 2,863,424 B</div>
           </div>
           <span class="tag lav">standalone</span>
         </div>
@@ -146,8 +146,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 21h14"/></svg> <span data-i18n="ins.merged.btn">foxclover-merged.bin 다운로드</span></a>
         </div>
         <div class="sha">
-          <code>780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812</code>
-          <button class="copy" type="button" data-copy="780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812" data-i18n="ins.copy">복사</button>
+          <code>bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35</code>
+          <button class="copy" type="button" data-copy="bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35" data-i18n="ins.copy">복사</button>
         </div>
       </article>
     </div>
@@ -196,7 +196,7 @@ esptool.py --chip esp32s3 -p &lt;port&gt; -b 460800 write_flash 0x10000 foxclove
   <div class="wrap footer-credits">Credits: Galmuri · Noto Sans CJK · Open-Meteo (CC BY 4.0) · NOAA SWPC · EiBi · ESP Web Tools (Apache-2.0) — <a href="https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">licenses/THIRD_PARTY_NOTICES.md</a></div>
 </footer>
 
-<script type="module" src="vendor/esp-web-tools/install-button.js?v=2.2.12"></script>
+<script type="module" src="vendor/esp-web-tools/install-button.js?v=2.2.13"></script>
 <script>
   /* ---------- copy to clipboard ---------- */
   (function () {

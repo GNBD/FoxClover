@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.12-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.12"></a>
+  <a href="https://github.com/GNBD/FoxClover/blob/main/v2/prebuilt/README.md"><img src="https://img.shields.io/badge/Version-2.2.13-BAACF0?style=flat-square&amp;labelColor=152130" alt="Version 2.2.13"></a>
   <img src="https://img.shields.io/badge/ESP32--S3-N16R8-66C973?style=flat-square&amp;labelColor=152130" alt="ESP32-S3 N16R8">
   <img src="https://img.shields.io/badge/SI4732-receiver-66C973?style=flat-square&amp;labelColor=152130" alt="SI4732 receiver">
   <img src="https://img.shields.io/badge/ESP--IDF-v5.5.2-BAACF0?style=flat-square&amp;labelColor=152130" alt="ESP-IDF v5.5.2">
   <a href="https://github.com/GNBD/FoxClover/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-66C973?style=flat-square&amp;labelColor=152130" alt="License MIT"></a>
-  <img src="https://img.shields.io/badge/Build-270101153230-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270101153230">
+  <img src="https://img.shields.io/badge/Build-270102120525-BAACF0?style=flat-square&amp;labelColor=152130" alt="Build 270102120525">
 </p>
 
 <p align="center">
@@ -257,13 +257,16 @@ FoxClover는 펌웨어 재설치 없이 확장하는 **Lua 애드온**을 중심
 
 네 테마 모두 눈이 편하고 디스플레이 RF 노이즈가 낮은 다크 테마입니다.
 
-## v2.2.12 새 소식
+## v2.2.13 새 소식
 
-- **`-- @hold` 옵트인 헤더 · `"long"` 입력 이벤트** — 헤더 블록에 `-- @hold`를 선언하면 길게 누르기가 애드온을 바로 종료하지 않고 `mr.poll_input()` 큐에 `"long"`으로 들어옵니다. 종료는 스크립트가 `mr.exit()`로 직접 처리하며, 선언하지 않으면 기존 동작 그대로입니다.
-- **Lua `/addon` 웹 페이지 API** — `mr.web_html()` · `mr.web_json()` · `mr.web_url()`로 `GET /addon` 페이지와 `GET /addon/data` JSON을 직접 서빙합니다(HTML 64 KiB / JSON 8 KiB, 기존 웹 로그인 상속). 예제 `v2/docs/fox_websdr.lua`는 라디오를 60fps RSSI 워터폴이 있는 웹 SDR 대시보드로 바꿉니다.
-- **외장 I²S DAC · HTTP MP3 API (`EXPERIMENTAL · UNVERIFIED`)** — 기본 꺼짐(`i2sbclk` / `i2slrc` / `i2sdout`, 기본값 -1). 핀을 지정하면 `mr.audio_play()` · `mr.audio_stop()` · `mr.audio_vol()` · `mr.audio_state()`를 쓸 수 있습니다. 일반 ATS-Mini에서의 실제 재생은 아직 검증되지 않았습니다.
-- **수정** — 하나의 재귀 뮤텍스가 애드온 RSQ 폴링과 웹 명령 사이의 SI4732 I²C 통신(SSB 패치 포함)을 직렬화해 칩이 멈추던 문제를 고쳤습니다. `-- @wifi` 애드온 종료 시 Wi-Fi가 이중 연결되던 문제(`wifi_restore_plan.h`), 종료 시 음소거가 풀리며 소리가 크게 터지던 문제(`radio_set_mute()`)도 고쳤습니다.
-- **빌드** — `270101153230` · `foxclover.bin` 2,780,480 B · `foxclover-merged.bin` 2,846,016 B · app0 여유 889,536 B (`0xD92C0`).
+- **`/addon` 양방향 통신** — `POST /addon/cmd`(기존 웹 로그인 상속, 메시지 최대 2048 B)가 브라우저 명령을 8칸 PSRAM 대기줄에 넣고, 애드온이 새 `mr.web_poll()`로 가장 오래된 메시지부터 꺼냅니다(비면 `nil`). 애드온 종료 시 대기줄도 함께 비웁니다.
+- **내장 Web UI 링크** — `Add-ons` 탭과 `System → Links`에 `Open /addon page` 버튼을 추가하고, 안내 링크를 `gnbd.github.io/FoxClover/`로 바꿨습니다.
+- **애드온 목록 32 → 64개** — `ADDONS_MENU_MAX`를 64로 올렸습니다.
+- **`Files` 인코더 렉 수정** — 용량과 파일 목록을 `reload()` 때 한 번만 읽어 캐시하고, 인코더를 돌릴 때는 커서·스크롤 창만 옮깁니다.
+- **부팅 `Auto-run` + 애드온 액션 시트 + `Pin`** — 부팅 때 최초 1번만 실행할 애드온 하나를 지정할 수 있고(`Add-ons → Settings → Auto-run`, `RECOVERY → CONTINUE BOOT`/비정상 리셋·coredump 직후에는 이번 부팅만 건너뜀), 항목을 누르면 `Run` · `Auto-run ON/OFF` · `Pin/Unpin` · `Rename` · `Delete` · `Back` 6줄 액션 시트가 열립니다. 고정(`Pin`)한 애드온은 목록 맨 위에 `*` 표시와 함께 정렬됩니다.
+- **실험 — 내부 RF/EMI 멜로디 (`mr.rf_tone` / `mr.rf_play` / `mr.rf_stop`)** — **실험 · 잘 작동 안 함**: 실기에서는 LW에서만 단일 하이톤 노이즈로 들리고 음정 구분이 되지 않습니다. RF 반송파를 백라이트 PWM(`LEDC 타이머 0/채널 0`)과 분리한 `LEDC 타이머 1/채널 1`로 옮긴 뒤 백라이트가 정상 유지되는 것은 실기에서 확인했습니다.
+- **실험 — 외부 I²S 마이크 RX (`mr.mic_setup` / `mr.mic_level` / `mr.mic_stop`)** — **실험 · 실기기 미검증**(단독 RX, GPIO 11~14만, Root 전용, 기본 OFF). 내부 플래시 핀 GPIO 26~32도 I²S·RF 핀 예약에 추가했습니다.
+- **빌드** — `270102120525` · `foxclover.bin` 2,797,888 B · `foxclover-merged.bin` 2,863,424 B · app0 여유 872,128 B (`0xD4EC0`).
 
 ## 사전 빌드 펌웨어 굽기
 
@@ -273,8 +276,8 @@ FoxClover는 펌웨어 재설치 없이 확장하는 **Lua 애드온**을 중심
 
 | 파일 | 플래시 주소 | 크기 | SHA-256 |
 |---|---|---|---|
-| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,846,016 B | `780034e5d548a7991242e592c67e33907b0b0cf88d92faa0b87e948cc3807812` |
-| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,780,480 B | `35f12aee756e9d2a11db7f781b6bc516ab27ebcfb45a32ee71d80589bc1f0902` |
+| [`foxclover-merged.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover-merged.bin) | `0x0` — 원클릭: 부트로더 + 파티션 테이블 + OTA 데이터 + 앱 | 2,863,424 B | `bdcd906aa42225a692f4c4f59597f8db25db3246c5b7dd73982dcc1f0e7e1e35` |
+| [`foxclover.bin`](https://raw.githubusercontent.com/GNBD/FoxClover/main/v2/prebuilt/foxclover.bin) | `0x10000` — app0 / ota_0 | 2,797,888 B | `4522dbadca0adda78f648bcfd74eaebe3468e6f2bb9afc61cd1c531f6dbb42f7` |
 
 > **`0x0`에 쓰기 전에는 16 MB 전체 플래시를 꼭 백업하세요.**
 
@@ -331,13 +334,14 @@ python3 v2/test/host/test_v229.py
 python3 v2/test/host/test_v2210.py
 python3 v2/test/host/test_v2211.py
 python3 v2/test/host/test_v2212.py
+python3 v2/test/host/test_v2213.py
 ```
 
 ## 저장소 구성
 
 | 경로 / 브랜치 | 내용 |
 |---|---|
-| `main` | FoxClover 2.2.12 |
+| `main` | FoxClover 2.2.13 |
 | [`v2-renewal`](https://github.com/GNBD/FoxClover/tree/v2-renewal) | 개발 브랜치 |
 | [`miniradio-last`](https://github.com/GNBD/FoxClover/tree/miniradio-last) | 이전 `main` — miniradio 1.2.33, 디코더 라인 보존 |
 | [`v2/`](https://github.com/GNBD/FoxClover/tree/main/v2) | FoxClover ESP-IDF 프로젝트 (빌드 대상) |
@@ -348,6 +352,8 @@ python3 v2/test/host/test_v2212.py
 ## 라이선스 및 크레딧
 
 FoxClover는 **MIT 라이선스**입니다 — [`LICENSE`](https://github.com/GNBD/FoxClover/blob/main/LICENSE)를 보세요. 서드파티 고지와 라이선스 전문, 데이터 출처는 [`licenses/THIRD_PARTY_NOTICES.md`](https://github.com/GNBD/FoxClover/blob/main/licenses/THIRD_PARTY_NOTICES.md)에 정리했습니다.
+
+FoxClover는 독립적인 비영리 오픈소스 라디오 펌웨어 프로젝트이며, 비슷한 이름을 사용하는 무관한 아티스트·상점·웹사이트와 아무런 관련이 없습니다.
 
 **MIT License · Copyright (c) miniradio Contributors & FoxClover**
 
